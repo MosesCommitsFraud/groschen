@@ -90,6 +90,10 @@ impl Desk {
             let done = client.join(&code, &name).await;
             this.update_in(cx, |this, w, cx| {
                 this.connect.busy = false;
+                if done.is_ok() {
+                    // it is used up, or belongs to a company this device may leave one day
+                    this.connect.code.update(cx, |i, cx| i.set_value("", w, cx));
+                }
                 this.connect.problem = done.err().map(|e| e.to_string());
                 this.refresh(w, cx);
             })
