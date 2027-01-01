@@ -15,4 +15,6 @@
 /ios/*.xcodeproj/
 /ios/Config/Local.xcconfig
 /ios/build/
+/ios/GroschenCore/Sources/
+/ios/GroschenCore/.build/
 *.xcframework/

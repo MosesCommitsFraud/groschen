@@ -1,0 +1,280 @@
+import GroschenCore
+import SwiftUI
+
+struct ReceiptScreen: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(Store.self) private var store
+    let id: String
+    @State private var shown: ShownPage?
+    @State private var showsHistory = false
+    @Namespace private var pages
+
+    var body: some View {
+        if let receipt = store.receipt(id) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    PagesStrip(files: receipt.files, namespace: pages) { shown = $0 }
+                    ReceiptHead(receipt: receipt)
+                    ReceiptNotes(receipt: receipt)
+                    ReceiptForm(receipt: receipt)
+                }
+                .padding(.bottom, 24)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle(receipt.statusLabel)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu("Mehr", systemImage: "ellipsis") {
+                        ShareOriginals(files: receipt.files)
+                        Button("Verlauf", systemImage: "clock") { showsHistory = true }
+                        if !receipt.closed {
+                            if receipt.status != .reading && !(receipt.files.isEmpty && receipt.spoken.isEmpty) {
+                                Button("Neu lesen", systemImage: "arrow.clockwise") { store.attempt { try store.core.readAgain(receipt: id) } }
+                            }
+                            Divider()
+                            Button("Löschen", systemImage: "trash", role: .destructive) {
+                                if store.delete(id) { dismiss() }
+                            }
+                        }
+                    }
+                }
+            }
+            .fullScreenCover(item: $shown) { page in
+                PageViewer(pages: receipt.files.flatMap(\.pictures), start: page.id)
+                    .navigationTransition(.zoom(sourceID: page.id, in: pages))
+            }
+            .sheet(isPresented: $showsHistory) { HistorySheet(id: id) }
+        } else {
+            ContentUnavailableView("Diesen Beleg gibt es nicht mehr.", systemImage: "doc")
+        }
+    }
+}
+
+struct ShownPage: Identifiable {
+    /// The file of the picture.
+    let id: String
+}
+
+/// The pictures side by side. A till receipt is narrow, so several can be seen at once.
+private struct PagesStrip: View {
+    let files: [FileInfo]
+    let namespace: Namespace.ID
+    let open: (ShownPage) -> Void
+
+    var body: some View {
+        let pictures = files.flatMap(\.pictures)
+        if !pictures.isEmpty {
+            ScrollView(.horizontal) {
+                HStack(spacing: 12) {
+                    ForEach(pictures, id: \.self) { id in
+                        Button { open(ShownPage(id: id)) } label: {
+                            PageImage(id: id, pixels: 1200)
+                                .frame(minWidth: 90)
+                                .clipShape(.rect(cornerRadius: 6))
+                                .matchedTransitionSource(id: id, in: namespace)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Seite \((pictures.firstIndex(of: id) ?? 0) + 1) von \(pictures.count)")
+                    }
+                }
+                .frame(height: 250)
+                .padding(.top, 8)
+                .padding(.horizontal, Metrics.margin)
+                .containerRelativeFrame(.horizontal) { max($0, $1 == .horizontal ? $0 : 0) }
+            }
+            .scrollIndicators(.hidden)
+        }
+    }
+}
+
+/// What it was and how much: the two things everybody looks for.
+private struct ReceiptHead: View {
+    @Environment(Store.self) private var store
+    let receipt: ReceiptInfo
+
+    var body: some View {
+        let what = receipt.field(.what), gross = receipt.field(.gross)
+        VStack(alignment: .leading, spacing: 6) {
+            InlineText(value: what.raw, prompt: receipt.status == .reading ? "Wird gelesen" : "Was war es?", isEditable: !receipt.closed) { text in
+                store.attempt { try store.core.edit(receipt: receipt.id, values: [FieldText(field: .what, text: text)]) }
+            }
+            .font(.title3.weight(.medium))
+            .foregroundStyle(receipt.closed ? AnyShapeStyle(.primary) : AnyShapeStyle(.tint))
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                InlineAmount(text: gross.text, raw: gross.raw, isEditable: !receipt.closed) { text in
+                    store.attempt { try store.core.edit(receipt: receipt.id, values: [FieldText(field: .gross, text: text)]) }
+                }
+                .font(.largeTitle.weight(.semibold))
+                if receipt.foreign, !receipt.field(.euro).text.isEmpty {
+                    Text(receipt.field(.euro).text).font(.title3).foregroundStyle(.secondary).monospacedDigit()
+                }
+            }
+            .foregroundStyle(receipt.closed ? AnyShapeStyle(.primary) : AnyShapeStyle(.tint))
+            Doubt(receipt: receipt, field: gross)
+            Doubt(receipt: receipt, field: what)
+        }
+        .padding(.horizontal, Metrics.margin)
+        .padding(.top, 22)
+        .padding(.bottom, 16)
+    }
+}
+
+/// What the admin asks, what is odd, and why it is not read yet.
+private struct ReceiptNotes: View {
+    let receipt: ReceiptInfo
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if receipt.status == .question {
+                QuestionNote(id: receipt.id, question: receipt.question)
+            } else if !receipt.answer.isEmpty {
+                NoteText(text: receipt.question, detail: receipt.answer)
+            }
+            if receipt.status == .reading, !receipt.problem.isEmpty {
+                NoteText(text: receipt.problem, detail: nil)
+            }
+            ForEach(receipt.hints, id: \.text) { hint in
+                Label {
+                    Text(hint.text)
+                } icon: {
+                    Image(systemName: hint.warning ? "exclamationmark.circle" : "checkmark.circle")
+                }
+                .foregroundStyle(hint.warning ? AnyShapeStyle(.attention) : AnyShapeStyle(.secondary))
+            }
+        }
+        .font(.subheadline)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Metrics.margin)
+        .padding(.bottom, 10)
+    }
+}
+
+private struct NoteText: View {
+    let text: String
+    let detail: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(text).fontWeight(.medium)
+            if let detail { Text(detail).foregroundStyle(.secondary) }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.fill, in: .rect(cornerRadius: 16))
+    }
+}
+
+private struct QuestionNote: View {
+    @Environment(Store.self) private var store
+    let id: String
+    let question: String
+    @State private var answer = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(question).font(.body.weight(.medium))
+            HStack(alignment: .bottom, spacing: 10) {
+                TextField("Antwort", text: $answer, axis: .vertical)
+                    .font(.body)
+                    .lineLimit(1...6)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(Color(uiColor: .systemBackground), in: .rect(cornerRadius: 20))
+                Button("Antworten", systemImage: "arrow.up") {
+                    Keyboard.close()
+                    store.attempt { try store.core.answer(receipt: id, text: answer) }
+                }
+                .labelStyle(.iconOnly)
+                .fontWeight(.semibold)
+                .foregroundStyle(.onAccent)
+                .frame(width: 42, height: 42)
+                .background(.tint, in: .circle)
+                .opacity(answer.isBlank ? 0.35 : 1)
+                .disabled(answer.isBlank)
+            }
+        }
+        .padding(14)
+        .background(Color.fill, in: .rect(cornerRadius: 20))
+    }
+}
+
+/// Hands the originals to other apps, as they came.
+private struct ShareOriginals: View {
+    @Environment(Store.self) private var store
+    let files: [FileInfo]
+
+    var body: some View {
+        // only what is on this iPhone can be handed over at once
+        let here = files.compactMap { file in store.core.fileHere(id: file.id).map { SharedFile(name: file.name, url: URL(filePath: $0)) } }
+        if !here.isEmpty {
+            ShareLink(items: here) { SharePreview($0.name) } label: { Label("Original teilen", systemImage: "square.and.arrow.up") }
+        }
+    }
+}
+
+/// On disk a file is called like its checksum; others get it with its name.
+private nonisolated struct SharedFile: Transferable {
+    let name: String
+    let url: URL
+
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(exportedContentType: .data) { file in
+            let folder = URL.temporaryDirectory.appending(path: "Teilen/\(file.url.lastPathComponent.prefix(12))")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let copy = folder.appending(path: file.name.replacing("/", with: "-"))
+            if !FileManager.default.fileExists(atPath: copy.path(percentEncoded: false)) { try FileManager.default.copyItem(at: file.url, to: copy) }
+            return SentTransferredFile(copy)
+        }
+    }
+}
+
+private struct HistorySheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(Store.self) private var store
+    let id: String
+    @State private var lines: [HistoryLine]?
+    @State private var problem: String?
+
+    var body: some View {
+        NavigationStack {
+            List(Array((lines ?? []).enumerated()), id: \.offset) { _, line in
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("\(line.what): \(line.new.isEmpty ? "entfernt" : line.new)")
+                    Text([line.who, Date(timeIntervalSince1970: TimeInterval(line.at)).formatted(.dateTime.day().month().hour().minute())].joined(separator: ", "))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                .listRowBackground(Color.clear)
+            }
+            .listStyle(.plain)
+            .overlay {
+                if let problem {
+                    Text(problem).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(40)
+                } else if lines == nil {
+                    ProgressView()
+                }
+            }
+            .navigationTitle("Verlauf")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark", role: .cancel) { dismiss() } }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .task {
+            do { lines = try await store.core.history(id: id) } catch { problem = message(of: error) }
+        }
+    }
+}
+
+extension ReceiptInfo {
+    /// The core sends all of them, whether known or not.
+    func field(_ f: Field) -> FieldInfo {
+        fields.first { $0.field == f } ?? FieldInfo(field: f, label: "", text: "", raw: "", doubt: "", source: nil)
+    }
+}
+
+extension String {
+    var isBlank: Bool { allSatisfy(\.isWhitespace) }
+}

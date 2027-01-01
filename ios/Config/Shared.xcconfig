@@ -1,0 +1,6 @@
+// Neutral defaults: enough for the simulator. Your own team and bundle id go into Local.xcconfig (ignored by Git).
+GROSCHEN_BUNDLE_ID = com.example.groschen
+GROSCHEN_APP_GROUP = group.$(GROSCHEN_BUNDLE_ID)
+CODE_SIGN_STYLE = Automatic
+
+#include? "Local.xcconfig"

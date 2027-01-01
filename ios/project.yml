@@ -1,0 +1,78 @@
+# Source of the Xcode project: run `xcodegen` in this folder after adding or removing files.
+name: Groschen
+options:
+  bundleIdPrefix: com.example
+  deploymentTarget:
+    iOS: "26.1"
+  developmentLanguage: de
+  createIntermediateGroups: true
+configFiles:
+  Debug: Config/Shared.xcconfig
+  Release: Config/Shared.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    TARGETED_DEVICE_FAMILY: "1"
+    # The version follows Cargo.toml. The build number goes up by one with every merged state.
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+packages:
+  # the Rust core. The scheme below builds it; run ios/build-core.sh once before opening the project for the first time
+  GroschenCore:
+    path: GroschenCore
+targets:
+  Groschen:
+    type: application
+    platform: iOS
+    sources:
+      - path: Groschen
+    dependencies:
+      - package: GroschenCore
+    preBuildScripts:
+      - name: Rust core is up to date
+        basedOnDependencyAnalysis: false
+        script: |
+          [ ! -f "$PROJECT_DIR/build/core-failed" ] && exit 0
+          echo "error: The Rust core did not build, see ios/build/core.log"
+          grep -E "^error" "$PROJECT_DIR/build/core.log" | head -5
+          exit 1
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(GROSCHEN_BUNDLE_ID)
+        PRODUCT_NAME: Groschen
+        # the script above reads the log
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    info:
+      path: Groschen/Info.plist
+      properties:
+        CFBundleDisplayName: Groschen
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        ITSAppUsesNonExemptEncryption: false
+schemes:
+  Groschen:
+    build:
+      targets:
+        Groschen: all
+      preActions:
+        # Builds what has changed in crates/: for the simulator only the quick one.
+        - name: Rust core
+          settingsTarget: Groschen
+          script: |
+            [ -n "$CI$SKIP_CORE" ] && exit 0
+            cd "$PROJECT_DIR" && mkdir -p build && touch build/core-failed
+            [ "$PLATFORM_NAME" = iphonesimulator ] && kind=sim
+            env -i HOME="$HOME" DEVELOPER_DIR="$DEVELOPER_DIR" PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" \
+              ./build-core.sh $kind > build/core.log 2>&1 && rm -f build/core-failed && exit 0
+            echo "error: The Rust core did not build, see ios/build/core.log"
+            grep -A 3 "^error" build/core.log | head -20
+            exit 1
+    run:
+      config: Debug
+    archive:
+      config: Release
