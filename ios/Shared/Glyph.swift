@@ -20,7 +20,6 @@ nonisolated enum Glyph: String, CaseIterable, Sendable {
     case camera
     case file = "folder-simple"
     case microphone
-    case byHand = "note-pencil"
     case pencil = "pencil-simple"
     case trash
     case share = "export"
@@ -31,7 +30,6 @@ nonisolated enum Glyph: String, CaseIterable, Sendable {
     case pictures = "images"
     case stop
     case light = "flashlight"
-    case amount = "numpad"
 
     // things
     case receipt

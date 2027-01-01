@@ -16,7 +16,6 @@ struct GroschenApp: App {
         WindowGroup {
             StartView()
                 .environment(session)
-                .tint(.action)
                 .onOpenURL { if $0.scheme == "groschen" { session.link = $0.absoluteString } }
         }
     }

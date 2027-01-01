@@ -72,8 +72,7 @@ nonisolated struct AmountEntry: Equatable {
     /// For VoiceOver, which would read the points as ends of sentences.
     var spoken: String { text.isEmpty ? "0" : text }
 
-    /// For the size of a coin.
-    var cents: Int64 { Int64(((Double(digits.replacing(",", with: ".")) ?? 0) * 100).rounded()) }
+    var isZero: Bool { !digits.contains { ("1"..."9").contains($0) } }
 }
 
 /// "€" where there is a sign everybody knows, otherwise the code.
@@ -88,18 +87,30 @@ struct AmountDisplay: View {
     let currency: String
     /// Counts the keys that were not taken; each one shakes the amount.
     var refusals = 0
-    var size: CGFloat = 60
+    /// nil = the fewer digits, the larger.
+    var size: CGFloat?
+
+    private var fitting: CGFloat {
+        switch entry.shown.count {
+        case ...2: 108
+        case ...4: 92
+        case ...6: 78
+        case ...8: 66
+        default: 58
+        }
+    }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
+        let size = size ?? fitting
+        HStack(alignment: .firstTextBaseline, spacing: size * 0.07) {
             Text(entry.shown)
                 .contentTransition(.numericText())
             Text(currencySign(currency))
         }
         .font(.figure(size))
+        .tracking(-0.035 * size)
         .lineLimit(1)
         .minimumScaleFactor(0.35)
-        .opacity(entry.isEmpty ? 0.5 : 1)
         .animation(isCalm ? nil : .snappy(duration: 0.2), value: entry)
         .modifier(Shake(count: isCalm ? 0 : refusals))
         .animation(.linear(duration: 0.3), value: refusals)
@@ -135,19 +146,18 @@ struct Keypad: View {
 
     /// Lower keys where a picture needs the room.
     var isLow = false
-    var isOnTill = false
 
     private static let rows: [[AmountEntry.Key]] = [
         [.digit(1), .digit(2), .digit(3)], [.digit(4), .digit(5), .digit(6)], [.digit(7), .digit(8), .digit(9)], [.comma, .digit(0), .erase],
     ]
 
     var body: some View {
-        Grid(horizontalSpacing: 4, verticalSpacing: 4) {
+        Grid(horizontalSpacing: 0, verticalSpacing: 0) {
             ForEach(Self.rows, id: \.self) { row in
                 GridRow {
                     ForEach(row, id: \.self) { key in
-                        Button { press(key) } label: { KeyLabel(key: key, height: isLow ? 50 : 64) }
-                            .buttonStyle(KeyStyle(isOnTill: isOnTill))
+                        Button { press(key) } label: { KeyLabel(key: key, height: isLow ? 50 : 68) }
+                            .buttonStyle(KeyStyle())
                             .buttonRepeatBehavior(key == .erase ? .enabled : .disabled)
                     }
                 }
@@ -188,7 +198,7 @@ private struct KeyLabel: View {
             case .erase: Glyph.erase.image.accessibilityLabel("Löschen")
             }
         }
-        .font(.figure(.title, weight: .medium))
+        .font(.figure(30, relativeTo: .title, weight: .semibold))
         .frame(maxWidth: .infinity, minHeight: height)
         .contentShape(.rect)
     }
@@ -196,13 +206,9 @@ private struct KeyLabel: View {
 
 /// A key gives way under the finger: nothing else tells that it was hit.
 private struct KeyStyle: ButtonStyle {
-    let isOnTill: Bool
-
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(isOnTill ? Color.onTill : .ink)
-            .background(configuration.isPressed ? (isOnTill ? Color.onTill.opacity(0.14) : .tile) : .clear, in: .rect(cornerRadius: Metrics.key, style: .continuous))
-            .scaleEffect(configuration.isPressed ? 0.94 : 1)
+            .scaleEffect(configuration.isPressed ? 1.2 : 1)
             .animation(.snappy(duration: 0.12), value: configuration.isPressed)
     }
 }
@@ -248,6 +254,7 @@ struct AmountSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", glyph: .close, role: .close) { dismiss() } }
             }
         }
-        .calmSheet([.height(560), .large])
+        .foregroundStyle(.ink)
+        .calmSheet([.height(580), .large])
     }
 }

@@ -1,25 +1,5 @@
 import SwiftUI
 
-/// The one colour of the app, for what can be done and what waits for the person. Everything else is neutral.
-nonisolated struct Accent {
-    let light, dark: UInt32
-    /// The page amounts are entered on, and the coin on it.
-    let till, tillCoin: UInt32
-    /// A surface with a breath of it.
-    let softLight, softDark: UInt32
-
-    static let ocean = Accent(light: 0x0B6B86, dark: 0x67B7D5, till: 0x033A4A, tillCoin: 0xD2E0E6, softLight: 0xE6EEF1, softDark: 0x1A313A)
-
-    #if DEBUG
-    /// Two more to choose from, until it is decided: `-accent smaragd`, `-accent beere`.
-    private static let emerald = Accent(light: 0x0A7D57, dark: 0x61C197, till: 0x03452E, tillCoin: 0xD3E4DB, softLight: 0xE7F0EB, softDark: 0x1B362C)
-    private static let berry = Accent(light: 0xA3265C, dark: 0xFC79A7, till: 0x5B1131, tillCoin: 0xF1D4DC, softLight: 0xF8E7EC, softDark: 0x42202D)
-    static let current = ["smaragd": emerald, "beere": berry][UserDefaults.standard.string(forKey: "accent") ?? ""] ?? ocean
-    #else
-    static let current = ocean
-    #endif
-}
-
 extension Color {
     private static func pair(_ light: UInt32, _ dark: UInt32) -> Color {
         func rgb(_ c: UInt32) -> UIColor {
@@ -45,14 +25,12 @@ extension Color {
     static let onCoin = pair(0x2C3335, 0xE6EAEB)
     static let done = pair(0x363D40, 0xA2ABAE)
     static let onDone = pair(0xFFFFFF, 0x141617)
-    /// What can be done, and what waits for the person.
-    static let action = pair(Accent.current.light, Accent.current.dark)
-    static let onAction = pair(0xFFFFFF, 0x101213)
-    static let soft = pair(Accent.current.softLight, Accent.current.softDark)
-    /// The page an amount is entered on. The same in light and dark: what stands on it is white.
-    static let till = pair(Accent.current.till, Accent.current.till)
-    static let onTill = Color.white
-    static let tillCoin = pair(Accent.current.tillCoin, Accent.current.tillCoin)
+    /// The one colour of the app: what can be done, and what waits for the person. Everything else is neutral.
+    /// It is light, so what stands on it is always dark, and as a colour of text on white it has to be darker.
+    static let action = pair(0x35D98F, 0x35D98F)
+    static let onAction = pair(0x101213, 0x101213)
+    static let actionText = pair(0x007E3B, 0x35D98F)
+    static let soft = pair(0xEEFBF3, 0x28513D)
     static let danger = pair(0xB3261E, 0xF2877E)
 }
 
@@ -62,7 +40,7 @@ extension ShapeStyle where Self == Color {
     static var onAction: Color { .onAction }
     static var ink: Color { .ink }
     static var muted: Color { .muted }
-    static var onTill: Color { .onTill }
+    static var actionText: Color { .actionText }
 }
 
 nonisolated enum Metrics {
@@ -73,17 +51,17 @@ nonisolated enum Metrics {
     /// Round glass buttons and the fields beside them.
     static let control: CGFloat = 54
     /// A coin in front of a line.
-    static let coin: CGFloat = 40
+    static let coin: CGFloat = 52
     /// Corners: of surfaces, of keys and buttons, of fields, of pictures.
-    static let panel: CGFloat = 18
-    static let key: CGFloat = 14
-    static let field: CGFloat = 12
+    static let panel: CGFloat = 22
+    static let key: CGFloat = 20
+    static let field: CGFloat = 16
     static let picture: CGFloat = 8
 }
 
 extension Font {
     /// Money and titles, with figures that stand still when they change. The one place to put another typeface.
-    static func figure(_ size: CGFloat, relativeTo style: TextStyle = .largeTitle, weight: Weight = .semibold) -> Font {
+    static func figure(_ size: CGFloat, relativeTo style: TextStyle = .largeTitle, weight: Weight = .bold) -> Font {
         .system(size: UIFontMetrics(forTextStyle: style.ui).scaledValue(for: size), weight: weight).monospacedDigit()
     }
 

@@ -6,6 +6,7 @@ import SwiftUI
 struct DictationBar: View {
     @Environment(Store.self) private var store
     @Environment(Capture.self) private var capture
+    @Environment(Navigator.self) private var navigator
     @Bindable var dictation: Dictation
     @FocusState private var typing: Bool
 
@@ -13,7 +14,7 @@ struct DictationBar: View {
         VStack(alignment: .leading, spacing: 10) {
             if let problem = dictation.problem {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(problem).foregroundStyle(.action).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(problem).foregroundStyle(.actionText).frame(maxWidth: .infinity, alignment: .leading)
                     if dictation.canRetry {
                         Button("Noch einmal") { Task { await dictation.stop() } }.buttonStyle(.word)
                     }
@@ -96,6 +97,8 @@ struct DictationBar: View {
         if isDone {
             Keyboard.close()
             dictation.close()
+            // that is where it can be seen
+            if capture.receipt == nil { navigator.show([]) }
         }
     }
 }
@@ -117,7 +120,7 @@ private struct DictationEnd: View {
         .contentTransition(.symbolEffect(.replace))
         .dynamicTypeSize(...DynamicTypeSize.xxLarge) // the circle does not grow with it
         .frame(width: 44, height: 44)
-        .background(isEditing ? AnyShapeStyle(.tint) : AnyShapeStyle(.danger), in: .circle)
+        .background(isEditing ? AnyShapeStyle(.action) : AnyShapeStyle(.danger), in: .circle)
         .contentShape(.circle)
         .opacity(isOff ? 0.35 : 1)
         .disabled(isOff)
@@ -135,7 +138,7 @@ private struct LevelBars: View {
             }
         }
         .frame(height: 26)
-        .foregroundStyle(.tint)
+        .foregroundStyle(.actionText)
         .opacity(isOn ? 1 : 0.3)
         .accessibilityElement()
         .accessibilityLabel(isOn ? "Aufnahme läuft" : "Wird geschrieben")

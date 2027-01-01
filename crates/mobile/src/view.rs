@@ -161,10 +161,6 @@ pub struct ReceiptRow {
     pub problem: String,
     /// Id of its category; empty = none.
     pub category: String,
-    /// The person paid and gets it back.
-    pub refundable: bool,
-    /// In cents of a euro; 0 while it is not known. For a size, not for a sum.
-    pub cents: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
@@ -329,8 +325,6 @@ pub(crate) fn row(s: &State, r: &Receipt) -> ReceiptRow {
         attention: r.needs_attention() && !r.status.is_closed(),
         problem: r.reading.problem.clone(),
         category: r.fields.category.clone(),
-        refundable: r.fields.payment.is_refunded(),
-        cents: r.euro().unwrap_or(0),
     }
 }
 

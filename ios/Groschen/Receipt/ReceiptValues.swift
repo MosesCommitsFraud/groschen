@@ -23,7 +23,7 @@ struct ReceiptValues: View {
     var body: some View {
         let choices = store.choices, needsGuests = receipt.field(.category).raw == "bewirtung"
         VStack(alignment: .leading, spacing: 12) {
-            Panel {
+            VStack(alignment: .leading, spacing: 0) {
                 row(.merchant, .text(.merchant))
                 row(.date, .date, isRequired: true)
                 row(.category, .category)
@@ -31,12 +31,12 @@ struct ReceiptValues: View {
                 row(.occasion, .text(.occasion))
                 row(.payment, .payment)
             }
-            Panel {
+            VStack(alignment: .leading, spacing: 0) {
                 row(.trip, .trip)
                 row(.project, .project)
                 if !choices.costCenters.isEmpty || !receipt.field(.costCenter).raw.isEmpty { row(.costCenter, .costCenter) }
             }
-            Panel {
+            VStack(alignment: .leading, spacing: 0) {
                 row(taxes, .taxes)
                 row(.tip, .amount(.tip))
                 row(.currency, .currency)
@@ -128,7 +128,7 @@ private struct FileRows: View {
         let files = receipt.files.filter(\.pictures.isEmpty)
         if !files.isEmpty {
             SectionHead(text: "Dateien")
-            Panel {
+            VStack(alignment: .leading, spacing: 0) {
                 ForEach(files, id: \.id) { file in
                     HStack(spacing: 12) {
                         Glyph.document.image.foregroundStyle(.muted).accessibilityHidden(true)
@@ -136,7 +136,7 @@ private struct FileRows: View {
                         Spacer()
                         Text(file.size).foregroundStyle(.muted).monospacedDigit()
                     }
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, Metrics.margin - Metrics.edge)
                     .frame(minHeight: 48)
                 }
             }

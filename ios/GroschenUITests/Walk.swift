@@ -27,11 +27,16 @@ class Walk: XCTestCase {
         app.launch()
     }
 
-    func startPreview(_ arguments: [String] = [], largest: Bool = false) {
+    /// It starts where an amount is entered; most of the tests begin with the receipts.
+    func startPreview(_ arguments: [String] = [], largest: Bool = false, at page: String = "Belege") {
         launch(arguments, largest: largest)
         tap(app.buttons["Ansehen ohne Server"])
-        XCTAssert(app.navigationBars["Ausgaben"].waitForExistence(timeout: 20), "the overview is not there")
+        XCTAssert(app.buttons["Scannen"].waitForExistence(timeout: 20), "the page for the amount is not there")
+        if page != "Eintragen" { open(page) }
     }
+
+    /// One of the three in the bar.
+    func open(_ page: String) { tap(app.tabBars.buttons[page]) }
 
     // ---- finding
 

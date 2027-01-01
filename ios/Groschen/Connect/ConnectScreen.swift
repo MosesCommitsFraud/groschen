@@ -22,7 +22,7 @@ struct ConnectScreen: View {
                 // an admin has removed this iPhone before everything was sent, or something was shared before there was a server
                 if unsent > 0 {
                     Text("Noch nicht gesendet: \(entries(unsent)).\(store.home.unsent == 0 ? "" : " Verbinde dich wieder mit demselben Server, dann \(unsent == 1 ? "kommt er" : "kommen sie") an.")")
-                        .foregroundStyle(.action)
+                        .foregroundStyle(.actionText)
                         .padding(.top, 16)
                 }
                 Spacer()
@@ -148,7 +148,7 @@ private struct JoinSheet: View {
                             .padding(.top, 8)
                     }
                     if let problem {
-                        Text(problem).font(.subheadline).foregroundStyle(.action).padding(.top, 12)
+                        Text(problem).font(.subheadline).foregroundStyle(.actionText).padding(.top, 12)
                     }
                     Spacer(minLength: 16)
                     WideButton(title: "Verbinden", isMain: true, isBusy: isBusy, action: begin)

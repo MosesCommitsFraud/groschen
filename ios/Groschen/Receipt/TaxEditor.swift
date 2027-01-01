@@ -71,7 +71,7 @@ struct TaxEditor: View {
                     .onDelete { lines.remove(atOffsets: $0) }
                     Button("Satz hinzufügen") { lines.append(Line(rate: Self.rates.first { r in !lines.contains { $0.rate == r } } ?? 1900, gross: "")) }
                         .fontWeight(.semibold)
-                        .foregroundStyle(.tint)
+                        .foregroundStyle(.actionText)
                 }
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)

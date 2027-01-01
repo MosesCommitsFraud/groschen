@@ -64,10 +64,10 @@ Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte ver
 
 ### iPhone
 
-- Startet in der **Übersicht**, nie in der Kamera: oben die grüne Kasse mit der Summe und einem Haufen Münzen, darunter die eigenen Spesen nach Monat.
-- **Plus-Knopf:** Foto, Datei, Diktat, ohne Beleg.
-- **Betrag eingeben** ist eine eigene Seite: großer Betrag, eigenes Ziffernfeld, Kategorie als Münze, danach was und wann. Die neue Münze fällt in die Kasse.
-- **Ändern:** Jeder Wert eines Belegs ist eine Kachel, ein Tipp öffnet den Schritt dafür. Was fehlt oder unsicher ist, ist gelb.
+- Drei Seiten in einer Leiste unten: Belege, Eintragen, Einstellungen. Die App startet bei **Eintragen**, nie in der Kamera.
+- **Eintragen** wie in einer Bezahl-App: großer Betrag und Ziffern auf voller Farbe. „Weiter“ fragt, wofür und wann, danach kommt die Bestätigung mit der Münze. Von hier geht es auch zu Scannen, Diktat, Datei und Reisen.
+- **Belege:** oben, was noch offen ist, dann eine Karte für alles, was auf die Person wartet, darunter der Rest nach Monat. Suche und Filter erscheinen erst über die Lupe.
+- **Beleg:** Münze, Titel und Betrag in der Mitte. Darunter entweder die eine Sache, die zu tun ist, oder der Stand (eingetragen, geprüft, erstattet). Jeder Wert ist eine Zeile, ein Tipp öffnet den Schritt dafür.
 - **Teilen-Erweiterung:** Bilder, PDFs und XML aus Mail, Dateien und anderen Apps landen direkt in Groschen.
 
 ### Desktop
@@ -92,7 +92,8 @@ Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte ver
 - Beträge mit Tabellenziffern, rechtsbündig.
 - Änderbare Werte sehen antippbar aus. Knöpfe stehen in einer Flucht.
 - Desktop: wie aus einem Guss, Vorbild sind Werkzeuge wie Linear und Figma. Neutrale Grautöne statt getönter Flächen, das Grün der Münze nur für die eine wichtige Aktion, die Auswahl und Zustände. Felder stehen als ruhige Zeilen da (Name links, Wert rechts) und zeigen Grund, Pfeil und Kalender erst unter dem Zeiger oder mit der Tastatur; ein leerer Wert heißt „Leer“. Kästen haben nur Felder ohne Namen daneben: Suche, Filter, Dialoge. Listenzeilen ohne Trennlinien, die gewählte Zeile als abgerundete Fläche. Eine Höhe für alle Knöpfe und Felder, eine für alle Leisten.
-- iPhone: Jeder Beleg ist eine **Münze**, darauf die Kategorie. Nur der Rand: wird gelesen. Creme: offen. Gelb: du bist dran. Grün mit einer zweiten dahinter: geprüft. Drei: erstattet. Das Wort dazu steht immer daneben, außer bei „Offen“. In der Kasse liegt jede, deren Geld noch nicht zurück ist, größer bei höherem Betrag. Der Kopf von Beleg und Reise hat die Farbe des Standes. Beträge und Titel breit und fett. Münzen fallen, drehen sich und rollen hinaus; beim Suchen, Filtern und Blättern bewegt sich nichts, mit „Bewegung reduzieren“ gar nichts.
+- iPhone: Der Grund ist neutral, dazu **eine** kräftige Farbe: Minze `#35d98f`, für das Eintragen, den Hauptknopf und alles, was auf die Person wartet. Darauf steht nur Dunkles (`#101213`), nie Weiß. Als Textfarbe auf Weiß `#007e3b`. Farben und Schrift stehen nur in `ios/Shared/Theme.swift`.
+- iPhone: Vor jedem Beleg steht eine **Münze** mit der Kategorie. Nur der Rand: wird gelesen. Hell: offen. Minze: du bist dran. Dunkel mit einer zweiten dahinter: geprüft. Drei: erstattet. Das Wort steht daneben, außer bei „Offen“. Eine Sache pro Bildschirm.
 - iPhone: Glas nur für Bedienelemente, Überschriften ohne Blase, Filter ohne Symbole, kein Logo über der Liste.
 - Diktat schreibt live ins Feld und lässt es danach offen.
 - Nichts, was nach Baukasten oder KI-generiert aussieht: keine Zierverläufe, kein Glanz, keine Illustrationen.

@@ -180,7 +180,7 @@ private struct ScanMessage: View {
         VStack(spacing: 18) {
             Text(text).multilineTextAlignment(.center)
             if let button {
-                Button(button, action: action).fontWeight(.medium).tint(.action)
+                Button(button, action: action).fontWeight(.medium).tint(.actionText)
             }
         }
         .foregroundStyle(.white)

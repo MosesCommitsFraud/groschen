@@ -55,34 +55,52 @@ struct ChoiceStep: View {
     }
 }
 
-/// The kinds of expenses, each with the coin it gives the receipt.
+/// The kinds of expenses, each with the coin it gives the receipt. Touched again, a choice goes off.
+struct CategoryGrid: View {
+    @Environment(\.dynamicTypeSize) private var size
+    let choices: [Choice]
+    let current: String
+    let choose: (String) -> Void
+
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2, alignment: .top), count: size.isAccessibilitySize ? 2 : 4), spacing: 16) {
+            ForEach(choices, id: \.id) { item in
+                let isOn = item.id == current
+                Button { choose(isOn ? "" : item.id) } label: {
+                    VStack(spacing: 7) {
+                        Coin(glyph: .category(item.id), size: 62, ground: isOn ? .chosen : .paper)
+                            .scaleEffect(isOn ? 1.08 : 1)
+                            .animation(.spring(duration: 0.25, bounce: 0.4), value: isOn)
+                        Text(item.name)
+                            .font(.footnote.weight(isOn ? .semibold : .medium))
+                            .foregroundStyle(.ink)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.75)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.pressed)
+                .accessibilityAddTraits(isOn ? .isSelected : [])
+            }
+        }
+        .sensoryFeedback(.selection, trigger: current)
+    }
+}
+
 struct CategoryStep: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var size
     let choices: [Choice]
     let current: String
     let choose: (String) -> Bool
 
     var body: some View {
-        StepSheet(title: "Kategorie", heights: [.medium, .large]) {
+        StepSheet(title: "Kategorie", heights: [.height(500), .large]) {
             ScrollView {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .top), count: size.isAccessibilitySize ? 1 : 3), spacing: 18) {
-                    ForEach(choices, id: \.id) { item in
-                        let isOn = item.id == current
-                        Button { if choose(isOn ? "" : item.id) { dismiss() } } label: {
-                            VStack(spacing: 8) {
-                                Coin(glyph: .category(item.id), size: 60, ground: isOn ? .chosen : .paper)
-                                Text(item.name).font(.subheadline.weight(isOn ? .semibold : .regular)).foregroundStyle(.ink).multilineTextAlignment(.center)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .contentShape(.rect)
-                        }
-                        .buttonStyle(.pressed)
-                        .accessibilityAddTraits(isOn ? .isSelected : [])
-                    }
-                }
+                CategoryGrid(choices: choices, current: current) { if choose($0) { dismiss() } }
             }
-            .contentMargins(.horizontal, Metrics.edge, for: .scrollContent)
+            .contentMargins(.horizontal, 12, for: .scrollContent)
             .contentMargins(.vertical, 12, for: .scrollContent)
         }
     }
@@ -115,7 +133,7 @@ struct PickerSheet: View {
                         HStack {
                             Text(item.name).foregroundStyle(Color.primary)
                             Spacer()
-                            if item.id == current { Glyph.check.image.fontWeight(.semibold).foregroundStyle(.tint) }
+                            if item.id == current { Glyph.check.image.fontWeight(.semibold).foregroundStyle(.actionText) }
                         }
                         .contentShape(.rect)
                     }

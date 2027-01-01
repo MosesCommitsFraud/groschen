@@ -1,13 +1,14 @@
 import GroschenCore
 import SwiftUI
 
-/// The start of the app: what is still open, then what waits for the person, then the rest by month.
+/// What is still open, large. Then what waits for the person, one card each, and the rest by month.
 struct OverviewScreen: View {
     @Environment(Store.self) private var store
     @Environment(Capture.self) private var capture
     @Environment(Navigator.self) private var navigator
     @State private var filters = Filters()
-    @FocusState private var searches: Bool
+    @State private var isSearching = false
+    @FocusState private var isTyping: Bool
 
     var body: some View {
         let overview = store.overview(filters.query), needed = overview.months.flatMap(\.rows).filter { $0.coin == .needed }
@@ -15,12 +16,14 @@ struct OverviewScreen: View {
             Group {
                 // while somebody searches, the sum is that of what was found
                 OpenTotal(total: overview.total, home: store.home, isPart: !filters.isEmpty)
-                if searches || !filters.isEmpty {
-                    FilterBar(filters: filters).listRowInsets(EdgeInsets(top: 12, leading: 0, bottom: 0, trailing: 0))
-                }
                 ForEach(store.home.failures, id: \.id) { FailureRow(failure: $0) }
                 if store.importer.count > 0 { ImportRow(count: store.importer.count) }
-                if !needed.isEmpty { ReceiptRows(name: "Du bist dran", rows: needed, open: open) }
+                ForEach(needed, id: \.id) { row in
+                    Button { open(row.id) } label: { TodoCard(row: row, receipt: store.receipt(row.id)) }
+                        .buttonStyle(.pressed)
+                        .listRowInsets(EdgeInsets(top: 5, leading: Metrics.edge, bottom: 5, trailing: Metrics.edge))
+                        .modifier(SwipeToDelete(row: row))
+                }
                 ForEach(overview.months, id: \.key) { month in
                     let rest = month.rows.filter { $0.coin != .needed }
                     if !rest.isEmpty { ReceiptRows(name: month.name, rows: rest, open: open) }
@@ -37,26 +40,30 @@ struct OverviewScreen: View {
         .refreshable { await store.sync() }
         .background(Color.paper.ignoresSafeArea())
         // for the way back; the sum says well enough what this is
-        .navigationTitle("Ausgaben")
+        .navigationTitle("Belege")
         .toolbar(removing: .title)
         .toolbarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink(value: Route.trips) { Label("Reisen", glyph: .suitcase) }
-                    // how many of them an admin has a question about
-                    .badge(store.trips.count { $0.status == .question })
+            if !isSearching {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Suchen", glyph: .search) {
+                        isSearching = true
+                        isTyping = true
+                    }
+                }
             }
-            ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink(value: Route.settings) { Label("Einstellungen", glyph: .gear) }
-            }
         }
-        .safeAreaBar(edge: .bottom) {
-            if capture.dictation.isActive { DictationBar(dictation: capture.dictation) } else { SearchBar(search: $filters.search, isFocused: $searches) }
+        .toolbarVisibility(isSearching ? .hidden : .automatic, for: .navigationBar)
+        .safeAreaBar(edge: .top) {
+            if isSearching { SearchBar(filters: filters, isFocused: $isTyping, close: endSearch) }
         }
-        .overlay(alignment: .bottomTrailing) {
-            if !capture.dictation.isActive { CaptureMenu() }
-        }
-        .animation(.snappy, value: searches || !filters.isEmpty)
+        .animation(.snappy, value: isSearching)
+    }
+
+    private func endSearch() {
+        isTyping = false
+        isSearching = false
+        filters.clear()
     }
 
     /// What nobody has filled in yet opens where one does that.
@@ -89,14 +96,14 @@ private struct OpenTotal: View {
         let amount = isPart || total.open.isEmpty ? total.euro : total.open
         VStack(alignment: .leading, spacing: 0) {
             Text(amount)
-                .font(.figure(44))
-                .tracking(-0.8)
+                .font(.figure(60))
+                .tracking(-2)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .contentTransition(.numericText())
                 .animation(.snappy, value: amount)
             Text(isPart ? "gefunden" : total.open.isEmpty ? "nichts mehr offen" : "noch offen").foregroundStyle(.muted)
-            if let state { Label(state, glyph: .offline).foregroundStyle(.action).padding(.top, 6) }
+            if let state { Label(state, glyph: .offline).foregroundStyle(.actionText).padding(.top, 6) }
         }
         .foregroundStyle(.ink)
         .accessibilityElement(children: .combine)
@@ -107,7 +114,7 @@ private struct OpenTotal: View {
                 isOffline = true
             }
         }
-        .listRowInsets(EdgeInsets(top: 4, leading: Metrics.margin, bottom: 0, trailing: Metrics.margin))
+        .listRowInsets(EdgeInsets(top: 4, leading: Metrics.margin, bottom: 14, trailing: Metrics.margin))
     }
 }
 
@@ -148,29 +155,73 @@ private struct FailureRow: View {
     }
 }
 
-private struct ReceiptRows: View {
+/// What the person has to do comes first, and then for what.
+private struct TodoCard: View {
+    @Environment(\.dynamicTypeSize) private var size
+    let row: ReceiptRow
+    let receipt: ReceiptInfo?
+
+    private var text: String {
+        guard let receipt else { return row.title }
+        if receipt.status == .question { return receipt.question }
+        if receipt.isForHand { return "Ausfüllen" }
+        if let doubt = receipt.doubts.first { return "\(doubt.label): \(doubt.doubt)" }
+        return receipt.hints.first(where: \.warning)?.text ?? "Prüfen"
+    }
+
+    var body: some View {
+        let isLarge = size.isAccessibilitySize
+        let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 13))
+        layout {
+            Coin(glyph: .category(row.category), state: .needed)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(text).fontWeight(.semibold).lineLimit(isLarge ? 6 : 3)
+                if text != row.title { Text(row.title).font(.subheadline).foregroundStyle(.muted).lineLimit(isLarge ? 3 : 1) }
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if !row.amount.isEmpty { Text(row.euro.isEmpty ? row.amount : row.euro).font(.figure(.body)).layoutPriority(1) }
+        }
+        .foregroundStyle(.ink)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 15)
+        .background(Color.soft, in: .rect(cornerRadius: Metrics.panel, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(CoinState.needed.word)
+    }
+}
+
+private struct SwipeToDelete: ViewModifier {
     @Environment(Store.self) private var store
+    let row: ReceiptRow
+
+    func body(content: Content) -> some View {
+        content.swipeActions(edge: .trailing) {
+            if row.status != .checked && row.status != .refunded {
+                Button("Löschen", glyph: .trash, role: .destructive) { _ = store.delete(row.id) }
+            }
+        }
+    }
+}
+
+private struct ReceiptRows: View {
     let name: String
     let rows: [ReceiptRow]
     let open: (String) -> Void
 
     var body: some View {
         Beside {
-            Text(name).font(.figure(.title3)).foregroundStyle(.ink).frame(maxWidth: .infinity, alignment: .leading)
-            Text("\(rows.count)").foregroundStyle(.muted).monospacedDigit()
+            Text(name).font(.figure(.title2)).foregroundStyle(.ink).frame(maxWidth: .infinity, alignment: .leading)
+            Text("\(rows.count)").font(.title3).foregroundStyle(.muted).monospacedDigit()
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
-        .listRowInsets(EdgeInsets(top: 24, leading: Metrics.margin, bottom: 4, trailing: Metrics.margin))
+        .listRowInsets(EdgeInsets(top: 20, leading: Metrics.margin, bottom: 4, trailing: Metrics.margin))
         ForEach(rows, id: \.id) { row in
             Button { open(row.id) } label: { ReceiptRowView(row: row) }
                 .buttonStyle(.pressed)
-                .listRowInsets(EdgeInsets(top: 9, leading: Metrics.margin, bottom: 9, trailing: Metrics.margin))
-                .swipeActions(edge: .trailing) {
-                    if row.status != .checked && row.status != .refunded {
-                        Button("Löschen", glyph: .trash, role: .destructive) { _ = store.delete(row.id) }
-                    }
-                }
+                .listRowInsets(EdgeInsets(top: 11, leading: Metrics.margin, bottom: 11, trailing: Metrics.margin))
+                .modifier(SwipeToDelete(row: row))
         }
     }
 }
@@ -230,7 +281,7 @@ private struct EmptyOverview: View {
         VStack(spacing: 14) {
             Text(any ? "Dazu gibt es keinen Beleg." : "Noch keine Ausgaben.").foregroundStyle(.muted)
             if any {
-                Button("Filter entfernen", action: clear).buttonStyle(.borderless).fontWeight(.semibold)
+                Button("Filter entfernen", action: clear).buttonStyle(.word)
             }
         }
         .frame(maxWidth: .infinity)

@@ -28,7 +28,7 @@ struct TripForm<Notes: View>: View {
                 TripHead(trip: trip) { step = .title }
                 notes
             }
-            Panel {
+            VStack(alignment: .leading, spacing: 0) {
                 if isNew { ValueRow(label: "Titel", text: draft.title, prompt: "Wohin oder wofür?", action: open(.title)) }
                 ValueRow(label: "Beginn", text: Self.moment(draft.start), action: open(.start))
                 ValueRow(label: "Ende", text: Self.moment(draft.end), action: open(.end))
@@ -37,7 +37,7 @@ struct TripForm<Notes: View>: View {
                         .tint(.done)
                         .disabled(!isOpen)
                         .foregroundStyle(.muted)
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, Metrics.margin - Metrics.edge)
                         .frame(minHeight: 52)
                 }
                 ValueRow(label: "Ort", text: draft.place, action: open(.place))
@@ -49,7 +49,7 @@ struct TripForm<Notes: View>: View {
             }
             .padding(.top, isNew ? 0 : 18)
             SectionHead(text: "Verpflegung")
-            Panel {
+            VStack(alignment: .leading, spacing: 0) {
                 ForEach(trip.days, id: \.day.date) { day in
                     TripDayRow(day: day, isEditable: isOpen) { new in
                         change { draft in
@@ -116,25 +116,16 @@ private struct TripHead: View {
 
     var body: some View {
         let state = CoinState(trip: trip.status)
-        Head(coin: Coin(glyph: .suitcase, state: state, size: 48)) {
+        Head(coin: Coin(glyph: .suitcase, state: state, size: 92)) {
             Tappable(isEnabled: !trip.closed, action: rename) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(trip.draft.title.isEmpty ? "Wohin oder wofür?" : trip.draft.title).font(.title3.weight(.semibold)).lineLimit(3)
-                    Text([trip.period, state == .checked || state == .refunded ? trip.statusLabel : ""].filter { !$0.isEmpty }.joined(separator: ", ")).foregroundStyle(.muted)
+                VStack(spacing: 1) {
+                    Text(trip.draft.title.isEmpty ? "Wohin oder wofür?" : trip.draft.title).font(.figure(.title2, weight: .semibold)).lineLimit(3)
+                    Text(trip.period).foregroundStyle(.muted)
                 }
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
             }
         } amount: {
-            Text(trip.refund)
-                .font(.figure(44))
-                .tracking(-0.8)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .contentTransition(.numericText())
-                .animation(.snappy, value: trip.refund)
-                .accessibilityLabel("Du bekommst \(trip.refund)")
+            HeadAmount(text: trip.refund).accessibilityLabel("Du bekommst \(trip.refund)")
         }
     }
 }
@@ -212,7 +203,7 @@ private struct TripDayRow: View {
                 DayLabel(day: day, provided: provided, isEditable: false)
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, Metrics.margin - Metrics.edge)
         .sheet(isPresented: $picksPlace) {
             PickerSheet(title: day.label, choices: store.core.places(), current: day.day.rate ?? "-") { id in
                 var new = day.day
@@ -250,7 +241,7 @@ private struct DayLabel: View {
                 Text([day.class, day.place].filter { !$0.isEmpty }.joined(separator: ", ")).font(.subheadline).foregroundStyle(.secondary)
                 if !provided.isEmpty { Text(provided).font(.subheadline).foregroundStyle(.secondary) }
                 if !day.night.isEmpty { Text("Nacht ohne Beleg \(day.night)").font(.subheadline).foregroundStyle(.secondary) }
-                if !day.note.isEmpty { Text(day.note).font(.subheadline).foregroundStyle(.action) }
+                if !day.note.isEmpty { Text(day.note).font(.subheadline).foregroundStyle(.actionText) }
             }
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)

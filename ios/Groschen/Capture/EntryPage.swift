@@ -1,10 +1,10 @@
 import GroschenCore
 import SwiftUI
 
-/// An amount is entered on a page of its own: first how much, then what it was and when.
+/// How much it was, on a page that is nothing but that. What it was for follows in a sheet, and then the page says that it is done.
 struct EntryPage: View {
     enum Job: Hashable, Identifiable {
-        /// An expense without a receipt.
+        /// An expense without a receipt. The app starts with this.
         case new
         /// A receipt that nobody reads: somebody enters what the picture says.
         case fill(String)
@@ -21,28 +21,23 @@ struct EntryPage: View {
         }
     }
 
-    private enum Stage { case amount, details }
-
     @Environment(\.dismiss) private var dismiss
     @Environment(Store.self) private var store
+    @Environment(Capture.self) private var capture
     @Environment(Navigator.self) private var navigator
     @State private var job: Job
-    @State private var stage = Stage.amount
     @State private var entry = AmountEntry()
     @State private var refusals = 0
     @State private var currency = "EUR"
-    @State private var category = ""
-    @State private var what = ""
-    @State private var day: Date?
-    @State private var picksDay = false
-    @State private var picksCategory = false
-    @FocusState private var isWriting: Bool
+    @State private var purpose = Purpose()
+    @State private var asksPurpose = false
+    /// What has just been entered.
+    @State private var done: Done?
 
     init(job: Job) { _job = State(initialValue: job) }
 
     private var receipt: ReceiptInfo? { job.receipt.flatMap { store.receipt($0) } }
     private var pictures: [String] { receipt?.files.flatMap(\.pictures) ?? [] }
-    private var isOnlyAmount: Bool { if case .amount = job { true } else { false } }
     /// The one that is to be filled in after this.
     private var next: String? {
         guard case .fill(let id) = job else { return nil }
@@ -50,227 +45,294 @@ struct EntryPage: View {
     }
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                switch stage {
-                case .amount: amount.transition(.move(edge: .leading).combined(with: .opacity))
-                case .details: details.transition(.move(edge: .trailing).combined(with: .opacity))
-                }
-            }
-            .foregroundStyle(.onTill)
-            .background(Color.till.ignoresSafeArea())
-            .navigationTitle(isOnlyAmount ? "Betrag" : job == .new ? "Neue Ausgabe" : "Ausfüllen")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbarColorScheme(.dark, for: .navigationBar)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    if stage == .details {
-                        Button("Zurück zum Betrag", glyph: .back) { go(to: .amount) }
-                    } else {
-                        Button("Abbrechen", glyph: .close, role: .close, action: leave)
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) { CurrencyMenu(currency: $currency) }
+        ZStack {
+            Color.action.ignoresSafeArea()
+            if let done {
+                DonePage(done: done, button: next == nil ? "Fertig" : "Nächster Beleg", action: goOn)
+            } else {
+                amount.transition(.opacity)
             }
         }
-        .sensoryFeedback(.success, trigger: job)
-        .onAppear { load() }
-        .sheet(isPresented: $picksDay) { DateStep(day: day, latest: .now) { day = $0; return true } }
+        .foregroundStyle(.onAction)
+        .navigationTitle(title)
+        .toolbar(removing: job == .new ? .title : nil)
+        .navigationBarTitleDisplayMode(.inline)
+        // the page is as light in the dark
+        .toolbarBackground(Color.action, for: .navigationBar)
+        .toolbarBackgroundVisibility(.visible, for: .navigationBar)
+        .toolbarColorScheme(.light, for: .navigationBar, .tabBar)
+        .toolbarVisibility(done == nil ? .automatic : .hidden, for: .navigationBar, .tabBar)
+        .toolbar {
+            if job == .new {
+                ToolbarItem(placement: .topBarLeading) {
+                    NavigationLink(value: Route.trips) { Label("Reisen", glyph: .suitcase) }
+                        // how many of them an admin has a question about
+                        .badge(store.trips.count { $0.status == .question })
+                }
+                ToolbarItem(placement: .topBarTrailing) { Button("Diktat", glyph: .microphone) { capture.start(.dictation) } }
+            } else {
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", glyph: .close, role: .close, action: leave) }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu("Mehr", glyph: .more) {
+                    if job == .new { Button("Datei", glyph: .file) { capture.start(.file) } }
+                    Picker("Währung", selection: $currency) {
+                        ForEach(Currencies.all(with: currency), id: \.id) { Text($0.name).tag($0.id) }
+                    }
+                    .pickerStyle(.menu)
+                }
+            }
+        }
+        .sensoryFeedback(.success, trigger: done) { _, now in now != nil }
+        .onAppear { if entry.isEmpty { load() } }
+        .sheet(isPresented: $asksPurpose) {
+            PurposeSheet(amount: "\(entry.shown) \(currencySign(currency))", isNew: job == .new, purpose: $purpose, save: save).tint(.ink)
+        }
+    }
+
+    private var title: String {
+        switch job {
+        case .new: "Eintragen"
+        case .fill: "Ausfüllen"
+        case .amount: "Betrag"
+        }
     }
 
     private var amount: some View {
         VStack(spacing: 0) {
             if pictures.isEmpty {
-                VStack(spacing: 16) {
-                    let side = min(120, 48 + 6 * sqrt(CGFloat(entry.cents) / 100))
-                    Coin(glyph: .category(category), size: side, ground: .till)
-                        .frame(height: 124, alignment: .bottom)
-                        .animation(.spring(duration: 0.35, bounce: 0.35), value: side)
-                    figure(60)
-                    if !isOnlyAmount { categoryButton }
-                }
-                .frame(maxHeight: .infinity)
+                figure(nil).frame(maxHeight: .infinity)
             } else {
                 PagesPane(pages: pictures).frame(maxHeight: .infinity)
-                HStack(spacing: 12) {
-                    figure(38)
-                    if !isOnlyAmount { categoryButton }
-                }
-                .padding(.vertical, 8)
+                figure(48).padding(.vertical, 4)
             }
-            if picksCategory {
-                CategoryGrid(category: $category) { withAnimation(.snappy) { picksCategory = false } }
+            if job == .new, capture.dictation.isActive {
+                DictationBar(dictation: capture.dictation)
             } else {
-                Keypad(entry: $entry, refusals: $refusals, isLow: !pictures.isEmpty, isOnTill: true).padding(.horizontal, Metrics.edge)
-                Button(isOnlyAmount ? "Fertig" : "Weiter", action: takeAmount)
-                    .buttonStyle(.bigOnTill)
-                    .disabled(entry.cents == 0)
-                    .padding(.horizontal, Metrics.edge)
-                    .padding(.vertical, 10)
+                Keypad(entry: $entry, refusals: $refusals, isLow: !pictures.isEmpty)
+                HStack(spacing: 10) {
+                    if job == .new {
+                        Button { capture.start(.photo) } label: { Label("Scannen", glyph: .camera) }.buttonStyle(.big(.besideOnAction))
+                    }
+                    if case .amount = job {
+                        Button("Fertig") { if keepAmount() { dismiss() } }.buttonStyle(.big(.onAction))
+                    } else {
+                        Button("Weiter") { if keepAmount() { asksPurpose = true } }.buttonStyle(.big(.onAction))
+                    }
+                }
             }
         }
+        .padding(.horizontal, Metrics.edge)
+        .padding(.bottom, 12)
     }
 
-    private func figure(_ size: CGFloat) -> some View {
+    private func figure(_ size: CGFloat?) -> some View {
         AmountDisplay(entry: entry, currency: currency, refusals: refusals, size: size)
-            .padding(.horizontal, Metrics.margin)
             .contentShape(.rect)
-            .onTapGesture { if stage == .details { go(to: .amount) } }
             .contextMenu {
-                if stage == .amount, UIPasteboard.general.hasStrings {
+                if UIPasteboard.general.hasStrings {
                     Button("Einsetzen") { entry = AmountEntry(UIPasteboard.general.string ?? "") }
                 }
             }
     }
 
-    private var categoryButton: some View {
-        let name = store.choices.categories.first { $0.id == category }?.name
-        return Button { withAnimation(.snappy) { picksCategory.toggle() } } label: {
-            HStack(spacing: 8) {
-                Text(name ?? "Kategorie").lineLimit(1)
-                Glyph.choose.image.font(.footnote).accessibilityHidden(true)
-            }
-            .padding(.horizontal, 16)
-            .frame(minHeight: 44)
-        }
-        .buttonStyle(TillButton())
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .accessibilityLabel("Kategorie")
-        .accessibilityValue(name ?? "")
-    }
-
-    private var details: some View {
-        VStack(spacing: 12) {
-            figure(44).frame(maxHeight: .infinity)
-            TextField("Was war es?", text: $what, prompt: Text("Was war es?").foregroundStyle(Color.onTill.opacity(0.65)), axis: .vertical)
-                .font(.title3.weight(.semibold))
-                .tint(.onTill)
-                .lineLimit(1...3)
-                .focused($isWriting)
-                .submitLabel(.done)
-                .padding(16)
-                .background(Color.onTill.opacity(0.12), in: .rect(cornerRadius: Metrics.key, style: .continuous))
-                .onChange(of: what) { _, now in
-                    // in a field that grows, return would make a new line
-                    guard now.contains("\n") else { return }
-                    what = now.replacing("\n", with: " ").trimmingCharacters(in: .whitespaces)
-                    isWriting = false
-                }
-            DayChips(day: day, isOnTill: true, other: { picksDay = true }) { day = $0 }
-            Button(next != nil ? "Nächster Beleg" : "Fertig", action: finish)
-                .buttonStyle(.bigOnTill)
-                .disabled(day == nil || job == .new && what.isBlank && category.isEmpty)
-        }
-        .padding(.horizontal, Metrics.edge)
-        .padding(.bottom, 10)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-    }
-
     private func load() {
+        purpose = Purpose()
         guard let receipt else {
-            day = .now
+            purpose.day = .now
+            #if DEBUG
+            // launch arguments for screenshots: -typed 18,50 -opens purpose
+            entry = AmountEntry(UserDefaults.standard.string(forKey: "typed") ?? "")
+            if Launch.opens("purpose") { asksPurpose = true }
+            #endif
             return
         }
         entry = AmountEntry(receipt.field(.gross).raw)
         currency = receipt.currency
-        category = receipt.field(.category).raw
-        what = receipt.field(.what).raw
-        day = Date(isoDay: receipt.field(.date).raw)
-    }
-
-    private func go(to new: Stage) {
-        withAnimation(.snappy) { stage = new }
-        isWriting = new == .details && what.isEmpty
+        purpose = Purpose(category: receipt.field(.category).raw, what: receipt.field(.what).raw, guests: receipt.field(.guests).raw, day: Date(isoDay: receipt.field(.date).raw))
     }
 
     /// Of a receipt it is kept at once: whoever stops here has not typed it in vain.
-    private func takeAmount() {
-        if let id = job.receipt {
-            let values = (currency == receipt?.currency ? [] : [FieldText(field: .currency, text: currency)]) + [FieldText(field: .gross, text: entry.text)]
-            guard store.attempt({ try store.core.edit(receipt: id, values: values) }) else { return refusals += 1 }
+    private func keepAmount() -> Bool {
+        guard !entry.isZero else {
+            refusals += 1
+            return false
         }
-        if isOnlyAmount { dismiss() } else { go(to: .details) }
+        guard let id = job.receipt else { return true }
+        let values = (currency == receipt?.currency ? [] : [FieldText(field: .currency, text: currency)]) + [FieldText(field: .gross, text: entry.text)]
+        return store.attempt { try store.core.edit(receipt: id, values: values) }
     }
 
-    private func finish() {
+    private func save() {
         Keyboard.close()
-        let day = (day ?? .now).isoDay, name = store.choices.categories.first { $0.id == category }?.name ?? ""
-        let values = [FieldText(field: .what, text: what.isBlank && job == .new ? name : what), FieldText(field: .date, text: day), FieldText(field: .category, text: category)]
-        switch job {
-        case .new:
-            let amount = [FieldText(field: .currency, text: currency), FieldText(field: .gross, text: entry.text)]
-            guard store.add(amount + values) else { return }
-        case .fill(let id):
+        let name = store.choices.categories.first { $0.id == purpose.category }?.name ?? ""
+        var values = [
+            FieldText(field: .what, text: purpose.what.isBlank && job == .new ? name : purpose.what),
+            FieldText(field: .date, text: (purpose.day ?? .now).isoDay),
+            FieldText(field: .category, text: purpose.category),
+        ]
+        if purpose.hasGuests { values.append(FieldText(field: .guests, text: purpose.guests)) }
+        if let id = job.receipt {
             guard store.attempt({ try store.core.edit(receipt: id, values: values) }) else { return }
-        case .amount: break
+        } else {
+            guard store.add([FieldText(field: .currency, text: currency), FieldText(field: .gross, text: entry.text)] + values) else { return }
         }
+        asksPurpose = false
+        withAnimation(.snappy) {
+            done = Done(amount: "\(entry.shown) \(currencySign(currency))", category: purpose.category, lacksGuests: purpose.hasGuests && purpose.guests.isBlank)
+        }
+    }
+
+    private func goOn() {
         if let next {
             withAnimation(.snappy) {
-                (job, stage, picksCategory) = (.fill(next), .amount, false)
+                (job, done) = (.fill(next), nil)
                 load()
             }
+        } else if job == .new {
+            withAnimation(.snappy) {
+                (entry, currency, done) = (AmountEntry(), "EUR", nil)
+                purpose = Purpose(day: .now)
+            }
         } else {
-            navigator.path = []
+            navigator.show([])
             dismiss()
         }
     }
 
     private func leave() {
         // what is there so far can be seen on its page
-        if case .fill(let id) = job { navigator.path = [.receipt(id)] }
+        if case .fill(let id) = job { navigator.show([.receipt(id)]) }
         dismiss()
     }
 }
 
-/// What it was for. It takes the place of the pad until something is chosen.
-private struct CategoryGrid: View {
+/// What an amount was for.
+private struct Purpose {
+    var category = ""
+    var what = ""
+    var guests = ""
+    var day: Date?
+
+    /// A meal with guests needs their names more than a name of its own.
+    var hasGuests: Bool { category == "bewirtung" }
+}
+
+private struct Done: Equatable {
+    let amount: String
+    let category: String
+    let lacksGuests: Bool
+}
+
+/// "18,50 € wofür?": a category, a few words, the day.
+private struct PurposeSheet: View {
     @Environment(Store.self) private var store
     @Environment(\.dynamicTypeSize) private var size
-    @Binding var category: String
-    let done: () -> Void
+    let amount: String
+    let isNew: Bool
+    @Binding var purpose: Purpose
+    let save: () -> Void
+    @State private var picksDay = false
+    @FocusState private var isWriting: Bool
+
+    private var isReady: Bool { purpose.day != nil && !(isNew && purpose.category.isEmpty && purpose.what.isBlank) }
 
     var body: some View {
-        ScrollView {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: size.isAccessibilitySize ? 1 : 2), spacing: 8) {
-                ForEach(store.choices.categories, id: \.id) { item in
-                    let isOn = item.id == category
-                    Button {
-                        category = item.id
-                        done()
-                    } label: {
-                        HStack(spacing: 11) {
-                            Glyph.category(item.id).solid.font(.title3).frame(width: 26).accessibilityHidden(true)
-                            Text(item.name).multilineTextAlignment(.leading)
-                        }
-                        .padding(.horizontal, 14)
-                        .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
-                    }
-                    .buttonStyle(TillButton(isChosen: isOn))
-                    .accessibilityAddTraits(isOn ? .isSelected : [])
-                }
+        VStack(alignment: .leading, spacing: 0) {
+            Text("\(amount) wofür?")
+                .font(.figure(27, relativeTo: .title))
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .padding(.horizontal, Metrics.margin)
+                .padding(.top, 30)
+                .accessibilityAddTraits(.isHeader)
+            ScrollView {
+                CategoryGrid(choices: store.choices.categories, current: purpose.category) { purpose.category = $0 }
             }
+            .scrollBounceBehavior(.basedOnSize)
+            .contentMargins(.horizontal, 12, for: .scrollContent)
+            .contentMargins(.vertical, 18, for: .scrollContent)
+            VStack(spacing: 10) {
+                HStack(spacing: 10) {
+                    words
+                    dayButton
+                }
+                Button("Eintragen", action: save).buttonStyle(.big).disabled(!isReady)
+            }
+            .padding(.horizontal, Metrics.edge)
+            .padding(.bottom, 10)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         }
-        .contentMargins(.horizontal, Metrics.edge, for: .scrollContent)
-        .contentMargins(.bottom, 8, for: .scrollContent)
-        .frame(height: 350)
-        .sensoryFeedback(.selection, trigger: category)
+        .foregroundStyle(.ink)
+        .calmSheet(size.isAccessibilitySize ? [.large] : [.height(570), .large])
+        .presentationDragIndicator(.visible)
+        .sheet(isPresented: $picksDay) { DateStep(day: purpose.day, latest: .now) { purpose.day = $0; return true } }
+    }
+
+    private var words: some View {
+        let prompt = purpose.hasGuests ? "Wer war dabei?" : "Was war es?"
+        return TextField(prompt, text: purpose.hasGuests ? $purpose.guests : $purpose.what, prompt: Text(prompt).foregroundStyle(Color.muted))
+            .fontWeight(.medium)
+            .focused($isWriting)
+            .submitLabel(.done)
+            .padding(.horizontal, 18)
+            .frame(minHeight: 58)
+            .background(Color.tile, in: .rect(cornerRadius: Metrics.field, style: .continuous))
+            .contentShape(.rect)
+            .onTapGesture { isWriting = true }
+    }
+
+    private var dayButton: some View {
+        let day = purpose.day
+        let text = day.map { $0.isoDay == Date.now.isoDay ? "Heute" : formatDay(seconds: Int64($0.timeIntervalSince1970)) }
+        return Button {
+            Keyboard.close()
+            picksDay = true
+        } label: {
+            Text(text ?? "Wann?")
+                .fontWeight(.semibold)
+                .foregroundStyle(text == nil ? Color.actionText : .ink)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 16)
+                .frame(minHeight: 58)
+                .background(text == nil ? Color.soft : .tile, in: .rect(cornerRadius: Metrics.field, style: .continuous))
+        }
+        .buttonStyle(.pressed)
+        .accessibilityLabel("Datum")
+        .accessibilityValue(text ?? "")
     }
 }
 
-/// The currency of an amount; hardly ever another one.
-private struct CurrencyMenu: View {
-    @Binding var currency: String
+/// The coin falls in, and that is that.
+private struct DonePage: View {
+    @Environment(\.accessibilityReduceMotion) private var isCalm
+    let done: Done
+    let button: String
+    let action: () -> Void
+    @State private var hasLanded = false
 
     var body: some View {
-        Menu {
-            Picker("Währung", selection: $currency) {
-                ForEach(Currencies.all(with: currency), id: \.id) { Text($0.name).tag($0.id) }
+        let isUp = !hasLanded && !isCalm
+        VStack(spacing: 0) {
+            VStack(spacing: 0) {
+                Coin(glyph: .category(done.category), size: 128, ground: .action)
+                    .rotationEffect(.degrees(isUp ? -50 : 0))
+                    .offset(y: isUp ? -560 : 0)
+                    .padding(.bottom, 28)
+                Text(done.amount).font(.figure(66)).tracking(-2).lineLimit(1).minimumScaleFactor(0.5)
+                Text(done.lacksGuests ? "Eingetragen. Wer dabei war, kannst du später ergänzen." : "Eingetragen")
+                    .font(.title3.weight(.medium))
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 4)
             }
-        } label: {
-            Text(currency).fontWeight(.semibold)
+            .frame(maxHeight: .infinity)
+            .accessibilityElement(children: .combine)
+            Button(button, action: action).buttonStyle(.big(.onAction))
         }
-        .accessibilityLabel("Währung")
-        .accessibilityValue(currency)
+        .padding(.horizontal, Metrics.edge)
+        .padding(.bottom, 12)
+        .onAppear { withAnimation(.spring(duration: 0.55, bounce: 0.3)) { hasLanded = true } }
     }
 }
 

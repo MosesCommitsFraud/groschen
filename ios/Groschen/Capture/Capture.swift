@@ -2,6 +2,29 @@ import GroschenCore
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// What a receipt can come from.
+enum CaptureKind: CaseIterable, Identifiable {
+    case photo, file, dictation
+
+    var id: Self { self }
+
+    var label: String {
+        switch self {
+        case .photo: "Foto"
+        case .file: "Datei"
+        case .dictation: "Diktat"
+        }
+    }
+
+    var glyph: Glyph {
+        switch self {
+        case .photo: .camera
+        case .file: .file
+        case .dictation: .microphone
+        }
+    }
+}
+
 /// What is being added right now, and to what.
 @Observable
 final class Capture {
@@ -9,7 +32,7 @@ final class Capture {
     private(set) var receipt: String?
     var scans = false
     var picks = false
-    /// The page on which an amount is entered.
+    /// What is entered by hand for a receipt that is there.
     var entry: EntryPage.Job?
     let dictation = Dictation()
 
@@ -19,7 +42,6 @@ final class Capture {
         case .photo: scans = true
         case .file: picks = true
         case .dictation: Task { await dictation.start() }
-        case .byHand: entry = .new
         }
     }
 }
@@ -38,7 +60,9 @@ struct CaptureHost: ViewModifier {
             .fileImporter(isPresented: $capture.picks, allowedContentTypes: [.pdf, .image, .xml], allowsMultipleSelection: true) { result in
                 store.attempt { try handIn(result.get()) }
             }
-            .fullScreenCover(item: $capture.entry) { EntryPage(job: $0).calmMotion() }
+            .fullScreenCover(item: $capture.entry) { job in
+                NavigationStack { EntryPage(job: job).tint(.onAction) }.calmMotion()
+            }
     }
 
     private func handIn(_ urls: [URL]) throws {
@@ -58,7 +82,10 @@ struct CaptureHost: ViewModifier {
 
     /// Without an AI a new receipt opens by itself: somebody has to enter what it says.
     private func takeIn(_ id: String) {
-        guard capture.receipt == nil, !store.home.ai else { return store.takeIn() }
+        guard capture.receipt == nil else { return store.takeIn() }
+        // that is where it can be seen
+        navigator.show([])
+        guard !store.home.ai else { return store.takeIn() }
         let before = navigator.path
         Task {
             await store.importer.run(store)

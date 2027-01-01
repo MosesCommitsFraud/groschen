@@ -49,15 +49,16 @@ private struct TripNotes: View {
     let trip: TripInfo
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(spacing: 14) {
             if trip.status == .question {
                 Answer(question: trip.question) { text in store.attempt { try store.core.answerTrip(trip: trip.draft.id, text: text) } }
-            } else if !trip.answer.isEmpty {
-                Answered(question: trip.question, answer: trip.answer)
+            } else {
+                Steps(state: CoinState(trip: trip.status))
+                if !trip.answer.isEmpty { Answered(question: trip.question, answer: trip.answer) }
             }
             ForEach(trip.hints, id: \.text) { Hint(text: $0.text, isWarning: true) }
         }
-        .padding(.top, 8)
+        .padding(.top, 16)
     }
 }
 
@@ -76,7 +77,7 @@ private struct Settlement: View {
                 .padding(.horizontal, Metrics.margin - Metrics.edge)
             }
             SectionHead(text: "Abrechnung")
-            Panel {
+            VStack(alignment: .leading, spacing: 0) {
                 SumRow(label: "Verpflegung", value: trip.allowance)
                 if !trip.byPerson.isEmpty { SumRow(label: "Selbst bezahlt", value: trip.byPerson) }
                 SumRow(label: "Du bekommst", value: trip.refund, isResult: true)
@@ -85,7 +86,7 @@ private struct Settlement: View {
             if trip.unknown > 0 {
                 Text(trip.unknown == 1 ? "1 Beleg ohne Betrag fehlt darin." : "\(trip.unknown) Belege ohne Betrag fehlen darin.")
                     .font(.subheadline)
-                    .foregroundStyle(.action)
+                    .foregroundStyle(.actionText)
                     .padding(.horizontal, Metrics.margin - Metrics.edge)
                     .padding(.top, 10)
             }
@@ -106,7 +107,7 @@ private struct SumRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text(value).font(.figure(.body, weight: isResult ? .semibold : .regular))
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, Metrics.margin - Metrics.edge)
         .padding(.vertical, 14)
         .accessibilityElement(children: .combine)
     }

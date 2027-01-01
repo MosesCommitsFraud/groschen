@@ -6,7 +6,7 @@ enum CoinState: Equatable {
     /// Only a rim: nothing is known yet.
     case reading
     case open
-    /// Yellow: the person has to do something.
+    /// In the one colour: the person has to do something.
     case needed
     /// A second coin has come.
     case checked
@@ -72,7 +72,7 @@ extension CoinState {
 /// A receipt is a coin: what it was for stands on it, and how far it has come is what it looks like.
 struct Coin: View {
     /// What the coin lies on decides its colours.
-    enum Ground { case paper, till, chosen }
+    enum Ground { case paper, action, chosen }
 
     let glyph: Glyph
     var state = CoinState.open
@@ -80,8 +80,6 @@ struct Coin: View {
     var ground = Ground.paper
     /// In front of a line it takes as much room as three, so that the words begin below each other.
     var isInColumn = false
-    /// Without those behind it, as among many.
-    var isAlone = false
     @Environment(\.accessibilityReduceMotion) private var isCalm
     @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
     /// What is seen; follows `state` while the coin stands on its edge.
@@ -94,7 +92,7 @@ struct Coin: View {
     var body: some View {
         let state = shown ?? state
         // grows with the type, but a coin three times as large would leave no room for the line
-        let side = size * min(scale, 1.35), behind = isAlone ? 0 : state.behind
+        let side = size * min(scale, 1.35), behind = state.behind
         ZStack(alignment: .leading) {
             ForEach((0..<behind).reversed(), id: \.self) { i in
                 Crescent(gap: 0.07)
@@ -105,7 +103,7 @@ struct Coin: View {
             }
             ZStack {
                 if state == .reading {
-                    Circle().strokeBorder(rim, lineWidth: side * 0.07)
+                    Circle().strokeBorder(Color.coin, lineWidth: side * 0.07)
                 } else {
                     Circle().fill(colour(of: state))
                     glyph.solid.font(.system(size: side * 0.47)).foregroundStyle(mark(of: state))
@@ -128,11 +126,9 @@ struct Coin: View {
         }
     }
 
-    private var rim: Color { .coin }
-
     private func colour(of state: CoinState) -> Color {
         switch (ground, state) {
-        case (.till, _): .tillCoin
+        case (.action, _): .onAction
         case (.chosen, _): .action
         case (_, .checked), (_, .refunded): .done
         case (_, .needed): .action
@@ -142,7 +138,7 @@ struct Coin: View {
 
     private func mark(of state: CoinState) -> Color {
         switch (ground, state) {
-        case (.till, _): .till
+        case (.action, _): .action
         case (.chosen, _): .onAction
         case (_, .checked), (_, .refunded): .onDone
         case (_, .needed): .onAction

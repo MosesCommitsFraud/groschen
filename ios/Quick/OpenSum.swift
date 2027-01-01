@@ -46,7 +46,7 @@ private struct SmallSum: View {
                     .lineLimit(1)
                     .privacySensitive()
             }
-            if let question { Text(question).font(.caption.weight(.medium)).foregroundStyle(Color.action) }
+            if let question { Text(question).font(.caption.weight(.medium)).foregroundStyle(Color.actionText) }
             Spacer(minLength: 0)
             HStack(spacing: 10) {
                 QuickButton(label: "Beleg scannen", glyph: .camera, intent: ScanIntent())
