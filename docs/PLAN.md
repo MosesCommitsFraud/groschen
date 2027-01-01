@@ -70,8 +70,9 @@ Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte ver
 
 ### Desktop
 
-- Links eine Leiste mit den Seiten (Belege, Reisen, für Admins Personen und Listen), darin „Neuer Beleg“, Diktat, Meine/Alle und unten die Einstellungen. Im schmalen Fenster wird daraus ein Menü in der Titelleiste.
-- Liste, Belegbild und Felder nebeneinander. Mit der Tastatur bedienbar.
+- Links eine Leiste, die zu den Belegen führt: nach dem, was zu tun ist (Du bist dran, Zu prüfen, Zu erstatten, Erstattet), nach Reise und, für Admins, nach Person. Die Überschriften „Reisen“ und „Personen“ öffnen deren Seiten, Listen und Meine/Alle stehen im Menü unter dem Firmennamen, unten die Einstellungen. Im schmalen Fenster wird daraus ein Menü in der Titelleiste.
+- Die Belege sind eine Tabelle, sortierbar über die Spaltenköpfe. Ein Beleg öffnet sich als Blatt von rechts mit Bild und Feldern nebeneinander, die Liste bleibt dahinter. Mit der Tastatur bedienbar.
+- „Neuer Beleg“ fragt, woher er kommt: Datei, von Hand oder Diktat.
 - Dateien hineinziehen, auch Anhänge aus Outlook.
 - Summen nach Zeitraum, Kategorie, Reise, Projekt und Kostenstelle.
 - Diktat wie auf dem iPhone.
@@ -89,7 +90,10 @@ Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte ver
 - **Phosphor-Icons, nie Lucide.** Keine Funkel-Symbole für KI.
 - Beträge mit Tabellenziffern, rechtsbündig.
 - Änderbare Werte sehen antippbar aus. Knöpfe stehen in einer Flucht.
-- Desktop: wie aus einem Guss, Vorbild sind Werkzeuge wie Linear und Figma. Neutrale Grautöne statt getönter Flächen, das Grün der Münze nur für die eine wichtige Aktion, die Auswahl und Zustände. Felder stehen als ruhige Zeilen da (Name links, Wert rechts) und zeigen Grund, Pfeil und Kalender erst unter dem Zeiger oder mit der Tastatur; ein leerer Wert heißt „Leer“. Kästen haben nur Felder ohne Namen daneben: Suche, Filter, Dialoge. Listenzeilen ohne Trennlinien, die gewählte Zeile als abgerundete Fläche. Eine Höhe für alle Knöpfe und Felder, eine für alle Leisten.
+- **Schrift:** Familjen Grotesk (OFL), liegt in `crates/app/assets/fonts/`.
+- **Farbe:** Minze `#35D98F` ist die Farbe der App. Sie steht nur für die eine wichtige Aktion, die Auswahl und Erledigtes, Bernstein für alles, was auf jemanden wartet. Alles andere ist neutral.
+- Desktop: ruhiges Arbeitsfenster. Leiste und Kopf liegen auf dem Fenstergrund, der Inhalt in einer Fläche mit feinem Rand. Tabellenzeilen mit Haarlinien und dem Zeichen der Kategorie davor, der Stand als kleine Marke in Großbuchstaben. Felder stehen als Zeilen in Karten (Name links, Wert rechts), ein leerer Wert heißt „Leer“, was fehlt oder unsicher ist, hat eine bernsteinfarbene Zeile. Die Hauptaktion steht rechts.
+- Bewegung nur, wo sie etwas erklärt: Das Blatt gleitet herein, die Auswahl in der Leiste wandert mit. Wer im System weniger Bewegung eingestellt hat, sieht keine.
 - iPhone: Glas nur für Bedienelemente, Überschriften ohne Blase, Filter ohne Symbole, kein Logo über der Liste.
 - Diktat schreibt live ins Feld und lässt es danach offen.
 - Nichts, was nach Baukasten oder KI-generiert aussieht: keine Zierverläufe, kein Glanz, keine Illustrationen.
@@ -104,7 +108,7 @@ Die **Münzreihe**: drei Münzen hintereinander, flach, ohne Verlauf und Schatte
 | `assets/icon-ios.svg` | iPhone, ohne runde Ecken, die schneidet iOS selbst |
 | `assets/icon-klein.svg` | bis 32 Pixel, etwa Taskleiste: nur zwei Münzen, damit die Zwischenräume offen bleiben |
 
-Dunkelgrün `#1D4B3E`, Creme `#F4EBDD`. Das Grün ist auch die Akzentfarbe der Apps, im dunklen Modus aufgehellt. Form und Farben nicht ohne Rückfrage ändern.
+Grund Minze `#35D98F`, Münzen `#101213`. Die Minze ist auch die Farbe der Apps. Form und Farben nicht ohne Rückfrage ändern.
 
 ## Server und Verwaltungsseite
 
@@ -238,5 +242,4 @@ Nichts davon hält den Start auf.
 - [ ] Entscheiden, ob Installer und Mac-App signiert werden sollen. Das kostet jährlich; ohne warnt Windows bei der Installation.
 - [ ] Eine Musterabrechnung mit Reise von einer Steuerfachkraft ansehen lassen, und die Excel-Datei einmal in echtem Excel öffnen.
 - [ ] Ziel für die nächtliche Sicherung auf der Verwaltungsseite eintragen. Bis dahin wird nichts gesichert.
-- [ ] Entscheiden, ob die Desktop-App eine eigene Schrift mitbringen soll (etwa Inter, frei lizenziert). Zurzeit nimmt sie die des Systems, unter Windows Segoe UI Variable.
 - [ ] Entscheiden, ob Sicherungen verschlüsselt werden sollen. Zurzeit liegen sie lesbar am Ziel, samt dem Schlüssel des Servers. Verschlüsselt bräuchte es ein Kennwort, ohne das sich nichts zurückspielen lässt.

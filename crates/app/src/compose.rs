@@ -2,7 +2,7 @@
 
 use crate::desk::Desk;
 use crate::record::{LONGEST, Recorder};
-use crate::theme::{EDGE, Look as _, TITLE_BAR, Type as _, alpha};
+use crate::theme::{EDGE, Look as _, TITLE_BAR, Type as _};
 use crate::ui::*;
 use gpui_kit::component::input::{InputEvent, TextareaState};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -284,7 +284,7 @@ impl Desk {
         });
         Some(
             deferred(
-                div().id("compose-back").absolute().inset_0().occlude().bg(alpha(t.shadow, 0.28)).flex().flex_col().items_center().pt(px(TITLE_BAR + 56.)).on_mouse_down(
+                div().id("compose-back").absolute().inset_0().occlude().bg(t.dim).flex().flex_col().items_center().pt(px(TITLE_BAR + 56.)).on_mouse_down(
                     MouseButton::Left,
                     cx.listener(|this, _, w, cx| {
                         // a slip beside it must not cost the text

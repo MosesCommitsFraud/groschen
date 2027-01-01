@@ -1,9 +1,9 @@
 //! The values of the open receipt, changed where they stand.
 
 use crate::compose::Purpose;
-use crate::desk::{Desk, Drag as _};
+use crate::desk::Desk;
 use crate::popup::Choice;
-use crate::theme::{BAR, CONTROL, EDGE, Look as _, Type as _};
+use crate::theme::{BAR, CONTROL, EDGE, Look as _, Type as _, alpha};
 use crate::ui::*;
 use chrono::{Datelike, NaiveDate};
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -16,6 +16,8 @@ use std::collections::BTreeMap;
 pub const LABEL: f32 = 124.;
 /// What stands where a value can be entered and none is there.
 pub const EMPTY: &str = "Leer";
+/// Of a value in a card, its own text set in by what a field keeps from its edge.
+const ROW: f32 = 38.;
 
 pub struct TaxRow {
     pub rate: u32,
@@ -369,28 +371,30 @@ impl Desk {
         let t = cx.look().clone();
         let doubt = r.marks.get(&field).map(|m| m.doubt.clone()).filter(|d| !d.is_empty());
         let wrong = self.form.wrong.filter(|w| w.0 == field).map(|w| w.1);
+        // missing though it is needed: the row says so, the reason stands above
+        let missing = field == Field::Guests && r.get(field).is_empty() && r.hints.iter().any(|h| h.kind == HintKind::Missing);
         div()
             .flex()
-            .child(div().w(px(LABEL)).flex_shrink_0().h(px(CONTROL)).flex().items_center().text_color(t.muted).child(field.label()))
+            .min_h(px(ROW))
+            .py(px(3.))
+            .pr(px(6.))
+            .when(missing || doubt.is_some(), |d| d.bg(t.warn_soft))
+            .child(div().w(px(LABEL)).pl(px(14.)).flex_shrink_0().h(px(CONTROL)).flex().items_center().text_color(t.muted).child(field.label()))
             .child(
                 div()
                     .flex_1()
                     .min_w_0()
                     .child(control)
-                    .when_some(wrong, |d, w| d.child(div().pt(px(3.)).pl(px(8.)).small().text_color(t.danger).child(w)))
+                    .when_some(wrong, |d, w| d.child(div().pt(px(1.)).pb(px(5.)).pl(px(8.)).small().text_color(t.danger).child(w)))
                     .when_some(doubt.filter(|_| wrong.is_none()), |d, why| {
                         let same = r.get(field);
                         d.child(
-                            div().flex().items_center().gap(px(8.)).pt(px(3.)).pl(px(8.)).small().text_color(t.warn).child(div().flex_1().min_w_0().child(why)).when(self.may_edit(r), |d| {
+                            div().flex().items_center().gap(px(8.)).pt(px(1.)).pb(px(5.)).pl(px(8.)).small().text_color(t.warn).child(div().flex_1().min_w_0().child(why)).when(self.may_edit(r), |d| {
                                 d.child(div().id(SharedString::from(format!("right-{field:?}"))).pl(px(4.)).pr(px(10.)).strong().cursor_pointer().tab_index(0).rounded(px(3.)).focus_visible(|s| s.bg(t.warn_soft)).hover(|s| s.underline()).child("Stimmt").role(Role::Button).on_click(cx.listener(move |this, _, _, cx| this.change(same.clone(), cx))))
                             }),
                         )
                     }),
             )
-    }
-
-    fn doubtful(r: &Receipt, field: Field) -> bool {
-        r.marks.get(&field).is_some_and(|m| !m.doubt.is_empty())
     }
 
     /// A value that is typed, or plain text where it can no longer be changed.
@@ -400,7 +404,7 @@ impl Desk {
         }
         let i = &self.form.inputs[&field];
         let focused = i.read(cx).focus_handle(cx).is_focused(window);
-        let shell = field_shell(SharedString::from(format!("field-{field:?}")), focused, Self::doubtful(r, field), cx);
+        let shell = field_shell(SharedString::from(format!("field-{field:?}")), focused, false, cx);
         let date = field == Field::Date;
         let amount = matches!(field, Field::Tip | Field::Euro);
         let input = div().flex_1().min_w_0().digits().child(input(i).appearance(false).px_0().body().when(amount, |i| i.text_right()).aria_label(field.label()));
@@ -410,7 +414,7 @@ impl Desk {
             .child(input)
             .when(date, |d| {
                 let now = r.fields.date;
-                d.child(reveal(div().id("open-calendar").role(Role::Button).aria_label("Kalender").occlude().cursor_pointer().text_color(cx.look().muted).child(icon("calendar-blank")), focused || self.popup.as_ref().is_some_and(|p| p.key.as_ref() == "field-Date")).on_click(cx.listener(move |this, _, w, cx| {
+                d.child(div().id("open-calendar").role(Role::Button).aria_label("Kalender").occlude().cursor_pointer().text_color(cx.look().muted).child(icon("calendar-blank")).on_click(cx.listener(move |this, _, w, cx| {
                     this.pick_date("field-Date", now, |this, day, w, cx| {
                         this.change(Change::Date(Some(day)), cx);
                         this.fill_form(w, cx);
@@ -431,17 +435,17 @@ impl Desk {
         let key = format!("field-{field:?}");
         let open = self.popup.as_ref().is_some_and(|p| p.key == key);
         let on = handle.is_focused(window) || open;
-        field_shell(SharedString::from(key.clone()), on, Self::doubtful(r, field), cx)
+        field_shell(SharedString::from(key.clone()), on, false, cx)
             .relative()
-            .when(field == Field::Currency, |d| d.h(px(44.)))
+            .when(field == Field::Currency, |d| d.h(px(40.)))
             .track_focus(handle)
             .role(Role::ComboBox)
             .aria_value(text.clone())
             .cursor_pointer()
             .aria_label(field.label())
             .child(self.anchor(key))
-            .child(div().flex_1().min_w_0().truncate().map(|d| if text.is_empty() { d.text_color(t.faint).child(EMPTY) } else { d.child(text) }))
-            .child(reveal(div().child(icon("caret-down").size(px(12.)).text_color(t.muted)), on))
+            .child(div().flex_1().min_w_0().truncate().map(|d| if text.is_empty() { d.text_color(t.muted).child(EMPTY) } else { d.child(text) }))
+            .child(div().text_color(t.muted).child(icon("caret-down").size(px(14.))))
             .on_click(cx.listener(move |this, _, w, cx| this.open_choice(field, w, cx)))
             .on_key_down(cx.listener(move |this, e: &KeyDownEvent, w, cx| {
                 if matches!(e.keystroke.key.as_str(), "down" | "space") && !e.keystroke.modifiers.modified() {
@@ -469,13 +473,14 @@ impl Desk {
             .child(
                 div()
                     .flex()
-                    .gap(px(6.))
-                    .child(field_shell("field-Gross", focused, Self::doubtful(r, Field::Gross), cx).flex_1().h(px(44.)).child(div().flex_1().min_w_0().digits().child(input(i).appearance(false).h(px(40.)).px_0().figure().aria_label("Betrag"))))
-                    .child(div().w(px(84.)).child(self.picker(r, Field::Currency, window, cx))),
+                    .ml(px(-8.))
+                    .gap(px(2.))
+                    .child(field_shell("field-Gross", focused, doubt.is_some(), cx).w(px(164.)).h(px(40.)).child(div().flex_1().min_w_0().digits().child(input(i).appearance(false).h(px(38.)).px_0().figure().aria_label("Betrag"))))
+                    .child(div().w(px(76.)).child(self.picker(r, Field::Currency, window, cx))),
             )
-            .when_some(wrong, |d, w| d.child(div().pl(px(8.)).small().text_color(t.danger).child(w)))
+            .when_some(wrong, |d, w| d.child(div().small().text_color(t.danger).child(w)))
             .when_some(doubt.filter(|_| wrong.is_none()), |d, why| {
-                d.child(div().flex().gap(px(8.)).pl(px(8.)).small().text_color(t.warn).child(div().flex_1().child(why)).child(div().id("right-Gross").px(px(4.)).strong().cursor_pointer().tab_index(0).hover(|s| s.underline()).child("Stimmt").on_click(cx.listener(move |this, _, _, cx| this.change(same.clone(), cx)))))
+                d.child(div().flex().gap(px(8.)).small().text_color(t.warn).child(div().flex_1().child(why)).child(div().id("right-Gross").px(px(4.)).strong().cursor_pointer().tab_index(0).hover(|s| s.underline()).child("Stimmt").on_click(cx.listener(move |this, _, _, cx| this.change(same.clone(), cx)))))
             })
     }
 
@@ -496,7 +501,7 @@ impl Desk {
             let key = format!("tax-{i}");
             let input = |id: &str, state: &Entity<InputState>, label: &'static str| {
                 let on = state.read(cx).focus_handle(cx).is_focused(window);
-                field_shell(SharedString::from(format!("{id}-{i}")), on, Self::doubtful(r, Field::Taxes), cx).flex_1().child(div().flex_1().min_w_0().digits().child(input(state).appearance(false).px_0().body().text_right().aria_label(label)))
+                field_shell(SharedString::from(format!("{id}-{i}")), on, false, cx).flex_1().child(div().flex_1().min_w_0().digits().child(input(state).appearance(false).px_0().body().text_right().aria_label(label)))
             };
             let (net, amount) = (input("net", &row.net, "Netto"), input("tax", &row.tax, "Steuer"));
             d = d.child(
@@ -504,7 +509,7 @@ impl Desk {
                     .flex()
                     .gap(px(4.))
                     .child(
-                        field_shell(SharedString::from(key.clone()), false, Self::doubtful(r, Field::Taxes), cx)
+                        field_shell(SharedString::from(key.clone()), false, false, cx)
                             .relative()
                             .w(px(70.))
                             .flex_shrink_0()
@@ -576,42 +581,36 @@ impl Desk {
         );
     }
 
-    /// Where the receipt stands, in one line.
-    pub fn standing(&self, r: &Receipt, cx: &App) -> (Hsla, String) {
-        let t = cx.look();
-        match r.status {
-            Status::Reading if !r.reading.problem.is_empty() => (t.warn, r.reading.problem.clone()),
-            Status::Reading => (t.faint, "Wird gelesen".into()),
-            Status::Open => (t.faint, "Offen".into()),
-            Status::Question => (t.warn, "Rückfrage".into()),
-            Status::Checked => (t.accent, "Geprüft".into()),
-            Status::Refunded => (t.accent, "Erstattet".into()),
-        }
-    }
-
+    /// What the sheet says above the receipt: what it is, where it stands, and the way to the next one.
     pub fn fields_bar(&self, r: &Receipt, cx: &mut Context<Self>) -> Div {
         let t = cx.look().clone();
-        let (color, text) = self.standing(r, cx);
-        // why it was not read stands below the bar, in full
-        let text = if r.status == Status::Reading && !r.reading.problem.is_empty() { "Wartet auf die KI".into() } else { text };
+        let (tone, word) = self.mark(r);
         let unsent = self.state.unsent.contains(&r.id);
-        let (first, last) = self.ends(icon_button("close", "x", "Schließen (Esc)", cx).on_click(cx.listener(|this, _, w, cx| this.open(None, w, cx))));
+        let all = self.listed();
+        let at = all.iter().position(|i| *i == r.id);
+        let n = all.len();
+        let walk = |id: &'static str, name: &str, tip: &'static str, by: isize, off: bool, cx: &mut Context<Self>| disabled(icon_button(id, name, tip, cx), off).when(!off, |b| b.on_click(cx.listener(move |this, _, w, cx| this.step(by, false, w, cx))));
         div()
             .flex()
             .h(px(BAR))
             .flex_shrink_0()
             .pl(px(EDGE))
-            .gap(px(8.))
+            .pr(px(14.))
+            .gap(px(4.))
             .items_center()
             .border_b_1()
             .border_color(t.line)
-            .pr(px(EDGE - 7. + self.cap))
-            .children(first.map(|b| b.ml(px(-7.))))
-            .child(dot(color))
-            .child(div().flex_1().min_w_0().h_full().flex().items_center().drag_if(self.side_w > 0.).child(div().min_w_0().truncate().strong().child(text)))
-            .when(unsent, |d| d.child(div().id("unsent").text_color(t.muted).child(icon("cloud-arrow-up")).tip("Noch nicht übertragen")))
+            .child(div().min_w_0().truncate().title().child(r.title().to_string()))
+            .child(div().pl(px(6.)).flex_shrink_0().child(badge(word, tone, cx)))
+            .when(unsent, |d| d.child(div().id("unsent").pl(px(6.)).text_color(t.muted).child(icon("cloud-arrow-up")).tip("Noch nicht übertragen")))
+            .child(div().flex_1())
+            .when_some(at.filter(|_| n > 1), |d, i| {
+                d.child(div().pr(px(4.)).flex_shrink_0().text_size(px(13.)).digits().text_color(t.muted).child(format!("{} von {n}", i + 1)))
+                    .child(walk("previous", "caret-left", "Voriger Beleg (↑)", -1, i == 0, cx))
+                    .child(walk("following", "caret-right", "Nächster Beleg (↓)", 1, i + 1 == n, cx))
+            })
             .child(icon_button("more", "dots-three", "Mehr", cx).relative().child(self.anchor("more")).on_click(cx.listener(|this, _, w, cx| this.open_more(w, cx))))
-            .children(last)
+            .child(icon_button("close", "x", "Schließen (Esc)", cx).on_click(cx.listener(|this, _, w, cx| this.open(None, w, cx))))
     }
 
     pub fn render_fields(&self, r: &Receipt, window: &Window, cx: &mut Context<Self>) -> Div {
@@ -630,80 +629,95 @@ impl Desk {
             let c = this.picker(r, f, window, cx);
             this.row(r, f, c, cx)
         };
-        let group = || div().flex().flex_col().gap(px(2.)).px(px(EDGE)).py(px(12.));
         let taxes = self.taxes(r, window, cx);
         let own = r.person == self.state.me.id;
+        let amount = self.amount(r, window, cx);
+        let mut rows = vec![typed(Field::What, self, cx), typed(Field::Merchant, self, cx), typed(Field::Date, self, cx), select(Field::Category, self, cx), typed(Field::Occasion, self, cx)];
+        if meal {
+            rows.push(typed(Field::Guests, self, cx));
+        }
+        rows.push(select(Field::Payment, self, cx));
+        let details = group("Angaben", rows, cx);
+        let mut rows = vec![];
+        if r.is_foreign() {
+            rows.push(typed(Field::Euro, self, cx));
+        }
+        rows.push(self.row(r, Field::Taxes, taxes, cx));
+        if meal || r.fields.tip.is_some() {
+            rows.push(typed(Field::Tip, self, cx));
+        }
+        rows.push(typed(Field::Number, self, cx));
+        let money = group("Rechnung", rows, cx);
+        let mut rows = vec![select(Field::Trip, self, cx), select(Field::Project, self, cx), select(Field::CostCenter, self, cx)];
+        if self.state.me.admin && self.state.people.len() > 1 {
+            rows.push(select(Field::Person, self, cx));
+        }
+        let assigned = group("Zuordnung", rows, cx);
         div()
             .flex()
             .flex_col()
             .children(failures.into_iter().map(|f| {
-                div().flex().gap(px(8.)).px(px(EDGE)).py(px(10.)).border_b_1().border_color(t.line).text_color(t.danger).child(div().flex_1().min_w_0().child(format!("Nicht übernommen: {}", f.text))).child(div().id(SharedString::from(f.id.clone())).cursor_pointer().child(icon("x")).on_click(cx.listener(move |this, _, _, _| this.client.dismiss(&f.id))))
+                div().flex().gap(px(8.)).px(px(EDGE)).py(px(10.)).border_b_1().border_color(t.line).bg(alpha(t.danger, 0.06)).text_color(t.danger).child(div().flex_1().min_w_0().child(format!("Nicht übernommen: {}", f.text))).child(div().id(SharedString::from(f.id.clone())).cursor_pointer().child(icon("x")).on_click(cx.listener(move |this, _, _, _| this.client.dismiss(&f.id))))
             }))
-            .when(r.status == Status::Question || !r.question.is_empty(), |d| {
-                d.child(
-                    group()
-                        .gap(px(8.))
-                        .border_b_1()
-                        .border_color(t.line)
-                        .child(div().flex().gap(px(8.)).child(div().pt(px(2.)).text_color(t.warn).child(icon("question"))).child(div().flex_1().min_w_0().strong().child(r.question.clone())))
-                        .when(!r.answer.is_empty(), |d| d.child(div().pl(px(24.)).child(r.answer.clone())))
-                        .when(r.status == Status::Question && own, |d| {
-                            let on = self.form.answer.read(cx).focus_handle(cx).is_focused(window);
-                            d.child(
-                                div()
-                                    .flex()
-                                    .gap(px(6.))
-                                    .child(box_shell("answer", on, cx).flex_1().child(div().flex_1().min_w_0().child(input(&self.form.answer).appearance(false).px_0().body())))
-                                    .child(button("send-answer", Kind::Primary, cx).child("Antworten").on_click(cx.listener(|this, _, w, cx| this.send_answer(w, cx)))),
-                            )
-                        }),
-                )
-            })
-            .child(group().child(self.amount(r, window, cx)).when(!hints.is_empty(), |d| d.child(div().flex().flex_col().gap(px(4.)).pt(px(8.)).children(hints))))
-            .child(rule(cx))
             .child(
-                group()
-                    .child(typed(Field::What, self, cx))
-                    .child(typed(Field::Merchant, self, cx))
-                    .child(typed(Field::Date, self, cx))
-                    .child(select(Field::Category, self, cx))
-                    .child(typed(Field::Occasion, self, cx))
-                    .when(meal, |d| d.child(typed(Field::Guests, self, cx)))
-                    .child(select(Field::Payment, self, cx)),
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(12.))
+                    .px(px(EDGE))
+                    .pt(px(16.))
+                    .child(amount)
+                    .when(r.status == Status::Question || !r.question.is_empty(), |d| {
+                        let waits = r.status == Status::Question;
+                        d.child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .gap(px(8.))
+                                .px(px(14.))
+                                .pt(px(12.))
+                                .pb(px(14.))
+                                .rounded(px(8.))
+                                .border_1()
+                                .map(|d| if waits { d.bg(t.warn_soft).border_color(t.warn_line) } else { d.bg(t.card).border_color(t.line) })
+                                .child(div().strong().child(r.question.clone()))
+                                .when(!r.answer.is_empty(), |d| d.child(r.answer.clone()))
+                                .when(waits && own, |d| {
+                                    let on = self.form.answer.read(cx).focus_handle(cx).is_focused(window);
+                                    d.child(
+                                        div()
+                                            .flex()
+                                            .gap(px(8.))
+                                            .child(box_shell("answer", on, cx).flex_1().child(div().flex_1().min_w_0().child(input(&self.form.answer).appearance(false).px_0().body())))
+                                            .child(button("send-answer", Kind::Primary, cx).child("Antworten").on_click(cx.listener(|this, _, w, cx| this.send_answer(w, cx)))),
+                                    )
+                                }),
+                        )
+                    })
+                    .when(!hints.is_empty(), |d| d.child(div().flex().flex_col().gap(px(4.)).children(hints))),
             )
-            .child(rule(cx))
-            .child(
-                group()
-                    .when(r.is_foreign(), |d| d.child(typed(Field::Euro, self, cx)))
-                    .child(self.row(r, Field::Taxes, taxes, cx))
-                    .when(meal || r.fields.tip.is_some(), |d| d.child(typed(Field::Tip, self, cx)))
-                    .child(typed(Field::Number, self, cx)),
-            )
-            .child(rule(cx))
-            .child(
-                group()
-                    .child(select(Field::Trip, self, cx))
-                    .child(select(Field::Project, self, cx))
-                    .child(select(Field::CostCenter, self, cx))
-                    .when(self.state.me.admin && self.state.people.len() > 1, |d| d.child(select(Field::Person, self, cx))),
-            )
+            .child(details)
+            .child(money)
+            .child(assigned)
             .when(!r.spoken.is_empty() || (self.state.ai && self.may_edit(r)), |d| {
                 let id = r.id.clone();
                 let more = self.state.ai && self.may_edit(r);
-                d.child(rule(cx)).child(group().child(
-                    div().flex().child(div().w(px(LABEL)).flex_shrink_0().pt(px(5.)).text_color(t.muted).child("Notiz")).child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .when(!r.spoken.is_empty(), |d| d.child(div().px(px(8.)).pt(px(5.)).pb(px(4.)).child(r.spoken.clone())))
-                            .when(more, |d| d.child(div().flex().child(button("add-words", Kind::Quiet, cx).child(icon("microphone")).child("Ergänzen").on_click(cx.listener(move |this, _, w, cx| {
+                d.child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(8.))
+                        .px(px(EDGE))
+                        .pt(px(20.))
+                        .child(div().flex().items_center().child(div().flex_1().strong().child("Notiz")).when(more, |d| {
+                            d.child(button("add-words", Kind::Quiet, cx).mr(px(-8.)).px(px(8.)).child(icon("microphone")).child("Ergänzen").on_click(cx.listener(move |this, _, w, cx| {
                                 let dictate = this.state.dictation;
                                 this.compose(Purpose::Add(id.clone()), dictate, w, cx)
-                            }))))),
-                    ),
-                ))
+                            })))
+                        }))
+                        .when(!r.spoken.is_empty(), |d| d.child(div().px(px(14.)).py(px(9.)).rounded(px(9.)).border_1().border_color(t.line).bg(t.card).child(r.spoken.clone()))),
+                )
             })
-            .child(rule(cx))
             .child(self.history(cx))
     }
 
@@ -712,7 +726,8 @@ impl Desk {
         let open = self.form.log_open;
         div()
             .px(px(EDGE))
-            .py(px(9.))
+            .pt(px(12.))
+            .pb(px(16.))
             .child(div().flex().ml(px(-7.)).child(button("log", Kind::Quiet, cx).px(px(6.)).child(icon(if open { "caret-down" } else { "caret-right" }).size(px(12.))).child("Verlauf").on_click(cx.listener(|this, _, _, cx| this.toggle_log(cx)))))
             .when(open, |d| match &self.form.log {
                 None => d.child(div().py(px(6.)).pl(px(18.)).child(spinner(16., t.muted))),
@@ -754,6 +769,10 @@ impl Desk {
         })
         .detach();
     }
+}
+
+pub fn group(name: &'static str, rows: Vec<Div>, cx: &App) -> Div {
+    div().flex().flex_col().gap(px(8.)).px(px(EDGE)).pt(px(20.)).child(div().strong().child(name)).child(card(rows, cx))
 }
 
 /// A value that cannot be changed: without the field around it, in the same place.

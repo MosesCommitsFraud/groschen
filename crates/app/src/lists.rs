@@ -1,7 +1,7 @@
 //! For admins: the categories, cost centres and projects everybody chooses from. What is no longer offered stays where
 //! it was used.
 
-use crate::desk::{Desk, Room};
+use crate::desk::Desk;
 use crate::theme::{BAR, EDGE, Look as _, Type as _};
 use crate::ui::*;
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -177,13 +177,13 @@ impl Desk {
 
     pub fn render_lists(&self, window: &Window, cx: &mut Context<Self>) -> Div {
         let t = cx.look().clone();
-        let one = self.room(window) == Room::One;
+        let one = self.is_narrow(window);
         let which = self.lists.which;
         let side = div()
             .flex()
             .flex_shrink_0()
             .border_color(t.line)
-            .map(|d| if one { d.h(px(BAR)).items_center().gap(px(2.)).px(px(EDGE - 8.)).border_b_1() } else { d.flex_col().w(px(260.)).h_full().border_r_1().p(px(8.)).gap(px(2.)) })
+            .map(|d| if one { d.h(px(BAR)).items_center().gap(px(2.)).px(px(EDGE - 8.)).border_b_1() } else { d.flex_col().w(px(260.)).h_full().border_r_1().pl(px(16.)).pr(px(12.)).pb(px(8.)).gap(px(2.)) })
             .children(Which::ALL.into_iter().enumerate().map(|(i, w)| {
                 let n = entries(&self.state.lists, w).iter().filter(|e| !e.retired).count();
                 div()
@@ -192,8 +192,8 @@ impl Desk {
                     .h(px(34.))
                     .items_center()
                     .gap(px(8.))
-                    .px(px(EDGE - 8.))
-                    .rounded(px(6.))
+                    .px(px(EDGE - 16.))
+                    .rounded(px(7.))
                     .tab_index(0)
                     .focus_visible(|s| s.bg(t.hover))
                     .map(|d| if w == which { d.bg(t.selected) } else { d.hover(|s| s.bg(t.hover)) })
@@ -224,8 +224,9 @@ impl Desk {
                     .child(div().w(px(30.)).flex_shrink_0().when(!fresh, |d| d.child(turn))),
             )
         }).collect();
-        let body = div().id("lists").flex_1().min_w_0().min_h_0().h_full().overflow_y_scroll().child(div().flex().flex_col().gap(px(4.)).p(px(EDGE)).max_w(px(560.)).children(rows));
-        div().flex().flex_1().min_h_0().w_full().bg(t.surface).when(one, |d| d.flex_col()).child(side).child(body)
+        let body = div().id("lists").flex_1().min_w_0().min_h_0().h_full().overflow_y_scroll().child(div().flex().flex_col().gap(px(4.)).px(px(EDGE - 8.)).pb(px(EDGE)).when(one, |d| d.pt(px(12.))).max_w(px(560.)).children(rows));
+        let page = div().flex().flex_1().min_h_0().w_full().when(one, |d| d.flex_col()).child(side).child(body);
+        div().flex().flex_col().flex_1().min_h_0().w_full().when(!one, |d| d.child(self.page_head("Listen", "", cx))).child(page)
     }
 }
 

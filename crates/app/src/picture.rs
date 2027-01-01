@@ -284,7 +284,7 @@ impl Render for Viewer {
             .relative()
             .size_full()
             .overflow_hidden()
-            .bg(t.canvas)
+            .bg(t.paper)
             .when(self.zoom.is_some(), |d| if grabbing { d.cursor_grabbing() } else { d.cursor_grab() })
             .child(
                 canvas(

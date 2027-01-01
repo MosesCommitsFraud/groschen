@@ -9,12 +9,15 @@ mit nachgebauten Outlook-Daten. Der Rest braucht einen Menschen, Windows 10 und 
 - [ ] Ein Link `groschen:GR1-…` öffnet die App mit dem Code.
 
 ## Fenster
-- [ ] Das Fenster lässt sich an den Leisten oben ziehen: über der Seitenleiste, neben dem Dateinamen, neben dem Zustand des Belegs. Weiter unten zieht nichts: bei schmalem Fenster nur die Leiste mit dem Seitenmenü. Doppelklick dort maximiert. „Mehr“ liegt links neben den Fensterknöpfen und bleibt erreichbar, das Kreuz zum Schließen des Belegs steht am linken Ende der Leiste.
+- [ ] Das Fenster lässt sich an der Leiste ganz oben ziehen: links vom Firmennamen und zwischen Suche und Fensterknöpfen. Weiter unten zieht nichts. Doppelklick dort maximiert. Suche, Firmenmenü und Fensterknöpfe reagieren auf den ersten Klick.
+- [ ] Schrift (Familjen Grotesk) ist bei 100, 125 und 150 Prozent scharf, Umlaute, ß und € stimmen.
+- [ ] Ein Beleg gleitet von rechts herein und mit Esc, Kreuz oder Klick daneben wieder hinaus, ohne zu ruckeln. Sind die Animationseffekte in Windows aus, erscheint er sofort.
 - [ ] Maus über „Maximieren“ zeigt die Anordnungen (Windows 11), Win+Pfeiltasten und Ziehen an den Rand gehen.
 - [ ] Zwei Bildschirme mit verschiedener Skalierung: Schrift bleibt beim Verschieben scharf.
 - [ ] Hell und dunkel in Windows umstellen, die App folgt sofort.
 
 ## Hinzufügen
+- [ ] „Neuer Beleg“: Dateien auf die gestrichelte Fläche ziehen, Datei wählen, ohne Beleg eintragen, diktieren.
 - [ ] PDF-Anhang aus dem klassischen Outlook in die Liste ziehen; mehrere auf einmal; einen auf einen offenen Beleg.
 - [ ] Dasselbe aus dem neuen Outlook und aus Outlook im Browser.
 - [ ] Bildschirmausschnitt (Win+Umschalt+S) mit Strg+V einfügen.

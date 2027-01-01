@@ -82,7 +82,7 @@ impl Desk {
     pub fn render_settings(&self, cx: &mut Context<Self>) -> Div {
         let t = cx.look().clone();
         let (me, now) = (cx.entity(), self.now());
-        let section = || div().flex().flex_col().gap(px(4.)).px(px(EDGE)).py(px(16.)).w_full().max_w(px(600.));
+        let section = || div().flex().flex_col().gap(px(4.)).px(px(EDGE)).pt(px(6.)).pb(px(18.)).w_full().max_w(px(600.));
         let text = |s: String| div().min_h(px(CONTROL)).flex().items_center().px(px(8.)).child(s);
         let theme = THEMES.iter().position(|c| *c == self.prefs.theme).unwrap_or(0);
         let themes = segments("theme", &["Wie das System", "Hell", "Dunkel"], theme, move |i, w, cx| me.update(cx, |this, cx| {
@@ -123,6 +123,6 @@ impl Desk {
                 this.confirm("Dieses Gerät trennen?", text, "Trennen", |this, w, cx| this.leave(w, cx), w, cx)
             }))),
         );
-        div().flex().flex_1().min_h_0().w_full().bg(t.surface).child(div().id("settings").size_full().overflow_y_scroll().child(connection).child(rule(cx)).child(devices).child(rule(cx)).child(foot))
+        div().flex().flex_col().flex_1().min_h_0().w_full().when(self.side_w > 0., |d| d.child(self.page_head("Einstellungen", "", cx))).child(div().id("settings").flex_1().min_h_0().w_full().overflow_y_scroll().child(connection).child(rule(cx)).child(devices).child(rule(cx)).child(foot))
     }
 }
