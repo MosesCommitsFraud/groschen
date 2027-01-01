@@ -59,8 +59,10 @@ async fn receipts_made_offline_on_two_devices_arrive_once() {
     assert_eq!(a.client.state().unsent.len(), 3);
     s.start().await;
     for app in [&a, &b] {
-        let st = app.until(|s| s.receipts.len() == 6 && s.unsent.is_empty()).await;
-        assert!(st.failures.is_empty() && st.receipts.iter().filter(|r| r.spoken == "zum Flughafen").count() == 2);
+        // what was said goes after the receipts: the other device may see all six a moment before
+        let said = |s: &groschen_client::State| s.receipts.iter().filter(|r| r.spoken == "zum Flughafen").count();
+        let st = app.until(|s| s.receipts.len() == 6 && s.unsent.is_empty() && said(s) == 2).await;
+        assert!(st.failures.is_empty(), "{:?}", st.failures);
     }
     // a picture from the other device is fetched when it is looked at
     let r = b.client.state().receipts.iter().find(|r| r.fields.gross == Some(100)).unwrap().files[0].id.clone();
