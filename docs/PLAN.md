@@ -70,6 +70,7 @@ Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte ver
 
 ### Desktop
 
+- Links eine Leiste mit den Seiten (Belege, Reisen, für Admins Personen und Listen), darin „Neuer Beleg“, Diktat, Meine/Alle und unten die Einstellungen. Im schmalen Fenster wird daraus ein Menü in der Titelleiste.
 - Liste, Belegbild und Felder nebeneinander. Mit der Tastatur bedienbar.
 - Dateien hineinziehen, auch Anhänge aus Outlook.
 - Summen nach Zeitraum, Kategorie, Reise, Projekt und Kostenstelle.
@@ -88,6 +89,7 @@ Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte ver
 - **Phosphor-Icons, nie Lucide.** Keine Funkel-Symbole für KI.
 - Beträge mit Tabellenziffern, rechtsbündig.
 - Änderbare Werte sehen antippbar aus. Knöpfe stehen in einer Flucht.
+- Desktop: wie aus einem Guss, Vorbild sind Werkzeuge wie Linear und Figma. Neutrale Grautöne statt getönter Flächen, das Grün der Münze nur für die eine wichtige Aktion, die Auswahl und Zustände. Felder stehen als ruhige Zeilen da (Name links, Wert rechts) und zeigen Grund, Pfeil und Kalender erst unter dem Zeiger oder mit der Tastatur; ein leerer Wert heißt „Leer“. Kästen haben nur Felder ohne Namen daneben: Suche, Filter, Dialoge. Listenzeilen ohne Trennlinien, die gewählte Zeile als abgerundete Fläche. Eine Höhe für alle Knöpfe und Felder, eine für alle Leisten.
 - iPhone: Glas nur für Bedienelemente, Überschriften ohne Blase, Filter ohne Symbole, kein Logo über der Liste.
 - Diktat schreibt live ins Feld und lässt es danach offen.
 - Nichts, was nach Baukasten oder KI-generiert aussieht: keine Zierverläufe, kein Glanz, keine Illustrationen.
@@ -217,7 +219,7 @@ TestFlight und App Store, kostenpflichtige Dienste, Änderungen an anderen Proje
 - iPhone: Die CI baut die App und lässt ihre Tests im Simulator laufen. Die Bedienung mit dem Finger läuft auf dem eigenen Mac: `ios/walk.py "iPhone 18 Pro" <Ordner>`, mit `--dark` dunkel. Nach jeder Änderung an der Oberfläche laufen lassen und die Bilder ansehen. Auf den Rechnern von GitHub (`iphone-bedienung.yml`) kam sie nie durch, sie sind dafür zu klein.
 - `crates/whole` prüft die ganze Strecke: Beleg ohne Netz erfassen, lesen, prüfen, exportieren, erstatten.
 - Was die CI nicht zeigen kann (Windows Hello, Ziehen aus Outlook, Mikrofon), kommt als kurze Liste in `docs/WINDOWS-TEST.md`.
-- Getestet wird mit erzeugten Belegen und einer nachgebauten KI. Mit echter KI nur, wenn ein Zugang in `.env.local` steht.
+- Getestet wird mit erzeugten Belegen und einer nachgebauten KI. Der Rechner, auf dem entwickelt wird, erreicht die echte KI nicht, und das soll er auch nicht: Den Zugang zur KI hat allein der Server. Er bekommt ihn in den Einstellungen des Plugins, die Geräte koppeln sich mit dem Code von der Verwaltungsseite. Mit echter KI wird deshalb erst nach der Installation geprüft, das Werkzeug `groschen_status` sagt, ob sie antwortet.
 
 ### Speicherplatz
 
@@ -228,14 +230,13 @@ TestFlight und App Store, kostenpflichtige Dienste, Änderungen an anderen Proje
 
 Nichts davon hält den Start auf.
 
-- [ ] Zugang zur KI in `.env.local` eintragen (`AI_BASE_URL`, `AI_API_KEY`). Ohne ihn ist das Auslesen nie mit einem echten Modell gelaufen.
-- [ ] Einige echte Belege in `testbelege/` legen und mit `cargo run -p groschen-reading --example try -- <Datei>` ausprobieren.
+- [ ] Plugin auf der eigenen Plattform installieren, in seinen Einstellungen die Adresse der KI eintragen und mit dem Code von der Verwaltungsseite ein Gerät koppeln: [Kurzanleitung](ANLEITUNG.md). Dann einige echte Belege aufnehmen. Mit einem echten Modell ist das Auslesen bisher nie gelaufen, und die Verwaltungsseite ist nur in einer nachgebauten Umgebung getestet.
 - [x] Das Server-Image auf GitHub ist öffentlich abrufbar.
 - [ ] `docs/WINDOWS-TEST.md` auf einem echten Windows-PC durchgehen.
-- [ ] `ios/Config/Local.xcconfig` mit Team und Bundle-ID anlegen und die Liste in `docs/TESTFLIGHT.md` auf einem echten iPhone durchgehen. Hochladen nur von Hand.
+- [ ] `ios/Config/Local.xcconfig` mit Team und Bundle-ID anlegen, die App mit `ios/install.sh` auf das eigene iPhone bringen und die Liste in `docs/TESTFLIGHT.md` durchgehen. TestFlight kommt zuletzt, hochgeladen wird nur von Hand.
 - [x] Bedienung der iPhone-App im Simulator auf dem eigenen Mac ausprobieren.
 - [ ] Entscheiden, ob Installer und Mac-App signiert werden sollen. Das kostet jährlich; ohne warnt Windows bei der Installation.
 - [ ] Eine Musterabrechnung mit Reise von einer Steuerfachkraft ansehen lassen, und die Excel-Datei einmal in echtem Excel öffnen.
-- [ ] Plugin auf der eigenen Plattform installieren und die Verwaltungsseite einmal öffnen. Getestet ist sie bisher nur in einer nachgebauten Umgebung.
 - [ ] Ziel für die nächtliche Sicherung auf der Verwaltungsseite eintragen. Bis dahin wird nichts gesichert.
+- [ ] Entscheiden, ob die Desktop-App eine eigene Schrift mitbringen soll (etwa Inter, frei lizenziert). Zurzeit nimmt sie die des Systems, unter Windows Segoe UI Variable.
 - [ ] Entscheiden, ob Sicherungen verschlüsselt werden sollen. Zurzeit liegen sie lesbar am Ziel, samt dem Schlüssel des Servers. Verschlüsselt bräuchte es ein Kennwort, ohne das sich nichts zurückspielen lässt.

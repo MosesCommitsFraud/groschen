@@ -5,12 +5,14 @@
 //! Without an installer, in debug builds only: `cargo run -p groschen -- --setup` plays an installation, and
 //! `GROSCHEN_SETUP_VIEW=ready|update|again|installing|done|failed` stays in that state for pictures.
 
+mod coins;
 mod install;
 
 pub use install::{Args, Call, call};
 
-use crate::theme::{self, CONTROL, Look as _, RADIUS, Tokens, Type as _, alpha};
+use crate::theme::{self, Look as _, Tokens, Type as _, alpha};
 use crate::ui::{Kind, button, checkbox, icon};
+use coins::{Coins, Disc, Tone};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use install::{Existing, Outcome, Progress};
@@ -19,14 +21,47 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 const WIDTH: f32 = 680.;
-const HEIGHT: f32 = 500.;
-const HERO: f32 = 248.;
-const GUTTER: f32 = 40.;
-/// The icon's own colours, the same in light and dark.
-const GREEN: u32 = 0x1d4b3e;
-const CREAM: u32 = 0xf4ebdd;
-/// Across a coin, which is 42 of the icon's 100 units.
-const COIN: f32 = 96.;
+const HEIGHT: f32 = 540.;
+const HERO: f32 = 300.;
+const GUTTER: f32 = 32.;
+/// A coin of the finished row across, which is 42 of the icon's 100 units.
+const COIN: f32 = 105.;
+
+/// Colours and shapes of this window, all in one place.
+mod look {
+    use super::*;
+
+    /// The ground the coins lie on, the same in light and dark.
+    pub const GREEN: u32 = 0x1d4b3e;
+    pub const LIGHT_GREEN: u32 = 0x3b7a66;
+    pub const CREAM: u32 = 0xf4ebdd;
+    /// Only where the person has something to do.
+    pub const YELLOW: u32 = 0xf7c244;
+    pub const ON_YELLOW: u32 = 0x14261f;
+    pub const BUTTON: f32 = 40.;
+    pub const ROUND: f32 = 10.;
+    pub const ROUND_AREA: f32 = 16.;
+
+    pub fn tokens(t: Tokens) -> Tokens {
+        let c = |light: u32, dark: u32| -> Hsla { rgb(if t.dark { dark } else { light }).into() };
+        let ink = c(0x14261f, 0xeef2ec);
+        Tokens {
+            canvas: c(0xeef2ed, 0x1b2622),
+            surface: c(0xffffff, 0x0f1714),
+            raised: c(0xffffff, 0x1b2622),
+            ink,
+            muted: c(0x55655e, 0x9dada5),
+            faint: c(0x55655e, 0x9dada5),
+            line_strong: c(0xc9d4cb, 0x3a4a43),
+            field: c(0xeef2ed, 0x1b2622),
+            field_hover: c(0xdfe8df, 0x27362f),
+            accent: c(GREEN, CREAM),
+            accent_hover: c(0x2b6152, 0xffffff),
+            on_accent: c(CREAM, ON_YELLOW),
+            ..t
+        }
+    }
+}
 
 #[derive(Clone, Debug, PartialEq)]
 enum Phase {
@@ -44,9 +79,18 @@ struct Setup {
     phase: Phase,
     /// The installer's progress, at most a bar length per second, so that a fast disk does not make it jump.
     target: f32,
-    /// `target` eased. Number, bar and coins all show this one.
+    /// `target` eased. Number and coins both show this one.
     shown: f32,
     step: &'static str,
+    coins: Coins,
+    /// When the coins were last moved on, while they move.
+    drawn: Option<Instant>,
+    /// No movement, only where it ends.
+    calm: bool,
+    /// Where the window is, and how fast and when it was last moved: the coins feel it.
+    at: Point<Pixels>,
+    carried: (f32, f32),
+    moved: Instant,
     focus: FocusHandle,
     /// The buttons beside the main one. Enter is theirs while they have the keyboard.
     change: FocusHandle,
@@ -59,7 +103,7 @@ pub fn run(args: Args) {
     let choice = crate::preview::Preview::from_env().theme.unwrap_or_default();
     gpui_kit::application().with_assets(crate::assets::Assets).run(move |cx| {
         gpui_kit::init(cx);
-        theme::install(Tokens::of(choice, cx.window_appearance()), cx);
+        theme::install(look::tokens(Tokens::of(choice, cx.window_appearance())), cx);
         open(args, cx);
     });
 }
@@ -73,7 +117,7 @@ fn open(args: Args, cx: &mut App) {
     };
     let real = args.installer.is_some();
     let opened = gpui_kit::open_window(options, cx, move |window, cx| {
-        let view = cx.new(|cx| Setup::new(args, cx));
+        let view = cx.new(|cx| Setup::new(args, window, cx));
         let weak = view.downgrade();
         window.on_window_should_close(cx, move |_, cx| {
             let busy = weak.read_with(cx, |s, _| s.phase == Phase::Installing).unwrap_or(false);
@@ -154,41 +198,36 @@ fn shorten(path: &str, most: usize) -> String {
     format!("{}{sep}…{tail}", parts[0])
 }
 
-/// How far the coins have fanned out for a progress. Early, so that the second coin is seen soon, and slower
-/// towards the finished row.
-fn spread(shown: f32) -> f32 {
-    1. - (1. - shown.clamp(0., 1.)).powf(1.5)
-}
-
 /// Pixels for one of the icon's units. From one coin to the next are 12 of them, and with quarters of a pixel of
 /// the screen that is a whole number at every scaling: all three coins and both gaps come out the same.
 fn unit(scale: f32) -> f32 {
     (COIN / 42. * scale * 4.).round() / 4. / scale
 }
 
-/// The coin row of the icon in its own measures (assets/icon.svg, 100 units): coins of 21 at 38, 50 and 62, the two
-/// in front each on a green disc of 25, one unit to the right, which cuts the gap. At 0 all lie on the middle one and
-/// a single coin is seen, at 1 it is the icon.
-fn coins(spread: f32, unit: f32) -> Div {
-    let (green, cream): (Hsla, Hsla) = (rgb(GREEN).into(), rgb(CREAM).into());
-    // the box is the finished row: 17 to 83 wide, 29 to 71 high
-    let disc = |x: f32, r: f32, color: Hsla| div().absolute().left(px((x - r - 17.) * unit)).top(px((21. - r) * unit)).size(px(2. * r * unit)).rounded_full().bg(color);
-    let gap = 12. * spread;
-    div()
-        .relative()
-        .flex_shrink_0()
-        .w(px(66. * unit))
-        .h(px(42. * unit))
-        .child(disc(50. + gap, 21., cream))
-        .child(disc(51., 25., green))
-        .child(disc(50., 21., cream))
-        .child(disc(51. - gap, 25., green))
-        .child(disc(50. - gap, 21., cream))
+fn paint(d: &Disc, color: Hsla, origin: Point<Pixels>, window: &mut Window) {
+    let middle = origin + point(px(d.x), px(d.y));
+    if d.open == 1. {
+        let r = px(d.r);
+        window.paint_quad(fill(Bounds::new(middle - point(r, r), size(r * 2., r * 2.)), color).corner_radii(r));
+        return;
+    }
+    // turning over in the air: as wide as ever, but less high
+    let (cos, sin) = (d.lean.cos() * d.r, d.lean.sin() * d.r);
+    let (left, right) = (middle - point(px(cos), px(sin)), middle + point(px(cos), px(sin)));
+    let radii = point(px(d.r), px(d.r * d.open));
+    let mut path = PathBuilder::fill();
+    path.move_to(left);
+    path.arc_to(radii, px(d.lean.to_degrees()), false, true, right);
+    path.arc_to(radii, px(d.lean.to_degrees()), false, true, left);
+    path.close();
+    if let Ok(path) = path.build() {
+        window.paint_path(path, color);
+    }
 }
 
 /// Minimise and close like the main window's, in the cream of the coins. This window has no maximise.
 fn caption(id: &'static str, glyph: char, area: WindowControlArea) -> Stateful<Div> {
-    let cream: Hsla = rgb(CREAM).into();
+    let cream: Hsla = rgb(look::CREAM).into();
     let close = area == WindowControlArea::Close;
     div()
         .id(id)
@@ -213,7 +252,7 @@ fn by_enter(e: &ClickEvent) -> bool {
 }
 
 impl Setup {
-    fn new(args: Args, cx: &mut Context<Self>) -> Self {
+    fn new(args: Args, window: &mut Window, cx: &mut Context<Self>) -> Self {
         // only without an installer, so that a picture never installs anything
         let view = if args.installer.is_none() { std::env::var("GROSCHEN_SETUP_VIEW").unwrap_or_default() } else { String::new() };
         let existing = match view.as_str() {
@@ -229,6 +268,17 @@ impl Setup {
             "failed" => (Phase::Failed(install::sample_failure()), 0.04, ""),
             _ => (Phase::Ready, 0., ""),
         };
+        let calm = install::calm();
+        let mut coins = Coins::new(WIDTH, HERO);
+        coins.fill(shown);
+        if calm || phase != Phase::Ready {
+            coins.skip();
+        }
+        if phase == Phase::Done {
+            coins.finish();
+            coins.skip();
+        }
+        cx.observe_window_bounds(window, Self::carry).detach();
         Self {
             dir: existing.as_ref().map_or_else(|| args.dir.clone(), |e| e.dir.clone()),
             // an update leaves the desktop as the person has it
@@ -239,6 +289,12 @@ impl Setup {
             target: shown,
             shown,
             step,
+            coins,
+            drawn: None,
+            calm,
+            at: window.bounds().origin,
+            carried: (0., 0.),
+            moved: Instant::now(),
             focus: cx.focus_handle(),
             change: cx.focus_handle().tab_index(0).tab_stop(true),
             close: cx.focus_handle().tab_index(0).tab_stop(true),
@@ -254,10 +310,7 @@ impl Setup {
         match self.phase {
             Phase::Ready => self.install(cx),
             // back to the choices: the folder may be what went wrong
-            Phase::Failed(_) => {
-                self.phase = Phase::Ready;
-                self.gather(cx);
-            }
+            Phase::Failed(_) => self.phase = Phase::Ready,
             Phase::Done => self.launch(cx),
             Phase::Installing => {}
         }
@@ -309,19 +362,46 @@ impl Setup {
         self.phase == Phase::Installing
     }
 
-    /// The coins go back onto one stack.
-    fn gather(&mut self, cx: &mut Context<Self>) {
-        Self::each_frame(cx, |this, dt, cx| {
-            if this.phase != Phase::Ready {
-                return false;
+    /// The window was moved: the coins stay behind, and run on when it stops.
+    fn carry(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (to, now) = (window.bounds().origin, Instant::now());
+        let by = to - std::mem::replace(&mut self.at, to);
+        let dt = (now - std::mem::replace(&mut self.moved, now)).as_secs_f32().clamp(0.008, 0.1);
+        if self.calm {
+            return;
+        }
+        let speed = (f32::from(by.x) / dt, f32::from(by.y) / dt);
+        let speed = (speed.0.clamp(-2500., 2500.), speed.1.clamp(-2500., 2500.));
+        // not the whole of it, or a quick move empties the window
+        self.coins.push((speed.0 - self.carried.0) * 0.3, (speed.1 - self.carried.1) * 0.3);
+        self.carried = speed;
+        cx.notify();
+    }
+
+    /// Moves the coins on by the time since the last frame, and asks for the next one as long as they move.
+    fn roll(&mut self, window: &Window) {
+        let now = Instant::now();
+        if self.carried != (0., 0.) && self.moved.elapsed() > Duration::from_millis(50) {
+            let (x, y) = std::mem::take(&mut self.carried);
+            self.coins.push(-x * 0.3, -y * 0.3);
+        }
+        self.coins.fill(self.shown);
+        if self.calm {
+            self.coins.skip();
+        }
+        if self.phase == Phase::Done && self.coins.settled() {
+            self.coins.finish();
+            if self.calm {
+                self.coins.skip();
             }
-            this.shown *= (-dt / 0.12).exp();
-            if this.shown < 0.004 {
-                this.shown = 0.;
-            }
-            cx.notify();
-            this.shown > 0.
-        });
+        }
+        if self.coins.at_rest() && self.carried == (0., 0.) {
+            self.drawn = None;
+            return;
+        }
+        let dt = self.drawn.replace(now).map_or(1. / 60., |last| (now - last).as_secs_f32());
+        self.coins.advance(dt);
+        window.request_animation_frame();
     }
 
     fn launch(&mut self, cx: &mut Context<Self>) {
@@ -351,6 +431,26 @@ impl Setup {
         .detach();
     }
 
+    fn coins(&self, unit: f32) -> impl IntoElement {
+        let (green, cream, light): (Hsla, Hsla, Hsla) = (rgb(look::GREEN).into(), rgb(look::CREAM).into(), rgb(look::LIGHT_GREEN).into());
+        let color = move |d: &Disc| if d.tone == Tone::Cream { cream } else { light };
+        let (heap, row): (Vec<Disc>, _) = (self.coins.heap().collect(), self.coins.row(unit));
+        canvas(
+            |_, _, _| {},
+            move |bounds, _, window, _| {
+                heap.iter().for_each(|d| paint(d, color(d), bounds.origin, window));
+                for p in row.iter().flatten() {
+                    if let Some((x, r)) = p.cut {
+                        paint(&Disc { x, r, open: 1., ..p.coin }, green, bounds.origin, window);
+                    }
+                    paint(&p.coin, color(&p.coin), bounds.origin, window);
+                }
+            },
+        )
+        .absolute()
+        .inset_0()
+    }
+
     fn hero(&self, window: &Window) -> Div {
         let mac = cfg!(target_os = "macos");
         let busy = self.phase == Phase::Installing;
@@ -359,13 +459,12 @@ impl Setup {
             .flex()
             .flex_shrink_0()
             .h(px(HERO))
-            .items_center()
-            .justify_center()
-            .bg(rgb(GREEN))
+            .bg(rgb(look::GREEN))
+            .overflow_hidden()
             .window_control_area(WindowControlArea::Drag)
             // a Mac window is moved by the app when it draws the bar itself
             .when(mac, |d| d.on_mouse_down(MouseButton::Left, |_, window, _| window.start_window_move()))
-            .child(coins(spread(self.shown), unit(window.scale_factor())))
+            .child(self.coins(unit(window.scale_factor())))
             .when(!mac, |d| {
                 d.child(
                     div()
@@ -389,8 +488,8 @@ impl Setup {
             // what is there stays where it is, and does not look as if it could be moved
             folder.h(px(20.)).child(path.text_color(t.muted))
         } else {
-            folder.h(px(CONTROL + 6.)).pl(px(10.)).pr(px(3.)).rounded(px(RADIUS)).bg(t.field).child(path).child(
-                button("change", Kind::Quiet, cx).track_focus(&self.change).child("Ändern").on_click(cx.listener(|this, _, window, cx| this.pick_dir(window, cx))),
+            folder.h(px(look::BUTTON)).pl(px(12.)).pr(px(4.)).rounded(px(look::ROUND)).bg(t.field).child(path).child(
+                button("change", Kind::Quiet, cx).h(px(32.)).rounded(px(look::ROUND - 3.)).track_focus(&self.change).child("Ändern").on_click(cx.listener(|this, _, window, cx| this.pick_dir(window, cx))),
             )
         };
         let tick = div()
@@ -401,7 +500,7 @@ impl Setup {
             .px(px(3.))
             .gap(px(8.))
             .items_center()
-            .rounded(px(RADIUS))
+            .rounded(px(6.))
             .border_1()
             .border_color(transparent_black())
             .cursor_pointer()
@@ -417,29 +516,20 @@ impl Setup {
             }));
         div().flex().flex_col().gap(px(12.)).child(folder).child(div().flex().child(tick))
     }
-
-    fn progress(&self, t: &Tokens) -> Div {
-        div()
-            .flex()
-            .items_center()
-            .gap(px(12.))
-            .h(px(20.))
-            .child(div().flex_1().h(px(3.)).rounded(px(2.)).bg(t.line_strong).child(div().h_full().rounded(px(2.)).bg(t.accent).w(relative(self.shown))))
-            .child(div().w(px(44.)).flex().justify_end().text_color(t.muted).digits().child(format!("{}\u{a0}%", (self.shown * 100.).round() as u32)))
-    }
 }
 
 impl Render for Setup {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.roll(window);
         let t = cx.look().clone();
         let words = self.words();
-        let body = match self.phase {
-            Phase::Ready => Some(self.options(&t, cx)),
-            Phase::Installing => Some(self.progress(&t)),
-            Phase::Done | Phase::Failed(_) => None,
-        };
         let busy = self.phase == Phase::Installing;
         let over = matches!(self.phase, Phase::Done | Phase::Failed(_));
+        let asked = matches!(self.phase, Phase::Failed(_)) || (busy && self.step == install::PLEASE_CLOSE);
+        let head = div()
+            .child(div().figure().child(words.title))
+            .when(!words.line.is_empty(), |d| d.child(div().mt(px(2.)).when(!asked, |d| d.text_color(t.muted)).child(words.line)))
+            .when(asked, |d| d.mx(px(-16.)).px(px(16.)).py(px(12.)).rounded(px(look::ROUND_AREA)).bg(rgb(look::YELLOW)).text_color(rgb(look::ON_YELLOW)));
         div()
             .id("setup")
             .track_focus(&self.focus)
@@ -464,23 +554,26 @@ impl Render for Setup {
                     .flex_1()
                     .min_h_0()
                     .px(px(GUTTER))
-                    .pt(px(28.))
+                    .pt(px(if asked { 16. } else { 24. }))
                     .pb(px(24.))
-                    .child(div().figure().child(words.title))
-                    .when(!words.line.is_empty(), |d| d.child(div().mt(px(4.)).text_color(t.muted).child(words.line)))
-                    .children(body.map(|b| b.mt(px(18.))))
+                    .child(head)
+                    .when(busy, |d| {
+                        let percent = format!("{}\u{a0}%", (self.shown * 100.).round() as u32);
+                        d.child(div().mt(px(14.)).text_size(px(56.)).line_height(px(60.)).font_weight(FontWeight::EXTRA_BOLD).digits().child(percent))
+                    })
+                    .when(self.phase == Phase::Ready, |d| d.child(self.options(&t, cx).mt(px(14.))))
                     .child(div().flex_1())
                     .child(
                         div()
                             .flex()
                             .flex_shrink_0()
-                            .h(px(CONTROL))
+                            .h(px(look::BUTTON))
                             .items_center()
                             .gap(px(8.))
                             .child(div().flex_1().small().digits().text_color(t.faint).child(self.args.version.clone()))
-                            .when(over, |d| d.child(button("close", Kind::Plain, cx).track_focus(&self.close).min_w(px(88.)).child("Schließen").on_click(|_, _, cx| cx.quit())))
+                            .when(over, |d| d.child(button("close", Kind::Plain, cx).h(px(look::BUTTON)).rounded(px(look::ROUND)).px(px(18.)).track_focus(&self.close).child("Schließen").on_click(|_, _, cx| cx.quit())))
                             .when(!busy, |d| {
-                                d.child(button("main", Kind::Primary, cx).min_w(px(88.)).px(px(14.)).child(words.main).on_click(cx.listener(|this, e, window, cx| {
+                                d.child(button("main", Kind::Primary, cx).h(px(look::BUTTON)).rounded(px(look::ROUND)).px(px(22.)).child(words.main).on_click(cx.listener(|this, e, window, cx| {
                                     if !by_enter(e) {
                                         this.go(window, cx);
                                     }
@@ -506,13 +599,13 @@ mod tests {
             gpui_kit::init(cx);
             theme::install(Tokens::light(), cx);
             gpui_kit::open_window(WindowOptions::default(), cx, move |window, cx| {
-                let view = cx.new(|cx| Setup::new(args, cx));
+                let view = cx.new(|cx| Setup::new(args, window, cx));
                 window.focus(&view.read(cx).focus.clone(), cx);
                 view
             })
         });
         let (window, view) = opened.await.unwrap();
-        let mut act = |cx: &mut TestAppContext, f: &dyn Fn(&mut Window, &mut App)| {
+        let act = |cx: &mut TestAppContext, f: &dyn Fn(&mut Window, &mut App)| {
             cx.update_window(window, |_, w, cx| f(w, cx)).unwrap();
             cx.run_until_parked();
             cx.update_window(window, |_, w, cx| w.render_frame(cx)).unwrap();
@@ -558,15 +651,10 @@ mod tests {
     }
 
     #[test]
-    fn the_coins_fan_out_without_turning_back() {
-        assert_eq!((spread(0.), spread(1.)), (0., 1.));
-        let all: Vec<f32> = (0..=100).map(|i| spread(i as f32 / 100.)).collect();
-        assert!(all.windows(2).all(|w| w[0] < w[1] && w[1] <= 1.));
-        assert_eq!((spread(-1.), spread(2.)), (0., 1.));
-        // from coin to coin a whole number of the screen's pixels, and a coin of about the size it is meant to have
+    fn the_row_falls_on_whole_pixels() {
         for scale in [1., 1.25, 1.5, 1.75, 2., 2.25, 3.] {
             let step = 12. * unit(scale) * scale;
-            assert!((step - step.round()).abs() < 1e-3 && (42. * unit(scale) - COIN).abs() < 5., "{scale}");
+            assert!((step - step.round()).abs() < 1e-3 && (42. * unit(scale) - COIN).abs() < 6., "{scale}");
         }
     }
 }

@@ -18,6 +18,7 @@ mod feel {
     pub const ALL: usize = 82;
     /// From one coin to the next, at the fastest.
     pub const BETWEEN: f32 = 0.018;
+    pub const BURST: f32 = 380.;
     /// Until the row stands, once it starts to form.
     pub const ROW: f32 = 0.5;
 }
@@ -60,9 +61,22 @@ struct Coin {
     turn: f32,
     spin: f32,
     lean: f32,
+    /// Where it was at the beginning of the step.
+    from_x: f32,
+    from_y: f32,
     /// It has hit something and turns its face to us.
     landed: bool,
     tone: Tone,
+}
+
+/// A contact within one step: with another coin, or with a side.
+struct Touch {
+    a: usize,
+    b: Option<usize>,
+    nx: f32,
+    ny: f32,
+    /// How fast they came together, less than nothing for towards each other.
+    before: f32,
 }
 
 pub struct Coins {
@@ -122,7 +136,7 @@ impl Coins {
         self.still = 0.;
     }
 
-    /// Opens the floor. The three cream ones nearest to the middle stay.
+    /// Opens the floor under all but three. The cream ones nearest to the middle stay.
     pub fn finish(&mut self) {
         if self.row.is_some() {
             return;
@@ -142,6 +156,12 @@ impl Coins {
         picked.sort_by(|a, b| a.x.total_cmp(&b.x));
         if let Ok(three) = <[Coin; 3]>::try_from(picked) {
             self.row = Some((three, 0.));
+            // the heap bursts before it falls
+            for c in &mut self.heap {
+                let (dx, dy) = (c.x - mx, c.y - self.h);
+                let d = dx.hypot(dy).max(1.);
+                (c.vx, c.vy) = (feel::BURST * dx / d, feel::BURST * (dy / d - 0.5));
+            }
         }
     }
 
@@ -180,16 +200,19 @@ impl Coins {
         }
         self.since = 0.;
         let r = feel::SIZES[(self.chance() * 3.) as usize % 3];
-        // more in the middle than at the sides
-        let x = self.w * (0.5 + 0.46 * (self.chance() + self.chance() - 1.));
+        // spread from the first one on, and more in the middle than at the sides
+        let side = 2. * (0.5 + self.poured as f32 * 0.618_034).fract() - 1.;
+        let x = self.w * (0.5 + 0.46 * side.signum() * (1. - (1. - side.abs()).sqrt()));
         let tone = if self.chance() < 0.24 { Tone::Green } else { Tone::Cream };
         let (vx, vy) = ((self.chance() - 0.5) * 160., 240. + self.chance() * 160.);
         let (turn, spin) = (self.chance() * 3., 10. + self.chance() * 9.);
         let lean = (self.chance() - 0.5) * 1.6;
-        self.heap.push(Coin { x: x.clamp(r, self.w - r), y: -r - 6., vx, vy, r, turn, spin, lean, landed: false, tone });
+        self.heap.push(Coin { x: x.clamp(r, self.w - r), y: -r - 6., from_x: 0., from_y: 0., vx, vy, r, turn, spin, lean, landed: false, tone });
         self.poured += 1;
     }
 
+    /// Places first, speeds from them: whoever pushes two coins apart this way gives them no speed, and a heap of any
+    /// height comes to rest.
     fn step(&mut self) {
         let open = self.row.is_some();
         if !open {
@@ -197,50 +220,74 @@ impl Coins {
         }
         for c in &mut self.heap {
             c.vy += feel::GRAVITY * STEP;
+            (c.from_x, c.from_y) = (c.x, c.y);
             c.x += c.vx * STEP;
             c.y += c.vy * STEP;
             if c.landed {
                 // on to the nearest side, a full circle again
                 let goal = (c.turn / std::f32::consts::PI).round() * std::f32::consts::PI;
                 c.turn += (goal - c.turn) * (1. - (-STEP / 0.035).exp());
-                // what is nearly still becomes still, or a large heap trembles for ever
-                if c.vx.hypot(c.vy) < 70. {
-                    (c.vx, c.vy) = (c.vx * (1. - 9. * STEP), c.vy * (1. - 9. * STEP));
-                }
             } else {
                 c.turn += c.spin * STEP;
             }
         }
-        // more than once, so that the weight of a high heap gets down to the floor within a step
-        for _ in 0..4 {
-            for i in 0..self.heap.len() {
-                let (front, rest) = self.heap.split_at_mut(i + 1);
-                let a = &mut front[i];
-                for b in rest {
-                    meet(a, b);
+        let mut touching: Vec<Touch> = vec![];
+        for round in 0..3 {
+            for a in 0..self.heap.len() {
+                let (front, rest) = self.heap.split_at_mut(a + 1);
+                let one = &mut front[a];
+                for (i, other) in rest.iter_mut().enumerate() {
+                    let Some((nx, ny)) = apart(one, other) else { continue };
+                    if round == 0 {
+                        let before = (other.vx - one.vx) * nx + (other.vy - one.vy) * ny;
+                        touching.push(Touch { a, b: Some(a + 1 + i), nx, ny, before });
+                    }
                 }
-            }
-        }
-        let half = feel::GAP / 2.;
-        for c in &mut self.heap {
-            let r = c.r + half;
-            for (over, nx) in [(r - c.x, 1.), (c.x + r - self.w, -1.)] {
-                if over > 0. {
-                    c.x += nx * over;
-                    if c.vx * nx < 0. {
-                        c.vx *= if c.vx.abs() > feel::QUIET { -feel::BOUNCE } else { 0. };
+                let r = one.r + feel::GAP / 2.;
+                let sides = [(r - one.x, 1., 0.), (one.x + r - self.w, -1., 0.), (if open { 0. } else { one.y + r - self.h }, 0., -1.)];
+                for (over, nx, ny) in sides {
+                    if over <= 0. {
+                        continue;
+                    }
+                    one.x += nx * over;
+                    one.y += ny * over;
+                    one.landed |= ny < 0.;
+                    if round == 0 {
+                        touching.push(Touch { a, b: None, nx, ny, before: one.vx * nx + one.vy * ny });
                     }
                 }
             }
-            if !open && c.y + r > self.h {
-                c.y = self.h - r;
-                c.landed = true;
-                if c.vy > 0. {
-                    c.vy *= if c.vy > feel::QUIET { -feel::BOUNCE } else { 0. };
-                }
-                // it rolls out
-                c.vx *= 1. - 3. * STEP;
+        }
+        for c in &mut self.heap {
+            (c.vx, c.vy) = ((c.x - c.from_x) / STEP, (c.y - c.from_y) / STEP);
+            // what is nearly still becomes still
+            if c.landed && c.vx.hypot(c.vy) < feel::QUIET {
+                (c.vx, c.vy) = (c.vx * (1. - 6. * STEP), c.vy * (1. - 6. * STEP));
             }
+        }
+        touching.iter().for_each(|t| self.strike(t));
+    }
+
+    /// What a contact does to the speeds: some of it comes back, and along the contact it rubs.
+    fn strike(&mut self, t: &Touch) {
+        let a = &self.heap[t.a];
+        let (ma, (bx, by, mb)) = (1. / (a.r * a.r), t.b.map_or((0., 0., 0.), |b| (self.heap[b].vx, self.heap[b].vy, 1. / (self.heap[b].r * self.heap[b].r))));
+        // the normal of a side points at the coin, that of two coins at the second one
+        let sign = if t.b.is_some() { 1. } else { -1. };
+        let (rx, ry) = ((bx - a.vx) * sign, (by - a.vy) * sign);
+        let back = if -t.before > feel::QUIET { -feel::BOUNCE * t.before } else { 0. };
+        let j = (back - (rx * t.nx + ry * t.ny)) / (ma + mb);
+        let along = ry * t.nx - rx * t.ny;
+        let most = feel::FRICTION * (back - t.before).max(0.);
+        let f = -along.clamp(-most, most) / (ma + mb);
+        let (ix, iy) = (t.nx * j - t.ny * f, t.ny * j + t.nx * f);
+        let a = &mut self.heap[t.a];
+        a.vx -= sign * ix * ma;
+        a.vy -= sign * iy * ma;
+        if let Some(b) = t.b {
+            let b = &mut self.heap[b];
+            b.vx += ix * mb;
+            b.vy += iy * mb;
         }
     }
 
@@ -270,38 +317,24 @@ fn disc(c: &Coin) -> Disc {
     Disc { x: c.x, y: c.y, r: c.r, open: if open > 0.995 { 1. } else { open }, lean: c.lean, tone: c.tone }
 }
 
-/// Two coins that touch push each other apart and swap speed, the heavy one less than the light one.
-fn meet(a: &mut Coin, b: &mut Coin) {
+/// Moves two coins that touch apart, the heavy one less than the light one, and says which way the second one lies.
+fn apart(a: &mut Coin, b: &mut Coin) -> Option<(f32, f32)> {
     let (dx, dy) = (b.x - a.x, b.y - a.y);
     let near = a.r + b.r + feel::GAP;
     let d2 = dx * dx + dy * dy;
     if d2 >= near * near || d2 < 1e-6 {
-        return;
+        return None;
     }
     let d = d2.sqrt();
     let (nx, ny) = (dx / d, dy / d);
     let (ma, mb) = (1. / (a.r * a.r), 1. / (b.r * b.r));
-    let all = ma + mb;
-    let over = (near - d) * 0.6 / all;
+    let over = (near - d) / (ma + mb);
     a.x -= nx * over * ma;
     a.y -= ny * over * ma;
     b.x += nx * over * mb;
     b.y += ny * over * mb;
     (a.landed, b.landed) = (true, true);
-    let (rx, ry) = (b.vx - a.vx, b.vy - a.vy);
-    let toward = rx * nx + ry * ny;
-    if toward >= 0. {
-        return;
-    }
-    let bounce = if -toward > feel::QUIET { feel::BOUNCE } else { 0. };
-    let j = -(1. + bounce) * toward / all;
-    let along = ry * nx - rx * ny;
-    let f = (-along / all).clamp(-feel::FRICTION * j, feel::FRICTION * j);
-    let (ix, iy) = (nx * j - ny * f, ny * j + nx * f);
-    a.vx -= ix * ma;
-    a.vy -= iy * ma;
-    b.vx += ix * mb;
-    b.vy += iy * mb;
+    Some((nx, ny))
 }
 
 /// cubic-bezier(0.2, 0.8, 0.2, 1): off at once, and gently into place.

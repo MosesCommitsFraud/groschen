@@ -3,12 +3,16 @@
 use gpui_kit::*;
 
 /// Font size of the window; all type is given in `rem` of it.
-pub const REM: f32 = 14.;
+pub const REM: f32 = 13.;
 /// Bars at the top and bottom of every pane, so that their hairlines meet.
-pub const BAR: f32 = 48.;
+pub const BAR: f32 = 44.;
 pub const TITLE_BAR: f32 = 44.;
 /// Every button, field and select.
-pub const CONTROL: f32 = 30.;
+pub const CONTROL: f32 = 28.;
+/// The bar with the pages on the left.
+pub const SIDE: f32 = 220.;
+/// The three buttons of a window, which Windows wants drawn by the app.
+pub const CAPTION: f32 = if cfg!(target_os = "macos") { 0. } else { 138. };
 /// Distance of everything from the edge of its pane.
 pub const EDGE: f32 = 16.;
 pub const RADIUS: f32 = 6.;
@@ -52,54 +56,54 @@ pub fn alpha(c: Hsla, a: f32) -> Hsla {
 }
 
 impl Tokens {
+    /// Neutral greys; the green of the coin is the only colour, and it is used sparingly.
     pub fn light() -> Self {
         Self {
             dark: false,
-            canvas: c(0xf4eee3),
-            surface: c(0xfdfbf7),
+            canvas: c(0xf5f5f6),
+            surface: c(0xffffff),
             raised: c(0xffffff),
-            ink: c(0x1a2420),
-            muted: c(0x646e68),
-            faint: c(0x979d97),
-            line: c(0xe7e0d2),
-            line_strong: c(0xd3cab8),
-            field: c(0xf5f0e6),
-            field_hover: c(0xeee7d9),
-            hover: c(0xf7f3ea),
-            selected: c(0xe3ebe3),
+            ink: c(0x1b1c1e),
+            muted: c(0x63666d),
+            faint: c(0x8d9097),
+            line: c(0xeaeaec),
+            line_strong: c(0xd9d9dd),
+            field: alpha(c(0x1b1c1e), 0.045),
+            field_hover: alpha(c(0x1b1c1e), 0.075),
+            hover: alpha(c(0x1b1c1e), 0.035),
+            selected: c(0xe8efec),
             accent: c(0x1d4b3e),
-            accent_hover: c(0x2a5f50),
-            on_accent: c(0xfbf6ec),
+            accent_hover: c(0x27604f),
+            on_accent: c(0xffffff),
             warn: c(0x8f5a0c),
-            warn_soft: c(0xf9eccd),
-            danger: c(0x9f3526),
-            shadow: hsla(0.1, 0.3, 0.15, 0.16),
+            warn_soft: c(0xfbf0d8),
+            danger: c(0xb3261e),
+            shadow: hsla(0., 0., 0., 0.14),
         }
     }
 
     pub fn dark() -> Self {
         Self {
             dark: true,
-            canvas: c(0x0f1412),
-            surface: c(0x151b18),
-            raised: c(0x1d2521),
-            ink: c(0xede7db),
-            muted: c(0x9aa49d),
-            faint: c(0x69736c),
-            line: c(0x232c27),
-            line_strong: c(0x36423b),
-            // see-through, because fields stand on the window as well as on dialogs
-            field: alpha(c(0xede7db), 0.045),
-            field_hover: c(0x29352e),
-            hover: c(0x19201c),
-            selected: c(0x20332b),
-            accent: c(0x7fb8a4),
-            accent_hover: c(0x95c8b6),
-            on_accent: c(0x0f1f19),
-            warn: c(0xdcae62),
-            warn_soft: c(0x2f2818),
-            danger: c(0xe2917f),
-            shadow: hsla(0., 0., 0., 0.5),
+            canvas: c(0x101112),
+            surface: c(0x161718),
+            raised: c(0x1e1f21),
+            ink: c(0xe7e7e8),
+            muted: c(0x9c9ea4),
+            faint: c(0x6f7177),
+            line: c(0x242527),
+            line_strong: c(0x36383c),
+            field: alpha(c(0xffffff), 0.05),
+            field_hover: alpha(c(0xffffff), 0.085),
+            hover: alpha(c(0xffffff), 0.035),
+            selected: c(0x1c2b25),
+            accent: c(0x7fc4ad),
+            accent_hover: c(0x97d2be),
+            on_accent: c(0x0b1a15),
+            warn: c(0xe2b05c),
+            warn_soft: c(0x2e2616),
+            danger: c(0xee8c7c),
+            shadow: hsla(0., 0., 0., 0.55),
         }
     }
 
@@ -176,11 +180,11 @@ pub trait Type: Styled + Sized {
         self.text_size(rems(1.)).line_height(rems(20. / REM))
     }
     fn title(self) -> Self {
-        self.text_size(rems(16. / REM)).line_height(rems(22. / REM)).font_weight(FontWeight::SEMIBOLD)
+        self.text_size(rems(15. / REM)).line_height(rems(22. / REM)).font_weight(FontWeight::SEMIBOLD)
     }
     /// The amount of a receipt.
     fn figure(self) -> Self {
-        self.text_size(rems(24. / REM)).line_height(rems(32. / REM)).font_weight(FontWeight::SEMIBOLD)
+        self.text_size(rems(22. / REM)).line_height(rems(30. / REM)).font_weight(FontWeight::SEMIBOLD)
     }
     fn strong(self) -> Self {
         self.font_weight(FontWeight::MEDIUM)

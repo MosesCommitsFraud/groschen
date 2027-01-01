@@ -210,6 +210,8 @@ fn check_writable(dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// The one step at which the person has something to do.
+pub const PLEASE_CLOSE: &str = "Groschen läuft noch. Bitte schließen.";
 const STILL_RUNNING: &str = "Groschen läuft noch. Bitte schließen und erneut versuchen.";
 /// After this long in the first step the installer can only be waiting for the app to end.
 const PATIENCE: Duration = Duration::from_secs(2);
@@ -242,7 +244,7 @@ fn run(setup: &Path, dir: &Path, desktop: bool, state: &Mutex<Progress>) -> Resu
         let text = std::fs::read_to_string(&log).unwrap_or_default();
         if let Some((part, label)) = standing(&text, copied(before, stamp(&target), full)) {
             let waiting = label == preparing() && started.elapsed() > PATIENCE;
-            set(state, part, if waiting { "Groschen läuft noch. Bitte schließen." } else { label });
+            set(state, part, if waiting { PLEASE_CLOSE } else { label });
         }
         if let Some(status) = child.try_wait().map_err(unreadable)? {
             break status;
@@ -272,6 +274,20 @@ fn play(state: &Mutex<Progress>) -> Outcome {
 /// Starts the installed app, apart from this process and its temporary folder.
 pub fn launch(dir: &Path) -> Result<(), String> {
     std::process::Command::new(dir.join(EXE)).current_dir(dir).spawn().map(drop).map_err(|e| format!("Groschen lässt sich nicht starten ({e})."))
+}
+
+/// Whether the person has asked the system for less movement.
+pub fn calm() -> bool {
+    #[cfg(windows)]
+    {
+        use windows::Win32::UI::WindowsAndMessaging::{SPI_GETCLIENTAREAANIMATION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW};
+        let mut on = windows::core::BOOL(1);
+        // SAFETY: this parameter is answered with one BOOL
+        let asked = unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, Some((&raw mut on).cast()), SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0)) };
+        asked.is_ok() && !on.as_bool()
+    }
+    #[cfg(not(windows))]
+    false
 }
 
 /// What the window shows when it is only looked at.

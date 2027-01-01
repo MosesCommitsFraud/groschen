@@ -6,7 +6,7 @@ use crate::picture::Viewer;
 use crate::compose::Purpose;
 use crate::popup::{Choice, Popup};
 use crate::prefs::Prefs;
-use crate::theme::{self, BAR, CONTROL, EDGE, Look as _, TITLE_BAR, Type as _, alpha};
+use crate::theme::{self, BAR, CAPTION, CONTROL, EDGE, Look as _, RADIUS, SIDE, TITLE_BAR, Type as _, alpha};
 use crate::ui::*;
 use chrono::NaiveDate;
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -81,6 +81,13 @@ pub enum Room {
     Three,
 }
 
+/// From this width of the window on the pages stand beside it: list and receipt still fit next to them.
+const SIDE_FROM: f32 = 860.;
+/// From this width of a page on the picture has its own pane; a laptop with 1280 points gets it.
+const THREE_FROM: f32 = 1040.;
+/// What the picture keeps when the list is wide.
+const PICTURE: f32 = 420.;
+
 pub fn room(width: f32) -> Room {
     match width {
         w if w < 760. => Room::One,
@@ -101,6 +108,16 @@ pub enum Page {
 }
 
 impl Page {
+    fn icon(self) -> &'static str {
+        match self {
+            Page::Receipts => "receipt",
+            Page::Trips => "suitcase-rolling",
+            Page::People => "user",
+            Page::Lists => "tag",
+            Page::Settings => "gear",
+        }
+    }
+
     fn name(self) -> &'static str {
         match self {
             Page::Receipts => "Belege",
@@ -141,6 +158,10 @@ pub struct Desk {
     pub hover: Option<crate::add::Hover>,
     /// Files being read and converted.
     pub preparing: usize,
+    /// Room the bar at the top right leaves for the buttons of the window.
+    pub cap: f32,
+    /// How wide the bar with the pages is in this frame.
+    pub side_w: f32,
     pub compose: Option<crate::compose::Compose>,
     pub dialog: Option<crate::dialog::Dialog>,
     pub export: Option<crate::export::Export>,
@@ -212,6 +233,8 @@ impl Desk {
             update: Default::default(),
             asking: false,
             preparing: 0,
+            cap: 0.,
+            side_w: 0.,
             connect: crate::connect::Connect::new(window, cx),
             client,
             prefs,
@@ -219,7 +242,7 @@ impl Desk {
             _subs: subs,
         };
         this.arrange(cx);
-        if room(window.viewport_size().width.into()) != Room::One
+        if this.room(window) != Room::One
             && let Some(first) = this.listed().first()
         {
             this.open(Some(first.clone()), window, cx);
@@ -275,6 +298,31 @@ impl Desk {
             self.go(Page::Receipts, window, cx);
         }
         cx.notify();
+    }
+
+    /// How wide the bar with the pages is: there is none in a narrow window and before anything is connected.
+    pub fn side(&self, window: &Window) -> f32 {
+        if self.state.standing == Standing::Ready && f32::from(window.viewport_size().width) >= SIDE_FROM { SIDE } else { 0. }
+    }
+
+    /// The width that is left for a page.
+    pub fn width(&self, window: &Window) -> f32 {
+        f32::from(window.viewport_size().width) - self.side(window)
+    }
+
+    /// Where the button that closes what is open goes: on the right, or on the left where the buttons of the window
+    /// lie on the same bar, so that the two crosses do not stand side by side.
+    pub fn ends<T>(&self, close: T) -> (Option<T>, Option<T>) {
+        if self.cap > 0. { (Some(close), None) } else { (None, Some(close)) }
+    }
+
+    pub fn room(&self, window: &Window) -> Room {
+        let w = self.width(window);
+        match self.side(window) {
+            // the pages only stand beside what has room for two
+            s if s > 0. => if w < THREE_FROM { Room::Two } else { Room::Three },
+            _ => room(w),
+        }
     }
 
     fn pages(&self) -> Vec<Page> {
@@ -353,7 +401,7 @@ impl Desk {
             Page::Settings => self.load_devices(cx),
             _ => {}
         }
-        if page == Page::Trips && self.open_trip().is_none() && room(window.viewport_size().width.into()) != Room::One {
+        if page == Page::Trips && self.open_trip().is_none() && self.room(window) != Room::One {
             let first = self.state.trips.iter().filter(|t| t.deleted.is_none()).max_by_key(|t| t.start).map(|t| t.id.clone());
             self.show_trip(first, window, cx);
         }
@@ -524,7 +572,7 @@ impl Desk {
     /// Esc: step by step back to the list.
     fn cancel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.page != Page::Receipts {
-            let one = room(window.viewport_size().width.into()) == Room::One;
+            let one = self.room(window) == Room::One;
             if self.page == Page::Lists && self.undo_list(window, cx) || self.page == Page::People && self.undo_name(window, cx) {
                 window.focus(&self.focus, cx);
             } else if one && self.page == Page::Trips && self.trips.open.is_some() {
@@ -609,12 +657,28 @@ impl Desk {
         .size_full()
     }
 
+    /// What is going on besides what one is doing. `short`: without words where the icon says it.
+    fn notices(&self, short: bool, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let t = cx.look().clone();
+        let mut all = vec![];
+        if let crate::update::Update::Ready(o, _) = &self.update {
+            all.push(button("update", Kind::Quiet, cx).occlude().text_color(t.accent).child(icon("arrow-circle-up")).when(!short, |b| b.child("Aktualisieren")).tip(format!("Version {} ist da. Groschen startet dafür kurz neu.", o.version)).on_click(cx.listener(|this, _, w, cx| this.install_update(w, cx))).into_any_element());
+        }
+        if self.state.standing == Standing::Ready && !self.state.online {
+            all.push(div().id("offline").occlude().flex().h(px(CONTROL)).items_center().gap(px(6.)).px(px(if short { 0. } else { 10. })).text_color(t.muted).child(icon("cloud-slash")).when(!short, |d| d.child("Offline")).tip("Änderungen werden übertragen, sobald der Server erreichbar ist").into_any_element());
+        }
+        if self.preparing > 0 {
+            let text = if self.preparing == 1 { "Datei wird vorbereitet".to_string() } else { format!("{} Dateien werden vorbereitet", self.preparing) };
+            all.push(div().flex().min_w_0().h(px(CONTROL)).items_center().gap(px(6.)).px(px(if short { 0. } else { 10. })).text_color(t.muted).child(spinner(16., t.muted)).child(div().min_w_0().truncate().child(text)).into_any_element());
+        }
+        all
+    }
+
+    /// The bar of a window that is too narrow for the pages beside it, or not connected yet.
     fn title_bar(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.look().clone();
         let mac = cfg!(target_os = "macos");
-        let narrow = room(window.viewport_size().width.into()) == Room::One;
-        let everybody = self.state.me.admin && matches!(self.page, Page::Receipts | Page::Trips);
-        let offline = self.state.standing == Standing::Ready && !self.state.online;
+        let ready = self.state.standing == Standing::Ready;
         // nothing on the system's side of the bar swallows the first click: see `caption`
         div()
             .flex()
@@ -625,31 +689,105 @@ impl Desk {
             .bg(t.canvas)
             .border_b_1()
             .border_color(t.line)
-            .window_control_area(WindowControlArea::Drag)
-            .when(mac, |d| d.on_click_bar())
+            .drag()
             .pl(px(if mac && !window.is_fullscreen() { 84. } else { EDGE }))
-            .when(!mac, |d| d.child(img("app/icon-small.svg").size(px(18.)).flex_shrink_0()).when(!narrow, |d| d.child(div().strong().child("Groschen"))))
-            .when(self.state.standing == Standing::Ready, |d| d.child(self.tabs(narrow, cx)))
+            .when(!mac, |d| d.child(img("app/icon-small.svg").size(px(18.)).flex_shrink_0()).when(!ready, |d| d.child(div().strong().child("Groschen"))))
+            .when(ready, |d| d.child(button("pages", Kind::Quiet, cx).occlude().relative().text_color(t.ink).child(self.anchor("pages")).child(self.page.name()).child(icon("caret-down").size(px(12.)).text_color(t.muted)).on_click(cx.listener(|this, _, w, cx| this.open_pages(w, cx)))))
             .child(div().flex_1().h_full())
-            .when_some(if let crate::update::Update::Ready(o, _) = &self.update { Some(o.version.clone()) } else { None }, |d, v| {
-                d.child(button("update", Kind::Quiet, cx).occlude().text_color(t.accent).child(icon("arrow-circle-up")).when(!narrow, |b| b.child("Aktualisieren")).tip(format!("Version {v} ist da. Groschen startet dafür kurz neu.")).on_click(cx.listener(|this, _, w, cx| this.install_update(w, cx))))
-            })
-            .when(offline, |d| d.child(div().id("offline").occlude().flex().items_center().gap(px(6.)).text_color(t.muted).child(icon("cloud-slash")).when(!narrow, |d| d.child("Offline")).tip("Änderungen werden übertragen, sobald der Server erreichbar ist")))
-            .when(self.preparing > 0, |d| d.child(div().flex().items_center().gap(px(6.)).text_color(t.muted).child(spinner(16., t.muted)).child(if self.preparing == 1 { "Datei wird vorbereitet".to_string() } else { format!("{} Dateien werden vorbereitet", self.preparing) })))
-            .when(self.state.standing == Standing::Ready, |d| {
-                d.when(everybody && !narrow, |d| {
-                    let me = cx.entity();
-                    d.child(segments("everybody", &["Meine", "Alle"], self.state.all as usize, move |i, w, cx| me.update(cx, |this, cx| this.switch_all(i == 1, w, cx)), cx).mr(px(4.)))
-                })
-                    .when(!narrow, |d| {
-                        let on = self.page == Page::Settings;
-                        d.child(icon_button("settings", "gear", "Einstellungen", cx).occlude().when(on, |b| b.text_color(t.accent)).on_click(cx.listener(|this, _, w, cx| this.go(Page::Settings, w, cx))))
-                    })
-                    .when(self.state.dictation && !narrow, |d| d.child(icon_button("dictate-new", "microphone", if mac { "Beleg diktieren (⌘D)" } else { "Beleg diktieren (Strg+D)" }, cx).occlude().on_click(cx.listener(|this, _, w, cx| this.compose(Purpose::New, true, w, cx)))))
-                    .child(button("add", Kind::Primary, cx).relative().child(self.anchor("add")).occlude().child(icon("plus").size(px(14.))).when(!narrow, |b| b.child("Beleg")).when(narrow, |b| b.w(px(CONTROL)).px_0()).tip(if mac { "Beleg hinzufügen (⌘N)" } else { "Beleg hinzufügen (Strg+N)" }).on_click(cx.listener(|this, _, w, cx| this.open_add(w, cx))))
-            })
+            .children(self.notices(true, cx))
+            .when(ready && self.state.dictation, |d| d.child(icon_button("dictate-new", "microphone", if mac { "Beleg diktieren (⌘D)" } else { "Beleg diktieren (Strg+D)" }, cx).occlude().on_click(cx.listener(|this, _, w, cx| this.compose(Purpose::New, true, w, cx)))))
+            .when(ready, |d| d.child(button("add", Kind::Primary, cx).relative().child(self.anchor("add")).occlude().w(px(CONTROL)).px_0().child(icon("plus").size(px(14.))).tip(if mac { "Beleg hinzufügen (⌘N)" } else { "Beleg hinzufügen (Strg+N)" }).on_click(cx.listener(|this, _, w, cx| this.open_add(w, cx)))))
             .child(div().w(px(if mac { EDGE - 8. } else { 4. })).flex_shrink_0())
             .when(!mac, |d| d.child(caption(window.is_maximized(), cx)))
+    }
+
+    /// The pages, and what can be done from all of them.
+    fn sidebar(&self, window: &Window, cx: &mut Context<Self>) -> Div {
+        let t = cx.look().clone();
+        let mac = cfg!(target_os = "macos");
+        let everybody = self.state.me.admin && matches!(self.page, Page::Receipts | Page::Trips);
+        let waiting = self.waiting();
+        let name = if self.state.company.is_empty() { "Groschen".to_string() } else { self.state.company.clone() };
+        let item = |i: usize, page: Page, this: &Self, cx: &mut Context<Self>| {
+            let on = this.page == page;
+            div()
+                .id(("page", i))
+                .flex()
+                .h(px(CONTROL))
+                .flex_shrink_0()
+                .items_center()
+                .gap(px(9.))
+                .px(px(8.))
+                .rounded(px(RADIUS))
+                .border_1()
+                .border_color(transparent_black())
+                .cursor_pointer()
+                .tab_index(0)
+                .role(Role::Tab)
+                .focus_visible(|s| s.border_color(t.accent))
+                .map(|d| if on { d.bg(t.field_hover).text_color(t.ink).strong() } else { d.text_color(t.muted).hover(|s| s.bg(t.field).text_color(t.ink)) })
+                .child(icon(page.icon()))
+                .child(div().flex_1().min_w_0().truncate().child(page.name()))
+                .when(page == Page::People && waiting > 0, |d| d.child(div().px(px(6.)).rounded(px(8.)).bg(t.warn_soft).text_color(t.warn).small().digits().child(waiting.to_string())))
+                .on_click(cx.listener(move |this, _, w, cx| this.go(page, w, cx)))
+        };
+        let pages: Vec<_> = self.pages().into_iter().enumerate().map(|(i, p)| item(i, p, self, cx)).collect();
+        let me = cx.entity();
+        div()
+            .flex()
+            .flex_col()
+            .w(px(SIDE))
+            .h_full()
+            .flex_shrink_0()
+            .bg(t.canvas)
+            .border_r_1()
+            .border_color(t.line)
+            .child(
+                div()
+                    .flex()
+                    .h(px(BAR))
+                    .flex_shrink_0()
+                    .items_center()
+                    .gap(px(8.))
+                    .pl(px(if mac && !window.is_fullscreen() { 84. } else { EDGE + 4. }))
+                    .pr(px(EDGE))
+                    .drag()
+                    .when(!mac, |d| d.child(img("app/icon-small.svg").size(px(18.)).flex_shrink_0()))
+                    .child(div().flex_1().min_w_0().truncate().strong().child(name)),
+            )
+            .child(
+                div()
+                    .flex()
+                    .gap(px(4.))
+                    .px(px(12.))
+                    .pt(px(2.))
+                    .pb(px(12.))
+                    .child(
+                        button("add", Kind::Plain, cx)
+                            .relative()
+                            .flex_1()
+                            .min_w_0()
+                            .justify_start()
+                            .px(px(8.))
+                            .gap(px(9.))
+                            .child(self.anchor("add"))
+                            .child(icon("plus").text_color(t.muted))
+                            .child(div().flex_1().min_w_0().truncate().child("Neuer Beleg"))
+                            .child(div().small().font_weight(FontWeight::NORMAL).text_color(t.faint).child(if mac { "⌘N" } else { "Strg N" }))
+                            .on_click(cx.listener(|this, _, w, cx| this.open_add(w, cx))),
+                    )
+                    .when(self.state.dictation, |d| d.child(icon_button("dictate-new", "microphone", if mac { "Beleg diktieren (⌘D)" } else { "Beleg diktieren (Strg+D)" }, cx).on_click(cx.listener(|this, _, w, cx| this.compose(Purpose::New, true, w, cx))))),
+            )
+            .child(div().flex().flex_col().gap(px(1.)).px(px(12.)).children(pages))
+            .when(everybody, |d| d.child(div().px(px(12.)).pt(px(16.)).child(segments("everybody", &["Meine", "Alle"], self.state.all as usize, move |i, w, cx| me.update(cx, |this, cx| this.switch_all(i == 1, w, cx)), cx).w_full())))
+            .child(div().flex_1().min_h_0())
+            .child(div().flex().flex_col().gap(px(1.)).px(px(12.)).pb(px(12.)).children(self.notices(false, cx)).child(item(9, Page::Settings, self, cx)))
+    }
+
+    /// The name of a page that has no bar of its own, where the window is moved.
+    fn page_bar(&self, cx: &App) -> Div {
+        let t = cx.look();
+        div().flex().h(px(BAR)).flex_shrink_0().items_center().pl(px(EDGE)).pr(px(EDGE + self.cap)).border_b_1().border_color(t.line).child(div().strong().child(self.page.name())).child(div().flex_1().h_full().drag())
     }
 
     /// All pages in one menu, where there is no room for them side by side.
@@ -667,38 +805,8 @@ impl Desk {
         }, window, cx);
     }
 
-    fn tabs(&self, narrow: bool, cx: &mut Context<Self>) -> Div {
-        let t = cx.look().clone();
-        let bar = div().flex().h_full().items_center().when(!cfg!(target_os = "macos"), |d| d.ml(px(if narrow { 4. } else { 14. })));
-        if narrow {
-            return bar.child(button("pages", Kind::Quiet, cx).occlude().relative().text_color(t.ink).child(self.anchor("pages")).child(self.page.name()).child(icon("caret-down").size(px(12.)).text_color(t.muted)).on_click(cx.listener(|this, _, w, cx| this.open_pages(w, cx))));
-        }
-        let waiting = self.waiting();
-        bar.children(self.pages().into_iter().enumerate().map(|(i, page)| {
-            let name = page.name();
-            let on = self.page == page;
-            div()
-                .id(("page", i))
-                .occlude()
-                .relative()
-                .flex()
-                .h_full()
-                .items_center()
-                .px(px(10.))
-                .cursor_pointer()
-                .tab_index(0)
-                .role(Role::Tab)
-                .text_color(if on { t.ink } else { t.muted })
-                .hover(|s| s.text_color(t.ink))
-                .focus_visible(|s| s.bg(t.field_hover))
-                .when(on, |d| d.strong().child(div().absolute().left(px(10.)).right(px(10.)).bottom(px(-1.)).h(px(2.)).bg(t.accent)))
-                .child(name)
-                .when(page == Page::People && waiting > 0, |d| d.child(div().pl(px(6.)).digits().text_color(t.warn).child(waiting.to_string())))
-                .on_click(cx.listener(move |this, _, w, cx| this.go(page, w, cx)))
-        }))
-    }
-
-    fn picture_bar(&self, cx: &mut Context<Self>) -> Div {
+    /// `top`: it is the first thing below the edge of the window, and the window is moved by it.
+    fn picture_bar(&self, top: bool, cx: &mut Context<Self>) -> Div {
         let t = cx.look().clone();
         let v = self.viewer.read(cx);
         let (at, n) = (v.at, v.pages.len());
@@ -718,7 +826,7 @@ impl Desk {
             .bg(t.canvas)
             .border_b_1()
             .border_color(t.line)
-            .child(div().flex_1().min_w_0().truncate().text_color(t.muted).child(name))
+            .child(div().flex_1().min_w_0().h_full().flex().items_center().drag_if(top && self.side_w > 0.).child(div().min_w_0().truncate().text_color(t.muted).child(name)))
             .when(n > 1, |d| {
                 d.child(disabled(tool("page-back", "caret-left", "Vorige Seite", |v, cx| v.go(v.at.saturating_sub(1), cx), cx), at == 0))
                     .child(div().digits().text_color(t.muted).child(format!("{} / {n}", at + 1)))
@@ -786,17 +894,28 @@ impl Desk {
 
     /// Of the list beside an open receipt.
     pub fn list_width(&self, window: &Window) -> f32 {
-        self.prefs.list_width.clamp(300., (f32::from(window.viewport_size().width) * 0.45).max(300.))
+        let w = self.width(window);
+        let wide = self.prefs.list_width.clamp(300., (w * 0.45).max(300.));
+        // beside a picture the list gives way first
+        let picture = self.page == Page::Receipts && self.open_receipt().is_some() && self.room(window) == Room::Three;
+        if picture { wide.min((w - self.fields_width(window) - PICTURE).max(300.)) } else { wide }
+    }
+
+    fn fields_width(&self, window: &Window) -> f32 {
+        self.prefs.fields_width.clamp(340., 560.).min((self.width(window) - 300. - 340.).max(340.))
     }
 
     fn panes(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let t = cx.look().clone();
-        let w = f32::from(window.viewport_size().width);
-        let room = room(w);
+        let w = self.width(window);
+        let room = self.room(window);
         let d = div().flex().flex_1().min_h_0().w_full();
         let Some(r) = self.open_receipt().cloned() else { return d.child(self.render_list(w, window, cx)) };
         let list_w = self.list_width(window);
-        let fields_w = self.prefs.fields_width.clamp(340., 560.);
+        let fields_w = self.fields_width(window);
+        // said in full: the bar above has little room beside the buttons of the window
+        let problem = (r.status == Status::Reading && !r.reading.problem.is_empty())
+            .then(|| div().flex_shrink_0().px(px(EDGE)).py(px(8.)).bg(t.warn_soft).border_b_1().border_color(t.line).child(r.reading.problem.clone()));
         let foot = self.fields_foot(&r, cx);
         let fields = div()
             .flex()
@@ -805,8 +924,9 @@ impl Desk {
             .min_w_0()
             .bg(t.surface)
             .child(self.fields_bar(&r, cx))
+            .children(problem)
             .child(div().id(SharedString::from(format!("fields-{}", r.id))).flex_1().min_h_0().overflow_y_scroll()
-                .when(room != Room::Three && !r.files.is_empty(), |d| d.child(div().h(px((f32::from(window.viewport_size().height) * 0.4).max(180.))).flex().flex_col().border_b_1().border_color(t.line).child(self.picture_bar(cx)).child(div().flex_1().min_h_0().child(self.viewer.clone()))))
+                .when(room != Room::Three && !r.files.is_empty(), |d| d.child(div().h(px((f32::from(window.viewport_size().height) * 0.4).max(180.))).flex().flex_col().border_b_1().border_color(t.line).child(self.picture_bar(false, cx)).child(div().flex_1().min_h_0().child(self.viewer.clone()))))
                 .child(self.render_fields(&r, window, cx)))
             .children(foot);
         match room {
@@ -815,7 +935,7 @@ impl Desk {
             Room::Three => d
                 .child(div().w(px(list_w)).h_full().flex_shrink_0().child(self.render_list(list_w, window, cx)))
                 .child(self.divider(Edge::List, cx))
-                .child(div().flex().flex_col().flex_1().min_w_0().h_full().child(self.picture_bar(cx)).child(div().flex_1().min_h_0().child(self.viewer.clone())))
+                .child(div().flex().flex_col().flex_1().min_w_0().h_full().child(self.picture_bar(true, cx)).child(div().flex_1().min_h_0().child(self.viewer.clone())))
                 .child(self.divider(Edge::Fields, cx))
                 .child(fields.w(px(fields_w)).flex_shrink_0()),
         }
@@ -824,9 +944,9 @@ impl Desk {
     fn render_toast(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         let toast = self.toast.as_ref()?;
         let t = cx.look().clone();
-        let (bg, fg) = if t.dark { (t.field_hover, t.ink) } else { (t.ink, t.surface) };
+        let (bg, fg) = if t.dark { (t.line_strong, t.ink) } else { (t.ink, t.surface) };
         Some(deferred(
-            div().absolute().bottom(px(BAR + 16.)).left_0().right_0().flex().justify_center().child(
+            div().absolute().bottom(px(BAR + 16.)).left(px(self.side_w)).right_0().flex().justify_center().child(
                 div()
                     .id("toast")
                     .occlude()
@@ -848,16 +968,27 @@ impl Desk {
     }
 }
 
-trait BarClicks {
-    fn on_click_bar(self) -> Self;
+/// Where the window is taken hold of to move it. Nothing that can be clicked may lie in it, or it has to `occlude`.
+pub trait Drag: Sized {
+    fn drag(self) -> Self;
+
+    /// Only the bars at the upper edge move the window, not the ones further down.
+    fn drag_if(self, top: bool) -> Self {
+        if top { self.drag() } else { self }
+    }
 }
 
-impl BarClicks for Div {
-    /// A Mac window is moved and zoomed by the app when it draws the bar itself.
-    fn on_click_bar(self) -> Self {
-        self.on_mouse_down(MouseButton::Left, |e, window, _| {
-            if e.click_count == 2 { window.titlebar_double_click() } else { window.start_window_move() }
-        })
+impl Drag for Div {
+    fn drag(self) -> Self {
+        let d = self.window_control_area(WindowControlArea::Drag);
+        // a Mac window is moved and zoomed by the app when it draws the bar itself
+        if cfg!(target_os = "macos") {
+            d.on_mouse_down(MouseButton::Left, |e, window, _| {
+                if e.click_count == 2 { window.titlebar_double_click() } else { window.start_window_move() }
+            })
+        } else {
+            d
+        }
     }
 }
 
@@ -889,6 +1020,9 @@ impl Render for Desk {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.look().clone();
         let ready = self.state.standing == Standing::Ready;
+        let side = self.side(window);
+        self.cap = if side > 0. { CAPTION } else { 0. };
+        self.side_w = side;
         div()
             .key_context("Desk")
             .track_focus(&self.focus)
@@ -952,10 +1086,10 @@ impl Render for Desk {
                             this.resizing = None;
                             this.prefs.save();
                         }
-                        let (x, all) = (f32::from(e.position.x), f32::from(w.viewport_size().width));
+                        let (x, all) = (f32::from(e.position.x) - this.side(w), this.width(w));
                         match this.resizing {
                             Some(Edge::List) => this.prefs.list_width = x.clamp(300., (all * 0.45).max(300.)),
-                            Some(Edge::Fields) => this.prefs.fields_width = (all - x).clamp(340., 560.),
+                            Some(Edge::Fields) => this.prefs.fields_width = (all - x).clamp(340., 560.).min((all - 640.).max(340.)),
                             None => {}
                         }
                         cx.notify();
@@ -971,15 +1105,27 @@ impl Render for Desk {
                 let files = p.paths().iter().cloned().map(groschen_intake::Incoming::Path).collect();
                 this.drop_files(w.mouse_position().x.into(), files, w, cx);
             }))
-            .child(self.title_bar(window, cx))
-            .map(|d| match self.page {
-                _ if !ready => d.child(self.render_connect(window, cx)),
-                Page::Receipts => d.child(self.panes(window, cx)),
-                Page::Trips => d.child(self.render_trips(window, cx)),
-                Page::People => d.child(self.render_people(window, cx)),
-                Page::Lists => d.child(self.render_lists(window, cx)),
-                Page::Settings => d.child(self.render_settings(cx)),
+            .when(side == 0., |d| d.child(self.title_bar(window, cx)))
+            .child({
+                let named = side > 0. && matches!(self.page, Page::Lists | Page::Settings);
+                let page = match self.page {
+                    _ if !ready => self.render_connect(window, cx),
+                    Page::Receipts => self.panes(window, cx),
+                    Page::Trips => self.render_trips(window, cx),
+                    Page::People => self.render_people(window, cx),
+                    Page::Lists => self.render_lists(window, cx),
+                    Page::Settings => self.render_settings(cx),
+                };
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
+                    .when(side > 0., |d| d.child(self.sidebar(window, cx)))
+                    .child(div().flex().flex_col().flex_1().min_w_0().h_full().when(named, |d| d.child(self.page_bar(cx))).child(page))
             })
+            // Windows' own buttons lie on the bar of whatever pane is on the right
+            .when(self.cap > 0., |d| d.child(div().absolute().top_0().right_0().h(px(BAR)).child(caption(window.is_maximized(), cx))))
             .children(self.render_compose(window, cx))
             .children(self.render_export(window, cx))
             .children(self.render_dialog(window, cx))

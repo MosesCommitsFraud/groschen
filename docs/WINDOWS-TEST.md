@@ -19,6 +19,7 @@ mit nachgebauten Outlook-Daten. Der Rest braucht einen Menschen, Windows 10 und 
 - [ ] Ein Link `groschen:GR1-…` öffnet die App mit dem Code.
 
 ## Fenster
+- [ ] Das Fenster lässt sich an den Leisten oben ziehen: über der Seitenleiste, neben dem Dateinamen, neben dem Zustand des Belegs. Weiter unten zieht nichts: bei schmalem Fenster nur die Leiste mit dem Seitenmenü. Doppelklick dort maximiert. „Mehr“ liegt links neben den Fensterknöpfen und bleibt erreichbar, das Kreuz zum Schließen des Belegs steht am linken Ende der Leiste.
 - [ ] Maus über „Maximieren“ zeigt die Anordnungen (Windows 11), Win+Pfeiltasten und Ziehen an den Rand gehen.
 - [ ] Zwei Bildschirme mit verschiedener Skalierung: Schrift bleibt beim Verschieben scharf.
 - [ ] Hell und dunkel in Windows umstellen, die App folgt sofort.

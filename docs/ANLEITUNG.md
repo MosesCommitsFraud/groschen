@@ -1,10 +1,29 @@
 # Kurzanleitung
 
-Reihenfolge: Server starten, erste Person zum Admin machen, Firmencode verteilen.
+Reihenfolge: Plugin installieren, Code von der Verwaltungsseite holen, Apps installieren und mit dem Code koppeln.
+
+Die Apps brauchen keine Adresse und keinen Zugang zur KI. Sie kennen nur den Code. Die KI fragt allein der Server, und der steht dort, wo er sie erreicht.
 
 ## Server
 
 Der Server läuft als Container und braucht 512 MB Arbeitsspeicher. Ein offener Port ist nicht nötig, ausgehendes HTTPS genügt.
+
+**Als Agent Plugin:**
+
+1. In der Plattform dieses Repository als Quelle für Plugins eintragen: `https://github.com/MosesCommitsFraud/groschen`.
+2. „Groschen“ installieren.
+3. `AI_BASE_URL` eintragen, die Adresse der KI, wie der Container sie erreicht. `localhost` meint dort den Container selbst. Das Plugin erwartet seine Einstellungen als Umgebungsvariablen des MCP-Servers; wo die Plattform sie abfragt, ist ihre Sache. Alles andere kann leer bleiben, auch diese: dann werden Belege von Hand ausgefüllt. Alle Einstellungen stehen in der [Beschreibung des Plugins](../plugins/groschen/README.md).
+4. Das Werkzeug `groschen_status` sagt, ob Server, KI und Sprachmodell antworten. `groschen_admin` öffnet die Verwaltungsseite. Der Firmencode steht dort unter „Personen“ ganz unten, hinter „Anzeigen“.
+
+Die Plattform muss den Container dauerhaft laufen lassen, nicht nur während eines Chats: Die Geräte verbinden sich mit ihm, nicht mit der Plattform. Kennt sie nur MCP-Server, trägst du den Befehl aus [`mcp.json`](../plugins/groschen/mcp.json) von Hand ein, mit der Adresse gleich darin: `-e AI_BASE_URL=http://…`.
+
+Zeigt die Plattform keine Seiten nach dem Standard MCP Apps, geht alles auch über Befehle. Der Server muss dazu einmal gelaufen sein:
+
+```bash
+docker run --rm -v groschen:/data ghcr.io/mosescommitsfraud/groschen:<version> company-code
+```
+
+Genauso `accept <Name>`, `admin <Name>` und `people`.
 
 **Mit Docker Compose:** [`compose.example.yml`](../crates/server/compose.example.yml) als `compose.yml` kopieren, die Adresse der KI eintragen, starten.
 
@@ -16,16 +35,12 @@ docker compose up -d
 docker compose exec server /usr/local/bin/groschen-server check
 ```
 
-`check` fragt KI und Sprachmodell einmal ab und sagt, was fehlt.
-
-**Als Agent Plugin:** Dieses Repository als Quelle eintragen und „Groschen“ installieren. Die Verwaltungsseite öffnet sich mit dem Werkzeug `groschen_admin`. Der Server muss dauerhaft laufen, nicht nur während eines Chats.
-
-Alle Einstellungen stehen in der [Beschreibung des Plugins](../plugins/groschen/README.md).
+`check` fragt KI und Sprachmodell einmal ab und sagt, was fehlt. Eine Verwaltungsseite gibt es mit Compose nicht: Den Code zeigt `docker compose exec server /usr/local/bin/groschen-server company-code`, die Sicherung wird mit den `BACKUP_`-Einstellungen eingetragen.
 
 ### Erste Person
 
 1. Firmencode anzeigen: auf der Verwaltungsseite unter „Personen“, oder mit `groschen-server company-code`.
-2. Den Code in einer der Apps eingeben oder mit dem iPhone scannen, dazu den eigenen Namen.
+2. Den Code in der Desktop-App eingeben, am iPhone scannen oder aus der Zwischenablage einfügen, dazu den eigenen Namen.
 3. Die Person bestätigen und ihr Admin-Rechte geben: auf der Verwaltungsseite, oder mit `groschen-server accept <Name>` und `groschen-server admin <Name>`.
 
 Alle weiteren Personen kann ein Admin auch in der Desktop-App unter „Personen“ aufnehmen. Admin-Rechte vergibt nur der Server.
@@ -50,11 +65,36 @@ Installiert wird nur für das eigene Windows-Konto, Adminrechte braucht es nicht
 
 Entfernen lässt sich Groschen in den Windows-Einstellungen unter den installierten Apps. Dabei fragt es, ob auch die Belege auf dem Computer gelöscht werden sollen. Auf dem Server bleiben sie.
 
-Belege kommen so hinein: Dateien oder Outlook-Anhänge ins Fenster ziehen, mit Strg+V einfügen, über „Beleg“ auswählen oder diktieren.
+Belege kommen so hinein: Dateien oder Outlook-Anhänge ins Fenster ziehen, mit Strg+V einfügen, über „Neuer Beleg“ (Strg+N) auswählen oder diktieren.
+
+## Mac
+
+Noch nicht zum Herunterladen. Aus dem Repository, mit [Rust](https://rustup.rs): `scripts/mac-app.sh` baut `Groschen.app` und ein Disk-Image nach `target/mac`, für den Prozessor dieses Macs. Die App ist nur für diesen Rechner signiert; auf einem anderen Mac muss sie einmal in den Systemeinstellungen erlaubt werden.
 
 ## iPhone
 
-Die App gibt es noch nicht im App Store. Wie sie sich bauen und für TestFlight vorbereiten lässt, steht in [`TESTFLIGHT.md`](TESTFLIGHT.md). Erste Schritte und was zu tun ist, wenn nichts ankommt, stehen in der [Hilfe](HILFE.md).
+Die App gibt es noch nicht im App Store. Bis dahin kommt sie von einem Mac auf das eigene iPhone (iOS 26.1 oder neuer).
+
+Der Mac braucht Xcode mit dem eigenen Apple-Konto (Xcode, Einstellungen, Accounts), [Rust](https://rustup.rs) und XcodeGen:
+
+```bash
+rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+```
+
+```bash
+brew install xcodegen
+```
+
+1. `ios/Config/Local.example.xcconfig` nach `Local.xcconfig` kopieren, das eigene Team und eine eigene Bundle-ID eintragen. Die Team-ID hat zehn Zeichen; bei einem bezahlten Konto steht sie im Entwicklerkonto unter „Mitgliedschaft“.
+2. Das iPhone anschließen und entsperren. Der Entwicklermodus muss an sein (Einstellungen, Datenschutz & Sicherheit).
+3. `ios/install.sh` baut die App, installiert und startet sie. Bei mehreren iPhones den Namen dazu, `ios/install.sh --list` nennt sie.
+4. Firmencode scannen oder aus der Zwischenablage einfügen, dazu den Namen.
+
+Auf einem echten iPhone ist dieser Weg noch nicht ausprobiert. Mit einem kostenlosen Apple-Konto läuft eine App sieben Tage, dann `ios/install.sh` noch einmal, und beim ersten Start muss auf dem iPhone dem Entwickler vertraut werden (Einstellungen, Allgemein, VPN & Geräteverwaltung). Ob ein kostenloses Konto alles anlegen darf, was die App braucht (eine gemeinsame Gruppe für App, Teilen und Widget), ist nicht geprüft. Eine Bundle-ID, die ein Team einmal angemeldet hat, ist für jedes andere vergeben: für TestFlight später dasselbe Team nehmen oder eine andere ID.
+
+TestFlight kommt danach: [`TESTFLIGHT.md`](TESTFLIGHT.md).
+
+Erste Schritte und was zu tun ist, wenn nichts ankommt, stehen in der [Hilfe](HILFE.md).
 
 Der Plus-Knopf bietet Foto, Datei und Diktat. Aus Mail, Dateien und anderen Apps kommen Belege über „Teilen“ nach Groschen, auch ohne Netz.
 

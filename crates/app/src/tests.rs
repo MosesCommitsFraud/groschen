@@ -37,6 +37,10 @@ async fn open(cx: &mut TestAppContext, admin: bool) -> App1 {
 }
 
 async fn open_with(cx: &mut TestAppContext, admin: bool, ai: bool) -> App1 {
+    open_sized(cx, admin, ai, 1400.).await
+}
+
+async fn open_sized(cx: &mut TestAppContext, admin: bool, ai: bool, width: f32) -> App1 {
     static N: AtomicU32 = AtomicU32::new(0);
     let dir = std::env::temp_dir().join(format!("groschen-ui-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
     let (bell, changed) = futures::channel::mpsc::unbounded();
@@ -47,7 +51,7 @@ async fn open_with(cx: &mut TestAppContext, admin: bool, ai: bool) -> App1 {
         install(Tokens::of(Choice::Light, WindowAppearance::Light), cx);
         desk::bind_keys(cx);
         crate::compose::bind_keys(cx);
-        let options = WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds(point(px(0.), px(0.)), size(px(1400.), px(1000.))))), ..Default::default() };
+        let options = WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds(point(px(0.), px(0.)), size(px(width), px(1000.))))), ..Default::default() };
         gpui_kit::open_window(options, cx, move |window, cx| cx.new(|cx| Desk::new(client, changed, Prefs::default(), window, cx)))
     });
     let (window, desk) = opened.await.unwrap();
@@ -239,6 +243,34 @@ async fn what_is_listed_is_put_together(cx: &mut TestAppContext) {
     assert!(std::fs::read(&file).unwrap().starts_with(b"%PDF"));
     a.keys(cx, &["escape"]);
     assert!(a.read(cx, |d| d.export.is_none()));
+}
+
+#[gpui_kit::test]
+async fn the_pages_stand_beside_the_panes_where_there_is_room(cx: &mut TestAppContext) {
+    let measure = |a: &App1, cx: &mut TestAppContext| cx.update_window(a.window, |_, w, cx| {
+        let d = a.desk.read(cx);
+        (d.side(w), d.room(w))
+    }).unwrap();
+    let wide = open(cx, true).await;
+    assert_eq!(measure(&wide, cx), (crate::theme::SIDE, desk::Room::Three));
+    // less room: the pages keep their place, the picture goes above the fields
+    let middle = open_sized(cx, true, true, 1100.).await;
+    assert_eq!(measure(&middle, cx), (crate::theme::SIDE, desk::Room::Two));
+    // a laptop whose screen is 1280 wide still sees list, picture and fields side by side
+    let laptop = open_sized(cx, true, true, 1280.).await;
+    assert_eq!(measure(&laptop, cx), (crate::theme::SIDE, desk::Room::Three));
+    laptop.keys(cx, &["down"]);
+    let list = cx.update_window(laptop.window, |_, w, cx| laptop.desk.read(cx).list_width(w)).unwrap();
+    assert!(laptop.read(cx, |d| d.open.is_some()) && list < 400., "the list gives way to the picture: {list}");
+    // less still: the pages go into a menu, list and receipt stay side by side
+    let small = open_sized(cx, true, true, 800.).await;
+    assert_eq!(measure(&small, cx), (0., desk::Room::Two));
+    // a narrow window shows one thing at a time, and every page is still reached
+    let narrow = open_sized(cx, true, true, 700.).await;
+    assert_eq!(measure(&narrow, cx), (0., desk::Room::One));
+    cx.update_window(narrow.window, |_, w, cx| narrow.desk.update(cx, |d, cx| d.go(desk::Page::Lists, w, cx))).unwrap();
+    narrow.keys(cx, &[]);
+    assert_eq!(narrow.read(cx, |d| d.page), desk::Page::Lists);
 }
 
 #[gpui_kit::test]

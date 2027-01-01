@@ -30,8 +30,8 @@ pub fn button(id: impl Into<ElementId>, kind: Kind, cx: &App) -> Stateful<Div> {
         .flex()
         .flex_shrink_0()
         .h(px(CONTROL))
-        .px(px(11.))
-        .gap(px(7.))
+        .px(px(10.))
+        .gap(px(6.))
         .items_center()
         .justify_center()
         .rounded(px(RADIUS))
@@ -47,7 +47,7 @@ pub fn button(id: impl Into<ElementId>, kind: Kind, cx: &App) -> Stateful<Div> {
     match kind {
         Kind::Primary => b.bg(t.accent).text_color(t.on_accent).hover(|s| s.bg(t.accent_hover)).focus_visible(|s| s.border_color(t.ink)),
         Kind::Danger => b.bg(t.danger).text_color(t.on_accent).hover(|s| s.bg(alpha(t.danger, 0.88))).focus_visible(|s| s.border_color(t.ink)),
-        Kind::Plain => b.border_color(t.line_strong).text_color(t.ink).hover(|s| s.bg(t.field)),
+        Kind::Plain => b.bg(t.raised).border_color(t.line_strong).text_color(t.ink).hover(|s| s.bg(if t.dark { t.line_strong } else { t.canvas })),
         Kind::Quiet => b.text_color(t.muted).hover(|s| s.bg(t.field_hover).text_color(t.ink)),
     }
 }
@@ -77,19 +77,38 @@ pub fn checkbox(on: bool, cx: &App) -> Div {
     if on { b.bg(t.accent).border_color(t.accent).child(icon("check").size(px(12.)).text_color(t.on_accent)) } else { b.border_color(t.line_strong).bg(t.surface) }
 }
 
-/// Where a value stands that can be changed: always the same height, filled, with the accent around it while it
-/// has the keyboard.
+/// Where a value stands that can be changed: like text until the pointer is there, with the accent around it
+/// while it has the keyboard.
 pub fn field_shell(id: impl Into<ElementId>, focused: bool, doubtful: bool, cx: &App) -> Stateful<Div> {
+    let t = cx.look();
+    let (rest, hover) = if doubtful { (t.warn_soft, t.warn_soft) } else { (transparent_black(), t.field) };
+    shell(id, focused, rest, hover, cx)
+}
+
+/// The same with a ground of its own, where it does not stand in a row with its name: the search, an answer.
+pub fn box_shell(id: impl Into<ElementId>, focused: bool, cx: &App) -> Stateful<Div> {
+    let t = cx.look();
+    shell(id, focused, t.field, t.field_hover, cx)
+}
+
+const FIELD: &str = "field";
+
+/// What a field can do besides being typed in, a calendar or a list: there when the pointer or the keyboard is.
+pub fn reveal<E: InteractiveElement + Styled>(e: E, always: bool) -> E {
+    if always { e } else { e.opacity(0.).group_hover(FIELD, |s| s.opacity(1.)) }
+}
+
+fn shell(id: impl Into<ElementId>, focused: bool, rest: Hsla, hover: Hsla, cx: &App) -> Stateful<Div> {
     let t = cx.look().clone();
-    let (rest, hover) = if doubtful { (t.warn_soft, t.warn_soft) } else { (t.field, t.field_hover) };
     div()
         .id(id)
+        .group(FIELD)
         .flex()
         .min_w_0()
         .min_h(px(CONTROL))
         .items_center()
         .gap(px(6.))
-        .px(px(9.))
+        .px(px(7.))
         .rounded(px(RADIUS))
         .border_1()
         .border_color(if focused { t.accent } else { transparent_black() })
@@ -117,7 +136,7 @@ impl Render for TipView {
             return div();
         }
         let t = cx.look();
-        let (bg, fg) = if t.dark { (t.field_hover, t.ink) } else { (t.ink, t.surface) };
+        let (bg, fg) = if t.dark { (t.line_strong, t.ink) } else { (t.ink, t.surface) };
         div().pt(px(4.)).child(div().max_w(px(320.)).px(px(8.)).py(px(4.)).rounded(px(RADIUS - 1.)).bg(bg).text_color(fg).font_family(crate::theme::FONT).small().child(self.0.clone()))
     }
 }
@@ -134,22 +153,25 @@ impl<E: StatefulInteractiveElement + Sized> Tip for E {}
 /// The surface of menus, calendars and dialogs.
 pub fn floating(cx: &App) -> Div {
     let t = cx.look();
-    div().flex().flex_col().rounded(px(10.)).border_1().border_color(t.line_strong).bg(t.raised).text_color(t.ink).font_family(crate::theme::FONT).body().shadow(vec![BoxShadow { color: t.shadow, offset: point(px(0.), px(8.)), blur_radius: px(28.), spread_radius: px(-6.), inset: false }])
+    div().flex().flex_col().rounded(px(9.)).border_1().border_color(t.line_strong).bg(t.raised).text_color(t.ink).font_family(crate::theme::FONT).body().shadow(vec![BoxShadow { color: t.shadow, offset: point(px(0.), px(8.)), blur_radius: px(28.), spread_radius: px(-6.), inset: false }])
 }
 
 /// Two or three choices side by side, of which one is on.
 pub fn segments(id: &'static str, labels: &[&'static str], on: usize, pick: impl Fn(usize, &mut Window, &mut App) + 'static, cx: &App) -> Div {
     let t = cx.look().clone();
     let pick = std::rc::Rc::new(pick);
-    div().flex().flex_shrink_0().h(px(CONTROL)).p(px(2.)).rounded(px(RADIUS)).bg(alpha(t.ink, 0.07)).children(labels.iter().enumerate().map(|(i, l)| {
+    div().flex().flex_shrink_0().h(px(CONTROL)).p(px(2.)).rounded(px(RADIUS)).bg(t.field_hover).children(labels.iter().enumerate().map(|(i, l)| {
         let pick = pick.clone();
         div()
             .id((id, i))
             .occlude()
             .flex()
+            .flex_1()
             .h_full()
             .px(px(11.))
             .items_center()
+            .justify_center()
+            .whitespace_nowrap()
             .rounded(px(RADIUS - 1.5))
             .body()
             .cursor_pointer()
@@ -157,7 +179,7 @@ pub fn segments(id: &'static str, labels: &[&'static str], on: usize, pick: impl
             .border_1()
             .border_color(transparent_black())
             .focus_visible(|s| s.border_color(t.accent))
-            .map(|d| if i == on { d.bg(t.raised).text_color(t.ink).strong() } else { d.text_color(t.muted).hover(|s| s.text_color(t.ink)) })
+            .map(|d| if i == on { d.bg(if t.dark { t.line_strong } else { t.raised }).text_color(t.ink).strong().shadow(vec![BoxShadow { color: alpha(t.shadow, 0.5), offset: point(px(0.), px(1.)), blur_radius: px(2.), spread_radius: px(0.), inset: false }]) } else { d.text_color(t.muted).hover(|s| s.text_color(t.ink)) })
             .child(*l)
             .on_click(move |_, w, cx| pick(i, w, cx))
     }))

@@ -3,7 +3,7 @@
 
 use crate::desk::Desk;
 use crate::popup::Choice;
-use crate::theme::{BAR, CONTROL, EDGE, Look as _, Type as _, alpha};
+use crate::theme::{BAR, CONTROL, EDGE, Look as _, RADIUS, Type as _, alpha};
 use crate::ui::*;
 use chrono::{Datelike, Months, NaiveDate};
 use gpui_kit::component::{VirtualListScrollHandle, v_virtual_list};
@@ -17,7 +17,7 @@ use std::rc::Rc;
 pub enum Row {
     Group { name: String, sum: Sum },
     /// Id of the receipt, and whether another one follows in the same group.
-    Receipt { id: String, more: bool },
+    Receipt { id: String },
 }
 
 pub struct ListState {
@@ -81,9 +81,9 @@ impl Period {
     }
 }
 
-const GROUP_H: f32 = 36.;
-const TWO_LINES: f32 = 54.;
-const ONE_LINE: f32 = 38.;
+const GROUP_H: f32 = 32.;
+const TWO_LINES: f32 = 52.;
+const ONE_LINE: f32 = 36.;
 const DAY_W: f32 = 34.;
 
 /// Widths of the columns when there is room for them: date, category, person, state, amount.
@@ -115,8 +115,7 @@ impl Desk {
         let mut rows = vec![];
         for g in overview::group(&shown, l.by, &s.lists, &s.trips, |p| s.person_name(p).to_string()) {
             rows.push(Row::Group { name: g.name, sum: g.sum });
-            let last = g.receipts.len() - 1;
-            rows.extend(g.receipts.iter().enumerate().map(|(i, r)| Row::Receipt { id: r.id.clone(), more: i < last }));
+            rows.extend(g.receipts.iter().map(|r| Row::Receipt { id: r.id.clone() }));
         }
         l.rows = Rc::new(rows);
         let there: BTreeSet<&str> = shown.iter().map(|r| r.id.as_str()).collect();
@@ -307,7 +306,7 @@ impl Desk {
             let key = format!("filter-{which}");
             let set = value.is_some();
             div().flex().flex_1().min_w(px(150.)).child(
-                field_shell(SharedString::from(key.clone()), false, false, cx)
+                box_shell(SharedString::from(key.clone()), false, cx)
                     .relative()
                     .flex_1()
                     .cursor_pointer()
@@ -384,11 +383,11 @@ impl Desk {
             .items_center()
             .gap(px(4.))
             .pl(px(EDGE))
-            .pr(px(EDGE - 7.))
+            .pr(px(EDGE - 7. + if self.open_receipt().is_none() { self.cap } else { 0. }))
             .border_b_1()
             .border_color(t.line)
             .child(
-                field_shell("search", focused, false, cx)
+                box_shell("search", focused, cx)
                     .flex_1()
                     .max_w(px(420.))
                     .child(icon("magnifying-glass").text_color(t.muted))
@@ -485,16 +484,15 @@ impl Desk {
                 .flex()
                 .w_full()
                 .h(px(GROUP_H))
-                .items_end()
-                .pb(px(7.))
+                .items_center()
                 .px(px(EDGE))
                 .gap(px(12.))
-                .border_b_1()
-                .border_color(t.line)
+                .bg(t.canvas)
+                .small()
                 .child(div().flex_1().min_w_0().truncate().strong().child(name.clone()))
                 .child(div().text_color(t.muted).digits().child(format::money(sum.euro, "EUR")))
                 .into_any_element(),
-            Row::Receipt { id, more } => {
+            Row::Receipt { id } => {
                 let state = self.state.clone();
                 let Some(r) = state.receipt(id) else { return div().into_any_element() };
                 let several = !self.list.picked.is_empty();
@@ -505,7 +503,7 @@ impl Desk {
                 let tick = div()
                     .id(("tick", i))
                     .absolute()
-                    .left(px(EDGE - 6.))
+                    .left(px(EDGE - 12.))
                     .top_0()
                     .bottom_0()
                     .w(px(28.))
@@ -525,7 +523,8 @@ impl Desk {
                     .flex()
                     .w_full()
                     .items_center()
-                    .px(px(EDGE))
+                    .px(px(EDGE - 6.))
+                    .rounded(px(RADIUS))
                     .cursor_default()
                     .map(|d| if active { d.bg(t.selected) } else { d.hover(|s| s.bg(t.hover)) })
                     .on_click(cx.listener(move |this, e: &ClickEvent, w, cx| {
@@ -533,10 +532,9 @@ impl Desk {
                         window_focus(&this.list_focus.clone(), w, cx);
                         this.select(&click, m.shift, m.secondary(cx), w, cx);
                     }));
-                let line = more.then_some(t.line);
                 let hide_day = |d: Div| if picked { d.opacity(0.) } else { d.group_hover(group.clone(), |s| s.opacity(0.)) };
                 let row = if wide { self.one_line(base, r, columns, hide_day, cx) } else { self.two_lines(base, r, hide_day, cx) };
-                row.child(tick).when_some(line.filter(|_| !active), |d, c| d.child(div().absolute().left(px(EDGE)).right(px(EDGE)).bottom_0().h(px(1.)).bg(c))).into_any_element()
+                div().w_full().px(px(6.)).child(row.child(tick)).into_any_element()
             }
         }
     }

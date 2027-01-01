@@ -14,6 +14,8 @@ $views = @(
     @("admin-liste", "admin", "light", "1440x900", "list"),
     @("filter", "admin", "light", "1440x900", "filter"),
     @("mittel", "person", "light", "1000x760", "question"),
+    @("laptop", "admin", "light", "1280x800", "question"),
+    @("klein", "admin", "dark", "820x700", "doubt"),
     @("schmal-liste", "person", "light", "480x760", "list"),
     @("schmal-beleg", "person", "dark", "480x760", "doubt"),
     @("reise-hell", "admin", "light", "1440x900", "trip"),
