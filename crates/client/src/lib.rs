@@ -338,6 +338,11 @@ impl Client {
         Ok(id)
     }
 
+    /// Whether there is or was a receipt with this id on this device, deleted ones included.
+    pub fn knows(&self, id: &str) -> bool {
+        shown_all(&lock(&self.inner)).receipts.contains_key(id)
+    }
+
     /// The person has seen why something was not accepted.
     pub fn dismiss(&self, failure: &str) {
         {
