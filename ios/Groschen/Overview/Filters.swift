@@ -85,21 +85,32 @@ struct FilterBar: View {
 
     var body: some View {
         let choices = store.choices
-        ScrollView(.horizontal) {
-            GlassEffectContainer(spacing: 4) {
-                HStack(spacing: 8) {
-                    FilterChip(title: "Status", value: $filters.status, options: Self.states)
-                    FilterChip(title: "Zeitraum", value: $filters.period, options: Period.allCases.map { ($0, $0.label) })
-                    FilterChip(title: "Kategorie", value: $filters.category, options: choices.categories.map { ($0.id, $0.name) })
-                    if !choices.trips.isEmpty {
-                        FilterChip(title: "Reise", value: $filters.trip, options: choices.trips.map { ($0.id, $0.name) })
+        ScrollViewReader { row in
+            ScrollView(.horizontal) {
+                GlassEffectContainer(spacing: 4) {
+                    HStack(spacing: 8) {
+                        FilterChip(title: "Status", value: $filters.status, options: Self.states).id("Status")
+                        FilterChip(title: "Zeitraum", value: $filters.period, options: Period.allCases.map { ($0, $0.label) }).id("Zeitraum")
+                        FilterChip(title: "Kategorie", value: $filters.category, options: choices.categories.map { ($0.id, $0.name) }).id("Kategorie")
+                        if !choices.trips.isEmpty {
+                            FilterChip(title: "Reise", value: $filters.trip, options: choices.trips.map { ($0.id, $0.name) }).id("Reise")
+                        }
                     }
                 }
             }
-            .padding(.horizontal, Metrics.margin)
+            .contentMargins(.horizontal, Metrics.margin, for: .scrollContent)
+            .scrollIndicators(.hidden)
+            .scrollClipDisabled()
+            // a chosen name is longer than that of the filter
+            .onChange(of: filters.period) { _, now in if now != nil { show("Zeitraum", in: row) } }
+            .onChange(of: filters.category) { _, now in if now != nil { show("Kategorie", in: row) } }
+            .onChange(of: filters.trip) { _, now in if now != nil { show("Reise", in: row) } }
         }
-        .scrollIndicators(.hidden)
-        .scrollClipDisabled()
+    }
+
+    private func show(_ chip: String, in row: ScrollViewProxy) {
+        // once it has its new width
+        Task { withAnimation { row.scrollTo(chip) } }
     }
 }
 

@@ -494,7 +494,7 @@ impl Client {
     /// The history of a receipt or trip, newest last.
     pub async fn log(self: &Arc<Self>, id: &str) -> Result<Vec<LogEntry>, ClientError> {
         if self.demo {
-            return Ok(demo::log());
+            return Ok(demo::log(&self.state(), id));
         }
         let id = id.to_string();
         self.ask(|l| async move { l.log(&id).await }).await

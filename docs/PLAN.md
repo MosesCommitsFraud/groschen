@@ -213,7 +213,7 @@ TestFlight und App Store, kostenpflichtige Dienste, Änderungen an anderen Proje
 ### Prüfen
 
 - Windows wird über GitHub Actions gebaut und getestet. Jeder Pull Request an der Desktop-App legt Bildschirmfotos ab, die vor dem Mergen angesehen werden.
-- iPhone: Die CI baut die App und lässt ihre Tests im Simulator laufen. Die Bedienung mit dem Finger (`iphone-bedienung.yml`) startet nur von Hand und lief bisher nie durch: Die Rechner von GitHub sind dafür zu klein.
+- iPhone: Die CI baut die App und lässt ihre Tests im Simulator laufen. Die Bedienung mit dem Finger läuft auf dem eigenen Mac: `ios/walk.py "iPhone 18 Pro" <Ordner>`, mit `--dark` dunkel. Nach jeder Änderung an der Oberfläche laufen lassen und die Bilder ansehen. Auf den Rechnern von GitHub (`iphone-bedienung.yml`) kam sie nie durch, sie sind dafür zu klein.
 - `crates/whole` prüft die ganze Strecke: Beleg ohne Netz erfassen, lesen, prüfen, exportieren, erstatten.
 - Was die CI nicht zeigen kann (Windows Hello, Ziehen aus Outlook, Mikrofon), kommt als kurze Liste in `docs/WINDOWS-TEST.md`.
 - Getestet wird mit erzeugten Belegen und einer nachgebauten KI. Mit echter KI nur, wenn ein Zugang in `.env.local` steht.
@@ -232,7 +232,7 @@ Nichts davon hält den Start auf.
 - [x] Das Server-Image auf GitHub ist öffentlich abrufbar.
 - [ ] `docs/WINDOWS-TEST.md` auf einem echten Windows-PC durchgehen.
 - [ ] `ios/Config/Local.xcconfig` mit Team und Bundle-ID anlegen und die Liste in `docs/TESTFLIGHT.md` auf einem echten iPhone durchgehen. Hochladen nur von Hand.
-- [ ] Entscheiden, wo die Bedienung der iPhone-App ausprobiert wird: im Simulator auf dem eigenen Mac (`ios/GroschenUITests`, Schema `Bedienung`) oder auf einem größeren Rechner bei GitHub, der Geld kostet.
+- [x] Bedienung der iPhone-App im Simulator auf dem eigenen Mac ausprobieren.
 - [ ] Entscheiden, ob Installer und Mac-App signiert werden sollen. Das kostet jährlich; ohne warnt Windows bei der Installation.
 - [ ] Eine Musterabrechnung mit Reise von einer Steuerfachkraft ansehen lassen, und die Excel-Datei einmal in echtem Excel öffnen.
 - [ ] Plugin auf der eigenen Plattform installieren und die Verwaltungsseite einmal öffnen. Getestet ist sie bisher nur in einer nachgebauten Umgebung.

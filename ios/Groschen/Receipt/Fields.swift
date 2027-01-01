@@ -14,14 +14,22 @@ struct InlineText: View {
     @FocusState private var isEditing: Bool
 
     var body: some View {
-        TextField(prompt, text: $draft, axis: .vertical)
-            .lineLimit(1...5)
-            // an empty field that may grow reports its upper edge
-            .alignmentGuide(.firstTextBaseline) { [isEmpty = draft.isEmpty] in isEmpty ? UIFont.preferredFont(forTextStyle: .body).ascender : $0[.firstTextBaseline] }
-            .multilineTextAlignment(size.isAccessibilitySize ? .leading : alignment)
-            .focused($isEditing)
-            .disabled(!isEditable)
-            .submitLabel(.done)
+        let side = size.isAccessibilitySize ? TextAlignment.leading : alignment
+        // A field that grows may report a height of several lines too many as soon as the keyboard has moved the page.
+        // So a text that is not seen gives the height, and the field lies on it.
+        Text(draft.isEmpty ? prompt : draft)
+            .lineLimit(5)
+            .multilineTextAlignment(side)
+            .frame(maxWidth: .infinity, alignment: side == .trailing ? .trailing : .leading)
+            .hidden()
+            .overlay(alignment: .top) {
+                TextField(prompt, text: $draft, axis: .vertical)
+                    .lineLimit(1...5)
+                    .multilineTextAlignment(side)
+                    .focused($isEditing)
+                    .disabled(!isEditable)
+                    .submitLabel(.done)
+            }
             .onChange(of: draft) { _, now in
                 // in a field that grows, return would make a new line
                 guard isEditing, now.contains("\n") else { return }
@@ -68,7 +76,8 @@ struct InlineAmount: View {
                     // the number pad has no key for this
                     ToolbarItemGroup(placement: .keyboard) {
                         Spacer()
-                        Button("Fertig") { isEditing = false }.fontWeight(.semibold)
+                        // not in the size of the amount, which it would take over
+                        Button("Fertig") { isEditing = false }.font(.body.weight(.semibold))
                     }
                 }
             }
@@ -92,8 +101,7 @@ struct Doubt: View {
                 Text(field.doubt).foregroundStyle(.attention)
                 if !receipt.closed {
                     Button("Stimmt") { store.attempt { try store.core.confirm(receipt: receipt.id, field: field.field) } }
-                        .buttonStyle(.borderless)
-                        .fontWeight(.semibold)
+                        .buttonStyle(.word)
                         .accessibilityLabel("\(field.label) stimmt")
                 }
             }
@@ -163,6 +171,7 @@ struct Tappable<Label: View>: View {
 
 /// A value from a list. The arrows say that there is one.
 struct ChoiceLabel: View {
+    @Environment(\.dynamicTypeSize) private var size
     let text: String
     let isEditable: Bool
 
@@ -170,7 +179,7 @@ struct ChoiceLabel: View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
             Text(text.isEmpty ? (isEditable ? "Wählen" : "–") : text)
                 .foregroundStyle(text.isEmpty ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.foreground))
-                .multilineTextAlignment(.trailing)
+                .multilineTextAlignment(size.isAccessibilitySize ? .leading : .trailing)
             if isEditable {
                 Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
             }

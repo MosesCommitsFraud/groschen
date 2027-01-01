@@ -147,7 +147,7 @@ private struct NewDeviceSheet: View {
                         .background(.white, in: .rect(cornerRadius: 28))
                         .accessibilityLabel("QR-Code zum Verbinden")
                     Text("Mit Groschen auf dem anderen Gerät scannen.").foregroundStyle(.secondary).multilineTextAlignment(.center)
-                    ShareLink(item: code.text) { Text("Code teilen") }.fontWeight(.medium)
+                    ShareLink(item: code.text) { Text("Code teilen").frame(minWidth: 44, minHeight: 44).contentShape(.rect) }.fontWeight(.medium)
                 } else if let problem {
                     Text(problem).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 } else {

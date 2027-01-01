@@ -29,9 +29,9 @@ struct ConnectScreen: View {
             VStack(spacing: 12) {
                 WideButton(title: "Code scannen", isMain: true) { scans = true }
                 WideButton(title: "Code einfügen") { take(UIPasteboard.general.string ?? "") }
-                Button("Ansehen ohne Server") { session.startPreview() }
-                    .fontWeight(.medium)
-                    .frame(minHeight: 48)
+                Button { session.startPreview() } label: {
+                    Text("Ansehen ohne Server").fontWeight(.medium).padding(.horizontal, 16).frame(minHeight: 48).contentShape(.rect)
+                }
             }
         }
         .padding(.horizontal, Metrics.margin)
@@ -55,6 +55,7 @@ struct ConnectScreen: View {
         .onAppear {
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "otherServer"), pretends == false { pretendOtherServer() }
+            if let text = UserDefaults.standard.string(forKey: "clipboard") { UIPasteboard.general.string = text }
             if let code = UserDefaults.standard.string(forKey: "code") { take(code) }
             if UserDefaults.standard.bool(forKey: "scan") { scans = true }
             #endif

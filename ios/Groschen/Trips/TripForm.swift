@@ -252,7 +252,7 @@ private struct DayLabel: View {
     let isEditable: Bool
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 16) {
+        Beside {
             VStack(alignment: .leading, spacing: 3) {
                 Text(day.label).foregroundStyle(.primary)
                 Text([day.class, day.place].filter { !$0.isEmpty }.joined(separator: ", ")).font(.subheadline).foregroundStyle(.secondary)

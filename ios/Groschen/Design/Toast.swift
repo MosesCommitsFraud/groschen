@@ -24,7 +24,7 @@ struct ToastView: View {
                             undo()
                             store.toast = nil
                         }
-                        .fontWeight(.semibold)
+                        .buttonStyle(.word)
                         .tint(.accentColor)
                     }
                 }

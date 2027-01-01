@@ -60,7 +60,8 @@ final class PreviewTests: Walk {
 
         tap(plus)
         tap(app.buttons["Ohne Beleg"])
-        type("Parkuhr", into: field("Was war es?"))
+        type("Parkuhr\n", into: field("Was war es?"))
+        XCTAssert(app.keys["5"].waitForExistence(timeout: 5), "return does not lead to the amount")
         type("4,50", into: field("0,00 €"))
         snap("ohne-beleg")
         audit("Ohne Beleg")
@@ -97,7 +98,8 @@ final class PreviewTests: Walk {
         XCTAssert(thing("Seite des Belegs").waitForExistence(timeout: 15))
         snap("scan-seiten")
         audit("Scan, Seiten")
-        tap(app.buttons["Fertig"])
+        // the camera beneath has one too
+        tap(app.navigationBars.buttons["Fertig"])
         XCTAssert(app.navigationBars["Ausgaben"].waitForExistence(timeout: 30))
         snap("scan-uebernommen")
     }
@@ -151,9 +153,13 @@ final class PreviewTests: Walk {
         audit("Rückfrage")
         type("Anna Beispiel und zwei Gäste", into: field("Antwort"))
         snap("antwort")
+        isOneLine("Abendessen")
+        isOneLine("Gasthaus Zur Linde")
         tap(app.buttons["Antworten"])
         wait("it is answered") { !self.app.buttons["Antworten"].exists && self.thing(with: "zwei Gäste").exists }
         snap("beantwortet")
+        isOneLine("Abendessen")
+        isOneLine("Gasthaus Zur Linde")
     }
 
     func testPicture() {
@@ -228,7 +234,8 @@ final class PreviewTests: Walk {
     }
 
     func testConnect() {
-        startPreview()
+        // what a test puts there itself does not arrive
+        startPreview(["-clipboard", "GR1-KAPUTT"])
         tap(app.buttons["Einstellungen"])
         XCTAssert(thing("BUERO-PC").waitForExistence(timeout: 10))
         snap("einstellungen")
@@ -243,7 +250,6 @@ final class PreviewTests: Walk {
         snap("verbinden")
         audit("Verbinden")
 
-        UIPasteboard.general.string = "GR1-KAPUTT"
         tap(app.buttons["Code einfügen"])
         answerSystem(["Einsetzen erlauben", "Allow Paste"])
         let alert = app.alerts.firstMatch
@@ -285,9 +291,9 @@ final class PreviewTests: Walk {
         snap("nichts-verloren")
     }
 
-    /// The same way with the largest type and in the dark: everything has to be there and can be reached.
+    /// The same way with the largest type: everything has to be there and can be reached. Best run in the dark:
+    /// `ios/walk.py … --dark`.
     func testLargest() {
-        XCUIDevice.shared.appearance = .dark
         startPreview(largest: true)
         snap("uebersicht")
         audit("Übersicht")
@@ -311,6 +317,8 @@ final class PreviewTests: Walk {
         XCTAssert(app.buttons["Anlegen"].isHittable)
         tap(app.buttons["Abbrechen"])
 
+        // further down than one page
+        reach(row("Abendessen"))
         tap(row("Abendessen"))
         snap("beleg-oben")
         audit("Beleg")

@@ -4,6 +4,7 @@ use crate::{Client, Inner, State, apply, lock, shown_all};
 use chrono::NaiveDate;
 use groschen_link::proto::{Device, DeviceKind, LogEntry, Me, PersonDevices};
 use groschen_link::{Address, Reach, Ticket, net};
+use groschen_model::format::money;
 use groschen_model::receipt::{Hint, HintKind, Reading};
 use groschen_model::{Access, CostCenter, Day, Field, FileRef, Item, Lists, LogLine, Mark, Op, Payment, Person, Receipt, Source, Status, Trip, file_id};
 use groschen_samples as samples;
@@ -152,9 +153,22 @@ pub fn act(i: &mut Inner, op: &Op) {
     }
 }
 
-pub fn log() -> Vec<LogEntry> {
-    let line = |at, who: &str, what: &str, old: &str, new: &str| LogEntry { at, who: who.into(), line: LogLine { what: what.into(), old: old.into(), new: new.into() } };
-    vec![line(at(13, 21), "Anna Beispiel", "Beleg", "", "angelegt"), line(at(13, 21), "KI", "Betrag", "", "105,00\u{a0}€"), line(at(14, 9), "Anna Beispiel", "Anlass", "", "Abendessen nach der Messe")]
+/// What would have been noted about a receipt or trip, as far as it can be told from what it says now.
+pub fn log(s: &State, id: &str) -> Vec<LogEntry> {
+    let line = |at, who: &str, what: &str, new: String| LogEntry { at, who: who.into(), line: LogLine { what: what.into(), old: String::new(), new } };
+    if let Some(t) = s.trip(id) {
+        return vec![line(t.created, s.person_name(&t.person), "Reise", "angelegt".into())];
+    }
+    let Some(r) = s.receipt(id) else { return vec![] };
+    let mut l = vec![line(r.created, s.person_name(&r.person), "Beleg", "angelegt".into())];
+    let who = |f| if r.marks.get(&f).is_some_and(|m| m.source == Source::Person) { s.person_name(&r.person) } else { "KI" };
+    if !r.fields.merchant.is_empty() {
+        l.push(line(r.created, who(Field::Merchant), "Händler", r.fields.merchant.clone()));
+    }
+    if let Some(g) = r.fields.gross {
+        l.push(line(r.created, who(Field::Gross), "Betrag", money(g, &r.fields.currency)));
+    }
+    l
 }
 
 pub fn devices() -> Vec<Device> {

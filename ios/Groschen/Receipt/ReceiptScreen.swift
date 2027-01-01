@@ -207,6 +207,7 @@ struct QuestionNote: View {
                 .labelStyle(.iconOnly)
                 .fontWeight(.semibold)
                 .foregroundStyle(.onAccent)
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge) // the circle does not grow with it
                 .frame(width: 42, height: 42)
                 .background(.tint, in: .circle)
                 .opacity(answer.isBlank ? 0.35 : 1)
