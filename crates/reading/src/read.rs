@@ -1,0 +1,262 @@
+//! The way of a receipt: gather what there is, ask the AI, check, ask once more, decide.
+
+use crate::ask::{self, Answer};
+use crate::check::{self, Judged, Origin, Paper};
+use crate::hints::{About, hints};
+use crate::till::{self, Till};
+use crate::xml::{self, Invoice};
+use crate::{Context, Files, Problem, pdf, picture, text};
+use groschen_link::ai::{AiAnswer, AiError, AiServer, Picture, Question};
+use groschen_model::rules::{self, Found};
+use groschen_model::{Field, Mark, Receipt};
+use serde_json::Value;
+use std::time::Duration;
+use tokio::sync::Semaphore;
+
+/// Small models on small machines take their time, above all with pictures.
+const PATIENCE: Duration = Duration::from_secs(300);
+const MAX_PICTURES: usize = 6;
+/// A PDF with text needs its pictures only for the layout.
+const WITH_TEXT: usize = 2;
+
+/// Pictures and PDFs are unpacked one at a time, whatever the server is doing: there is not much memory.
+static ONE: Semaphore = Semaphore::const_new(1);
+
+#[derive(Default)]
+struct Material {
+    paper: Paper,
+    pictures: Vec<Vec<u8>>,
+    tills: Vec<Till>,
+    invoice: Option<Invoice>,
+    /// Files that are not there.
+    missing: bool,
+}
+
+async fn heavy<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Option<T> {
+    let _one = ONE.acquire().await.ok()?;
+    tokio::task::spawn_blocking(work).await.ok()
+}
+
+fn is_pdf(data: &[u8]) -> bool {
+    data[..data.len().min(1024)].windows(5).any(|w| w == b"%PDF-")
+}
+
+fn is_xml(data: &[u8]) -> bool {
+    let start: Vec<u8> = data.iter().take(100).copied().filter(|b| !b.is_ascii_whitespace() && *b != 0 && b.is_ascii()).collect();
+    start.first() == Some(&b'<')
+}
+
+async fn gather(receipt: &Receipt, files: &dyn Files) -> Material {
+    let mut m = Material::default();
+    let mut printed = true;
+    let mut add_text = |m: &mut Material, t: &str, by_pdf: bool| {
+        if !t.trim().is_empty() {
+            printed &= by_pdf;
+            m.paper.origin = if printed { Origin::Printed } else { Origin::Recognised };
+            m.paper.text.push_str(t.trim());
+            m.paper.text.push('\n');
+        }
+    };
+    let add_codes = |m: &mut Material, codes: &[String]| {
+        for t in codes.iter().filter_map(|c| till::parse(c)) {
+            if !m.tills.contains(&t) {
+                m.tills.push(t);
+            }
+        }
+    };
+    for (i, f) in receipt.files.iter().enumerate() {
+        add_codes(&mut m, &f.codes);
+        let look = m.tills.is_empty();
+        // every file gets its share, so that a long first one does not hide the others
+        let mut room = ((MAX_PICTURES - m.pictures.len().min(MAX_PICTURES)) / (receipt.files.len() - i).min(MAX_PICTURES)).max(usize::from(m.pictures.len() < MAX_PICTURES));
+        let mut text_done = false;
+        match files.load(&f.id) {
+            None => m.missing = true,
+            Some(data) if is_pdf(&data) => {
+                let c = heavy(move || pdf::read(data)).await.unwrap_or_default();
+                if m.invoice.is_none() {
+                    m.invoice = c.xml.iter().find_map(|x| xml::parse(x));
+                }
+                // a scan may have a few characters of the scanner on it
+                if c.text.chars().filter(|c| c.is_alphanumeric()).count() >= 30 && !text::amounts(&c.text, "").is_empty() {
+                    add_text(&mut m, &c.text, true);
+                    text_done = true;
+                    room = room.min(WITH_TEXT);
+                }
+            }
+            Some(data) if is_xml(&data) => {
+                if m.invoice.is_none() {
+                    m.invoice = heavy(move || xml::parse(&data)).await.flatten();
+                }
+            }
+            Some(data) if f.pages.is_empty() => {
+                if let Some(p) = heavy(move || picture::prepare(&data, room, look)).await.flatten() {
+                    add_codes(&mut m, &p.codes);
+                    m.pictures.extend(p.parts);
+                }
+            }
+            Some(_) => {}
+        }
+        if !text_done {
+            add_text(&mut m, &f.text, false);
+        }
+        // the beginning and the end say the most
+        let n = f.pages.len();
+        let keep = |i: usize| n <= room || i + 1 < room || i + 1 == n;
+        let mut left = room;
+        for (_, p) in f.pages.iter().enumerate().filter(|(i, _)| room > 0 && keep(*i)) {
+            let Some(data) = files.load(&p.id) else {
+                m.missing = true;
+                continue;
+            };
+            let (share, look) = (if n == 1 { left } else { left.min(1) }, m.tills.is_empty());
+            if let Some(p) = heavy(move || picture::prepare(&data, share, look)).await.flatten() {
+                add_codes(&mut m, &p.codes);
+                left -= p.parts.len().min(left);
+                m.pictures.extend(p.parts);
+            }
+        }
+    }
+    m.pictures.truncate(MAX_PICTURES);
+    m
+}
+
+fn jpegs(list: &[Vec<u8>]) -> Vec<Picture> {
+    list.iter().map(|d| Picture { kind: "image/jpeg".into(), data: d.clone() }).collect()
+}
+
+/// The same pictures, changed a little.
+async fn views(list: &[Vec<u8>], scale: f32) -> Vec<Picture> {
+    let list = list.to_vec();
+    heavy(move || jpegs(&list.iter().filter_map(|p| picture::other_view(p, scale)).collect::<Vec<_>>())).await.unwrap_or_default()
+}
+
+/// Whoever answers questions: the AI, or a test.
+pub trait Ai: Sync {
+    fn answer(&self, q: &Question) -> impl Future<Output = Result<AiAnswer, AiError>> + Send;
+}
+
+impl Ai for AiServer {
+    fn answer(&self, q: &Question) -> impl Future<Output = Result<AiAnswer, AiError>> + Send {
+        self.ask(q, PATIENCE)
+    }
+}
+
+/// An answer, and the question that led to it: maybe without the pictures.
+struct Reply {
+    data: Value,
+    model: String,
+    question: Question,
+}
+
+async fn ask(ai: &impl Ai, q: Question) -> Result<Reply, AiError> {
+    let a = ai.answer(&q).await?;
+    Ok(Reply { data: a.data, model: a.model, question: q })
+}
+
+/// The main question, in the form this model can take.
+async fn first(ai: &impl Ai, receipt: &Receipt, ctx: &Context, m: &Material) -> Result<Reply, AiError> {
+    let t = &m.paper.text;
+    let e = match ask(ai, ask::question(receipt, ctx, t, jpegs(&m.pictures))).await {
+        Err(e @ (AiError::Blind | AiError::Failed(_))) if !m.pictures.is_empty() => e,
+        r => return r,
+    };
+    if !t.is_empty() {
+        return ask(ai, ask::question(receipt, ctx, t, vec![])).await;
+    }
+    match e {
+        // too much at once, for the server or for the model
+        AiError::Failed(_) => ask(ai, ask::question(receipt, ctx, t, views(&m.pictures, 0.6).await)).await,
+        e => Err(e),
+    }
+}
+
+fn problem(e: AiError) -> Problem {
+    match e {
+        AiError::Unreachable(e) => Problem::Later(e),
+        AiError::Blind => Problem::Never("Das Modell kann keine Bilder lesen, und auf dem Beleg wurde kein Text erkannt.".into()),
+        AiError::Failed(e) => Problem::Never(e),
+    }
+}
+
+/// Asks once more when something does not fit together, and keeps the better of the two.
+async fn settle(ai: &impl Ai, r: &Reply, a: Answer, receipt: &Receipt, ctx: &Context, judge: impl Fn(&Answer) -> Judged) -> (Answer, Judged) {
+    let j = judge(&a);
+    let wrong: Vec<String> = j.wrong.iter().filter(|(f, _)| matches!(f, Field::Gross | Field::Date | Field::Taxes | Field::Currency | Field::Tip)).map(|(_, w)| w.clone()).collect();
+    if wrong.is_empty() {
+        return (a, j);
+    }
+    let Ok(second) = ask(ai, ask::again(&r.question, &a, &j.fields.currency, &wrong)).await else { return (a, j) };
+    let b = ask::answer(&second.data, receipt, ctx);
+    let k = judge(&b);
+    if k.badness() < j.badness() { (b, k) } else { (a, j) }
+}
+
+pub async fn read(receipt: &Receipt, files: &dyn Files, ctx: &Context, ai: Option<&impl Ai>) -> Result<Found, Problem> {
+    let no_ai = || Problem::Later("Es ist keine KI eingerichtet.".into());
+    if receipt.files.is_empty() {
+        if receipt.spoken.trim().is_empty() {
+            return Err(Problem::Never("Es gibt nichts zu lesen.".into()));
+        }
+        let ai = ai.ok_or_else(no_ai)?;
+        let r = ask(ai, ask::dictated(receipt, ctx)).await.map_err(problem)?;
+        let a = ask::answer(&r.data, receipt, ctx);
+        let (_, j) = settle(ai, &r, a, receipt, ctx, |a| check::dictated(a, receipt, ctx)).await;
+        return Ok(found(receipt, ctx, j, r.model, &About::default()));
+    }
+
+    let mut m = gather(receipt, files).await;
+    if let Some(i) = &m.invoice {
+        // the values are there; without the AI only the category and the like are missing
+        let (mut a, mut model) = (Answer::default(), String::new());
+        if let Some(ai) = ai
+            && let Ok(r) = ask(ai, ask::about(receipt, ctx, &format!("{}\n{}\n{}", i.merchant, i.items.join("\n"), m.paper.text))).await
+        {
+            (a, model) = (ask::answer(&r.data, receipt, ctx), r.model);
+        }
+        let j = check::invoice(i, &a, &m.paper, receipt, ctx);
+        let about = About { text: &m.paper.text, recipient: &i.recipient, tax_number: &i.tax_number, confirmed: false };
+        return Ok(found(receipt, ctx, j, model, &about));
+    }
+    if m.pictures.is_empty() && m.paper.text.is_empty() && m.tills.is_empty() {
+        return Err(if m.missing { Problem::Later("Die Datei ist noch nicht vollständig da.".into()) } else { Problem::Never("Diese Datei lässt sich nicht lesen.".into()) });
+    }
+    let ai = ai.ok_or_else(no_ai)?;
+    let r = match first(ai, receipt, ctx, &m).await {
+        Ok(r) => r,
+        // the code of the till alone is worth something
+        Err(AiError::Blind | AiError::Failed(_)) if !m.tills.is_empty() => {
+            let j = check::judge(&Answer::default(), &m.paper, &m.tills, receipt, ctx);
+            return Ok(found(receipt, ctx, j, String::new(), &About { text: &m.paper.text, ..Default::default() }));
+        }
+        Err(e) => return Err(problem(e)),
+    };
+    let saw = !r.question.pictures.is_empty();
+    m.paper.independent = saw && m.paper.origin != Origin::Nothing;
+    let a = ask::answer(&r.data, receipt, ctx);
+    // nothing to compare the picture with: let it be copied, and compare with that
+    if saw
+        && m.tills.is_empty()
+        && text::amounts(&m.paper.text, &a.currency).is_empty()
+        && let Ok(c) = ask(ai, ask::copy(views(&m.pictures, 0.85).await)).await
+    {
+        let lines = ask::lines(&c.data);
+        if !lines.trim().is_empty() {
+            m.paper = Paper { text: format!("{}\n{lines}", m.paper.text), origin: Origin::Copied, independent: false };
+        }
+    }
+    let (a, j) = settle(ai, &r, a, receipt, ctx, |a| check::judge(a, &m.paper, &m.tills, receipt, ctx)).await;
+    let about = About { text: &m.paper.text, recipient: &a.recipient, tax_number: &a.tax_number, confirmed: j.confirmed };
+    Ok(found(receipt, ctx, j, r.model, &about))
+}
+
+fn found(receipt: &Receipt, ctx: &Context, j: Judged, model: String, about: &About) -> Found {
+    let holder = Receipt { fields: j.fields, ..Default::default() };
+    // what is not there any more is emptied, except what was preset
+    let values = Field::ALL.into_iter().filter(|f| *f != Field::Person && (*f != Field::CostCenter || !holder.fields.cost_center.is_empty()));
+    let values = values.map(|f| (holder.get(f), j.marks.get(&f).cloned().unwrap_or(Mark::default()))).collect();
+    let mut out = Found { values, hints: vec![], model };
+    let (after, _) = rules::take(receipt, &out, 0, &ctx.lists);
+    out.hints = hints(&after, about, ctx);
+    out
+}

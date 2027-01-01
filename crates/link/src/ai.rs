@@ -209,7 +209,7 @@ impl AiServer {
             let content = answer.as_ref().and_then(llm::completion_text).unwrap_or_default();
             let used = answer.as_ref().and_then(|a| a.get("model")).and_then(Value::as_str).unwrap_or(&model).to_string();
             match llm::parse_local_answer(&content) {
-                Ok(data) if fits(&data, &q.schema) => return Ok(AiAnswer { data, model: used, structured: *mode == ResponseFormatMode::JsonSchema }),
+                Ok(data) if fits(&data, &q.schema, *mode == ResponseFormatMode::JsonSchema) => return Ok(AiAnswer { data, model: used, structured: *mode == ResponseFormatMode::JsonSchema }),
                 // took the format without an error and then ignored it
                 _ => last = "die Antwort hat nicht das verlangte Format".into(),
             }
@@ -307,9 +307,12 @@ pub fn silence() -> Vec<u8> {
     wav
 }
 
-/// Whether the required fields of the outermost object are there.
-fn fits(v: &Value, schema: &Value) -> bool {
-    schema.get("required").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).all(|k| v.get(k).is_some())
+/// Whether the required fields of the outermost object are there. Where nothing forces a model to follow the schema it
+/// leaves out what it did not find: then half of them are enough to see that it has understood.
+fn fits(v: &Value, schema: &Value, strict: bool) -> bool {
+    let all: Vec<&str> = schema.get("required").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).collect();
+    let there = all.iter().filter(|k| v.get(**k).is_some()).count();
+    if strict { there == all.len() } else { there * 2 >= all.len() }
 }
 
 #[cfg(test)]
