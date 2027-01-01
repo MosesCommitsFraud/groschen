@@ -2,10 +2,10 @@
 //! model works out.
 
 use crate::compose::Purpose;
-use crate::desk::{Desk, Room, room};
+use crate::desk::{Desk, Drag as _, Room};
 use crate::fields::{LABEL, parse_date, plain};
 use crate::popup::Choice;
-use crate::theme::{BAR, EDGE, Look as _, Type as _};
+use crate::theme::{BAR, CONTROL, EDGE, Look as _, RADIUS, Type as _};
 use crate::ui::*;
 use chrono::{Days, NaiveDate, NaiveDateTime, NaiveTime};
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -357,9 +357,9 @@ impl Desk {
 
     pub fn render_trips(&self, window: &Window, cx: &mut Context<Self>) -> Div {
         let d = div().flex().flex_1().min_h_0().w_full();
-        let one = room(window.viewport_size().width.into()) == Room::One;
+        let one = self.room(window) == Room::One;
         let editor = self.open_trip().cloned().map(|t| self.trip_editor(&t, one, window, cx));
-        let list = self.trip_list(cx);
+        let list = self.trip_list(one, cx);
         match editor {
             Some(e) if one => d.child(e),
             e => d.child(list.map(|l| if one { l.flex_1() } else { l.w(px(self.list_width(window))).flex_shrink_0().border_r_1().border_color(cx.look().line) })).when(!one, |d| {
@@ -368,7 +368,8 @@ impl Desk {
         }
     }
 
-    fn trip_list(&self, cx: &mut Context<Self>) -> Div {
+    /// `alone`: nothing stands to the right of it.
+    fn trip_list(&self, alone: bool, cx: &mut Context<Self>) -> Div {
         let t = cx.look().clone();
         let mut all: Vec<&Trip> = self.state.trips.iter().filter(|t| t.deleted.is_none()).collect();
         all.sort_by_key(|t| (std::cmp::Reverse(t.start), &t.id));
@@ -391,8 +392,10 @@ impl Desk {
                 .flex()
                 .flex_col()
                 .justify_center()
-                .h(px(54.))
-                .px(px(EDGE))
+                .h(px(52.))
+                .mx(px(6.))
+                .px(px(EDGE - 6.))
+                .rounded(px(RADIUS))
                 .cursor_default()
                 .tab_index(0)
                 .focus_visible(|s| s.bg(t.hover))
@@ -409,7 +412,6 @@ impl Desk {
                         .when(self.state.unsent.contains(&trip.id), |d| d.child(icon("cloud-arrow-up").size(px(14.))))
                         .when_some(mark, |d, (c, m)| d.child(div().flex().items_center().gap(px(6.)).child(dot(c)).child(m))),
                 )
-                .when(i + 1 < n && !active, |d| d.child(div().absolute().left(px(EDGE)).right(px(EDGE)).bottom_0().h(px(1.)).bg(t.line)))
                 .on_click(cx.listener(move |this, _, w, cx| this.show_trip(Some(id.clone()), w, cx)))
         }).collect();
         div()
@@ -419,12 +421,12 @@ impl Desk {
             .min_w_0()
             .bg(t.surface)
             .child(
-                div().flex().h(px(BAR)).flex_shrink_0().items_center().pl(px(EDGE)).pr(px(EDGE - 7.)).border_b_1().border_color(t.line).child(div().flex_1().text_color(t.muted).child(if n == 1 { "1 Reise".to_string() } else { format!("{n} Reisen") })).child(button("new-trip", Kind::Quiet, cx).px(px(7.)).child(icon("plus").size(px(14.))).child("Neue Reise").on_click(cx.listener(|this, _, w, cx| this.new_trip(w, cx)))),
+                div().flex().h(px(BAR)).flex_shrink_0().items_center().pl(px(EDGE)).pr(px(EDGE - 7. + if alone { self.cap } else { 0. })).border_b_1().border_color(t.line).child(div().flex_1().h_full().flex().items_center().drag().text_color(t.muted).child(if n == 1 { "1 Reise".to_string() } else { format!("{n} Reisen") })).child(button("new-trip", Kind::Quiet, cx).px(px(7.)).child(icon("plus").size(px(14.))).child("Neue Reise").on_click(cx.listener(|this, _, w, cx| this.new_trip(w, cx)))),
             )
             .child(if n == 0 {
                 div().flex_1().flex().flex_col().items_center().justify_center().gap(px(12.)).text_color(t.muted).child("Noch keine Reise.").child(button("first-trip", Kind::Primary, cx).child("Neue Reise").on_click(cx.listener(|this, _, w, cx| this.new_trip(w, cx)))).into_any_element()
             } else {
-                div().id("trips").flex_1().min_h_0().overflow_y_scroll().children(rows).into_any_element()
+                div().id("trips").flex_1().min_h_0().overflow_y_scroll().py(px(6.)).children(rows).into_any_element()
             })
     }
 
@@ -438,7 +440,7 @@ impl Desk {
         let (day, key) = (matches!(f, Typed::StartDay | Typed::EndDay), SharedString::from(format!("trip-{f:?}")));
         d.child(field_shell(key.clone(), on, false, cx).relative().child(self.anchor(key.clone())).child(div().flex_1().min_w_0().digits().child(input(i).appearance(false).px_0().body().aria_label(label))).when(day, |d| {
             let now = if f == Typed::StartDay { trip.start } else { trip.end }.date();
-            d.child(div().id("calendar").role(Role::Button).aria_label("Kalender").occlude().cursor_pointer().text_color(cx.look().muted).child(icon("calendar-blank")).on_click(cx.listener(move |this, _, w, cx| {
+            d.child(reveal(div().id("calendar").role(Role::Button).aria_label("Kalender").occlude().cursor_pointer().text_color(cx.look().muted).child(icon("calendar-blank")), on).on_click(cx.listener(move |this, _, w, cx| {
                 this.pick_date(key.clone(), Some(now), move |this, day, w, cx| {
                     let i = this.trips.inputs[&f].clone();
                     i.update(cx, |i, cx| i.set_value(format::date(day), w, cx));
@@ -464,8 +466,8 @@ impl Desk {
             .aria_value(text.clone())
             .focus_visible(|s| s.border_color(t.accent))
             .child(self.anchor(key))
-            .child(div().flex_1().min_w_0().truncate().child(text))
-            .child(icon("caret-down").size(px(12.)).text_color(t.muted))
+            .child(div().flex_1().min_w_0().truncate().map(|d| if text.is_empty() { d.text_color(t.faint).child(crate::fields::EMPTY) } else { d.child(text) }))
+            .child(reveal(div().child(icon("caret-down").size(px(12.)).text_color(t.muted)), on))
             .on_click(cx.listener(move |this, _, w, cx| open(this, w, cx)))
             .into_any_element()
     }
@@ -487,15 +489,15 @@ impl Desk {
             .items_center()
             .gap(px(8.))
             .pl(px(EDGE))
-            .pr(px(EDGE - 7.))
+            .pr(px(EDGE - 7. + self.cap))
             .border_b_1()
             .border_color(t.line)
             .child(dot(color))
-            .child(div().flex_1().strong().child(standing))
+            .child(div().flex_1().h_full().flex().items_center().drag().strong().child(standing))
             .child(icon_button("trip-more", "dots-three", "Mehr", cx).relative().child(self.anchor("trip-more")).on_click(cx.listener(|this, _, w, cx| this.open_trip_more(w, cx))))
             .child(icon_button("trip-close", "x", "Schließen (Esc)", cx).on_click(cx.listener(|this, _, w, cx| this.show_trip(None, w, cx))));
-        let group = || div().flex().flex_col().gap(px(4.)).px(px(EDGE)).py(px(14.));
-        let wrong = |fields: &[Typed]| self.trips.wrong.filter(|w| fields.contains(&w.0)).map(|w| div().pt(px(3.)).pl(px(10.)).small().text_color(t.danger).child(w.1));
+        let group = || div().flex().flex_col().gap(px(2.)).px(px(EDGE)).py(px(12.));
+        let wrong = |fields: &[Typed]| self.trips.wrong.filter(|w| fields.contains(&w.0)).map(|w| div().pt(px(3.)).pl(px(8.)).small().text_color(t.danger).child(w.1));
         let when = |day: Typed, time: Typed, label: &'static str, this: &Self, cx: &mut Context<Self>| {
             labelled(label, div().child(div().flex().gap(px(6.)).child(this.trip_field(day, label, edit, trip, window, cx)).child(div().w(px(84.)).flex().child(this.trip_field(time, "Uhrzeit", edit, trip, window, cx)))).children(wrong(&[day, time])), cx)
         };
@@ -538,7 +540,7 @@ impl Desk {
 
     fn tick(&self, id: impl Into<ElementId>, on: bool, edit: bool, cx: &App) -> Stateful<Div> {
         let t = cx.look().clone();
-        div().id(id).flex().h(px(30.)).px(px(9.)).gap(px(8.)).items_center().rounded(px(6.)).border_1().border_color(transparent_black()).when(edit, |d| d.cursor_pointer().tab_index(0).focus_visible(|s| s.border_color(t.accent))).when(!edit, |d| d.opacity(0.6)).role(Role::CheckBox).child(checkbox(on, cx))
+        div().id(id).flex().h(px(CONTROL)).px(px(7.)).gap(px(8.)).items_center().rounded(px(6.)).border_1().border_color(transparent_black()).when(edit, |d| d.cursor_pointer().tab_index(0).focus_visible(|s| s.border_color(t.accent))).when(!edit, |d| d.opacity(0.6)).role(Role::CheckBox).child(checkbox(on, cx))
     }
 
     fn trip_question(&self, trip: &Trip, window: &Window, cx: &mut Context<Self>) -> Option<Div> {
@@ -564,7 +566,7 @@ impl Desk {
                         div()
                             .flex()
                             .gap(px(6.))
-                            .child(field_shell("trip-answer", on, false, cx).flex_1().child(div().flex_1().min_w_0().child(input(&self.trips.answer).appearance(false).px_0().body())))
+                            .child(box_shell("trip-answer", on, cx).flex_1().child(div().flex_1().min_w_0().child(input(&self.trips.answer).appearance(false).px_0().body())))
                             .child(button("send-trip-answer", Kind::Primary, cx).child("Antworten").on_click(cx.listener(|this, _, w, cx| this.answer_trip(w, cx)))),
                     )
                 }),

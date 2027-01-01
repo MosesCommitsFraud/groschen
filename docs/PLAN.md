@@ -70,6 +70,7 @@ Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte ver
 
 ### Desktop
 
+- Links eine Leiste mit den Seiten (Belege, Reisen, für Admins Personen und Listen), darin „Neuer Beleg“, Diktat, Meine/Alle und unten die Einstellungen. Im schmalen Fenster wird daraus ein Menü in der Titelleiste.
 - Liste, Belegbild und Felder nebeneinander. Mit der Tastatur bedienbar.
 - Dateien hineinziehen, auch Anhänge aus Outlook.
 - Summen nach Zeitraum, Kategorie, Reise, Projekt und Kostenstelle.
@@ -88,6 +89,7 @@ Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte ver
 - **Phosphor-Icons, nie Lucide.** Keine Funkel-Symbole für KI.
 - Beträge mit Tabellenziffern, rechtsbündig.
 - Änderbare Werte sehen antippbar aus. Knöpfe stehen in einer Flucht.
+- Desktop: wie aus einem Guss, Vorbild sind Werkzeuge wie Linear und Figma. Neutrale Grautöne statt getönter Flächen, das Grün der Münze nur für die eine wichtige Aktion, die Auswahl und Zustände. Felder stehen als ruhige Zeilen da (Name links, Wert rechts) und zeigen Grund, Pfeil und Kalender erst unter dem Zeiger oder mit der Tastatur; ein leerer Wert heißt „Leer“. Kästen haben nur Felder ohne Namen daneben: Suche, Filter, Dialoge. Listenzeilen ohne Trennlinien, die gewählte Zeile als abgerundete Fläche. Eine Höhe für alle Knöpfe und Felder, eine für alle Leisten.
 - iPhone: Glas nur für Bedienelemente, Überschriften ohne Blase, Filter ohne Symbole, kein Logo über der Liste.
 - Diktat schreibt live ins Feld und lässt es danach offen.
 - Nichts, was nach Baukasten oder KI-generiert aussieht: keine Zierverläufe, kein Glanz, keine Illustrationen.

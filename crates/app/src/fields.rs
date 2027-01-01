@@ -1,7 +1,7 @@
 //! The values of the open receipt, changed where they stand.
 
 use crate::compose::Purpose;
-use crate::desk::Desk;
+use crate::desk::{Desk, Drag as _};
 use crate::popup::Choice;
 use crate::theme::{BAR, CONTROL, EDGE, Look as _, Type as _};
 use crate::ui::*;
@@ -13,7 +13,9 @@ use groschen_client::link::proto::LogEntry;
 use groschen_model::{Action, Change, Field, HintKind, Payment, Receipt, Status, Tax, format};
 use std::collections::BTreeMap;
 
-pub const LABEL: f32 = 130.;
+pub const LABEL: f32 = 124.;
+/// What stands where a value can be entered and none is there.
+pub const EMPTY: &str = "Leer";
 
 pub struct TaxRow {
     pub rate: u32,
@@ -111,7 +113,7 @@ impl Form {
         let mut subs = vec![];
         let mut inputs = BTreeMap::new();
         for f in TYPED {
-            let i = cx.new(|cx| InputState::new(window, cx));
+            let i = cx.new(|cx| InputState::new(window, cx).placeholder(EMPTY));
             subs.push(cx.subscribe_in(&i, window, move |this, _, e: &InputEvent, window, cx| match e {
                 InputEvent::Blur => this.take_field(f, window, cx),
                 InputEvent::PressEnter { secondary: false, .. } => {
@@ -375,11 +377,11 @@ impl Desk {
                     .flex_1()
                     .min_w_0()
                     .child(control)
-                    .when_some(wrong, |d, w| d.child(div().pt(px(3.)).pl(px(10.)).small().text_color(t.danger).child(w)))
+                    .when_some(wrong, |d, w| d.child(div().pt(px(3.)).pl(px(8.)).small().text_color(t.danger).child(w)))
                     .when_some(doubt.filter(|_| wrong.is_none()), |d, why| {
                         let same = r.get(field);
                         d.child(
-                            div().flex().items_center().gap(px(8.)).pt(px(3.)).pl(px(10.)).small().text_color(t.warn).child(div().flex_1().min_w_0().child(why)).when(self.may_edit(r), |d| {
+                            div().flex().items_center().gap(px(8.)).pt(px(3.)).pl(px(8.)).small().text_color(t.warn).child(div().flex_1().min_w_0().child(why)).when(self.may_edit(r), |d| {
                                 d.child(div().id(SharedString::from(format!("right-{field:?}"))).pl(px(4.)).pr(px(10.)).strong().cursor_pointer().tab_index(0).rounded(px(3.)).focus_visible(|s| s.bg(t.warn_soft)).hover(|s| s.underline()).child("Stimmt").role(Role::Button).on_click(cx.listener(move |this, _, _, cx| this.change(same.clone(), cx))))
                             }),
                         )
@@ -408,7 +410,7 @@ impl Desk {
             .child(input)
             .when(date, |d| {
                 let now = r.fields.date;
-                d.child(div().id("open-calendar").role(Role::Button).aria_label("Kalender").occlude().cursor_pointer().text_color(cx.look().muted).child(icon("calendar-blank")).on_click(cx.listener(move |this, _, w, cx| {
+                d.child(reveal(div().id("open-calendar").role(Role::Button).aria_label("Kalender").occlude().cursor_pointer().text_color(cx.look().muted).child(icon("calendar-blank")), focused).on_click(cx.listener(move |this, _, w, cx| {
                     this.pick_date("field-Date", now, |this, day, w, cx| {
                         this.change(Change::Date(Some(day)), cx);
                         this.fill_form(w, cx);
@@ -428,7 +430,8 @@ impl Desk {
         let handle = &self.form.handles[&field];
         let key = format!("field-{field:?}");
         let open = self.popup.as_ref().is_some_and(|p| p.key == key);
-        field_shell(SharedString::from(key.clone()), handle.is_focused(window) || open, Self::doubtful(r, field), cx)
+        let on = handle.is_focused(window) || open;
+        field_shell(SharedString::from(key.clone()), on, Self::doubtful(r, field), cx)
             .relative()
             .when(field == Field::Currency, |d| d.h(px(44.)))
             .track_focus(handle)
@@ -437,8 +440,8 @@ impl Desk {
             .cursor_pointer()
             .aria_label(field.label())
             .child(self.anchor(key))
-            .child(div().flex_1().min_w_0().truncate().child(text))
-            .child(icon("caret-down").size(px(12.)).text_color(t.muted))
+            .child(div().flex_1().min_w_0().truncate().map(|d| if text.is_empty() { d.text_color(t.faint).child(EMPTY) } else { d.child(text) }))
+            .child(reveal(div().child(icon("caret-down").size(px(12.)).text_color(t.muted)), on))
             .on_click(cx.listener(move |this, _, w, cx| this.open_choice(field, w, cx)))
             .on_key_down(cx.listener(move |this, e: &KeyDownEvent, w, cx| {
                 if matches!(e.keystroke.key.as_str(), "down" | "space") && !e.keystroke.modifiers.modified() {
@@ -470,9 +473,9 @@ impl Desk {
                     .child(field_shell("field-Gross", focused, Self::doubtful(r, Field::Gross), cx).flex_1().h(px(44.)).child(div().flex_1().min_w_0().digits().child(input(i).appearance(false).h(px(40.)).px_0().figure().aria_label("Betrag"))))
                     .child(div().w(px(84.)).child(self.picker(r, Field::Currency, window, cx))),
             )
-            .when_some(wrong, |d, w| d.child(div().pl(px(10.)).small().text_color(t.danger).child(w)))
+            .when_some(wrong, |d, w| d.child(div().pl(px(8.)).small().text_color(t.danger).child(w)))
             .when_some(doubt.filter(|_| wrong.is_none()), |d, why| {
-                d.child(div().flex().gap(px(8.)).pl(px(10.)).small().text_color(t.warn).child(div().flex_1().child(why)).child(div().id("right-Gross").px(px(4.)).strong().cursor_pointer().tab_index(0).hover(|s| s.underline()).child("Stimmt").on_click(cx.listener(move |this, _, _, cx| this.change(same.clone(), cx)))))
+                d.child(div().flex().gap(px(8.)).pl(px(8.)).small().text_color(t.warn).child(div().flex_1().child(why)).child(div().id("right-Gross").px(px(4.)).strong().cursor_pointer().tab_index(0).hover(|s| s.underline()).child("Stimmt").on_click(cx.listener(move |this, _, _, cx| this.change(same.clone(), cx)))))
             })
     }
 
@@ -481,7 +484,7 @@ impl Desk {
         let edit = self.may_edit(r);
         let mut d = div().flex().flex_col().gap(px(4.));
         if edit && !self.form.taxes.is_empty() {
-            let head = |text: &'static str| div().flex_1().px(px(10.)).text_right().child(text);
+            let head = |text: &'static str| div().flex_1().px(px(8.)).text_right().child(text);
             d = d.child(div().flex().gap(px(4.)).h(px(CONTROL - 4.)).items_center().small().text_color(t.muted).child(head("Satz").w(px(70.)).flex_none().text_left()).child(head("Netto")).child(head("Steuer")));
         }
         for (i, row) in self.form.taxes.iter().enumerate() {
@@ -522,7 +525,7 @@ impl Desk {
                 div().flex().child(
                     button("add-rate", Kind::Quiet, cx)
                         .relative()
-                        .px(px(9.))
+                        .px(px(7.))
                         .child(self.anchor("add-rate"))
                         .child(icon("plus").size(px(14.)))
                         .child(if first { "Steuersatz" } else { "Weiterer Satz" })
@@ -600,8 +603,9 @@ impl Desk {
             .items_center()
             .border_b_1()
             .border_color(t.line)
+            .pr(px(EDGE - 7. + self.cap))
             .child(dot(color))
-            .child(div().flex_1().min_w_0().truncate().strong().child(text))
+            .child(div().flex_1().min_w_0().h_full().flex().items_center().drag().child(div().min_w_0().truncate().strong().child(text)))
             .when(unsent, |d| d.child(div().id("unsent").text_color(t.muted).child(icon("cloud-arrow-up")).tip("Noch nicht übertragen")))
             .child(icon_button("more", "dots-three", "Mehr", cx).relative().child(self.anchor("more")).on_click(cx.listener(|this, _, w, cx| this.open_more(w, cx))))
             .child(icon_button("close", "x", "Schließen (Esc)", cx).on_click(cx.listener(|this, _, w, cx| this.open(None, w, cx))))
@@ -623,7 +627,7 @@ impl Desk {
             let c = this.picker(r, f, window, cx);
             this.row(r, f, c, cx)
         };
-        let group = || div().flex().flex_col().gap(px(4.)).px(px(EDGE)).py(px(14.));
+        let group = || div().flex().flex_col().gap(px(2.)).px(px(EDGE)).py(px(12.));
         let taxes = self.taxes(r, window, cx);
         let own = r.person == self.state.me.id;
         div()
@@ -646,7 +650,7 @@ impl Desk {
                                 div()
                                     .flex()
                                     .gap(px(6.))
-                                    .child(field_shell("answer", on, false, cx).flex_1().child(div().flex_1().min_w_0().child(input(&self.form.answer).appearance(false).px_0().body())))
+                                    .child(box_shell("answer", on, cx).flex_1().child(div().flex_1().min_w_0().child(input(&self.form.answer).appearance(false).px_0().body())))
                                     .child(button("send-answer", Kind::Primary, cx).child("Antworten").on_click(cx.listener(|this, _, w, cx| this.send_answer(w, cx)))),
                             )
                         }),
@@ -688,7 +692,7 @@ impl Desk {
                         div()
                             .flex_1()
                             .min_w_0()
-                            .when(!r.spoken.is_empty(), |d| d.child(div().px(px(10.)).pt(px(5.)).pb(px(4.)).child(r.spoken.clone())))
+                            .when(!r.spoken.is_empty(), |d| d.child(div().px(px(8.)).pt(px(5.)).pb(px(4.)).child(r.spoken.clone())))
                             .when(more, |d| d.child(div().flex().child(button("add-words", Kind::Quiet, cx).child(icon("microphone")).child("Ergänzen").on_click(cx.listener(move |this, _, w, cx| {
                                 let dictate = this.state.dictation;
                                 this.compose(Purpose::Add(id.clone()), dictate, w, cx)
@@ -751,7 +755,7 @@ impl Desk {
 
 /// A value that cannot be changed: without the field around it, in the same place.
 pub fn plain(text: String) -> Div {
-    div().min_h(px(CONTROL)).flex().items_center().px(px(10.)).min_w_0().child(if text.is_empty() { "–".into() } else { text })
+    div().min_h(px(CONTROL)).flex().items_center().px(px(8.)).min_w_0().child(if text.is_empty() { "–".into() } else { text })
 }
 
 #[cfg(test)]

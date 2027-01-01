@@ -1,8 +1,8 @@
 //! For admins: who is there, who wants to come in, and from which devices.
 
-use crate::desk::{Desk, Room, room};
+use crate::desk::{Desk, Drag as _, Room};
 use crate::popup::Choice;
-use crate::theme::{BAR, EDGE, Look as _, Type as _};
+use crate::theme::{BAR, EDGE, Look as _, RADIUS, Type as _};
 use crate::trips::labelled;
 use crate::ui::*;
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -98,7 +98,7 @@ impl Desk {
                         l.sort_by_key(|p| (match p.person.access { Access::Waiting => 0, Access::Active => 1, Access::Blocked => 2 }, p.person.name.to_lowercase()));
                         let first = l.first().map(|p| p.person.id.clone());
                         (this.people.all, this.people.problem) = (Some(l), None);
-                        if this.open_person().is_none() && room(w.viewport_size().width.into()) != Room::One {
+                        if this.open_person().is_none() && this.room(w) != Room::One {
                             this.show_person(first, w, cx);
                         } else {
                             this.fill_person(w, cx);
@@ -209,8 +209,8 @@ impl Desk {
                 None => d.child(spinner(18., t.muted)),
             };
         };
-        let one = room(window.viewport_size().width.into()) == Room::One;
-        let (n, count) = (all.len(), all.iter().filter(|p| p.person.access == Access::Active).count());
+        let one = self.room(window) == Room::One;
+        let count = all.iter().filter(|p| p.person.access == Access::Active).count();
         let rows: Vec<_> = all.iter().enumerate().map(|(i, p)| {
             let (id, active) = (p.person.id.clone(), self.people.open.as_ref() == Some(&p.person.id));
             let waits = p.person.access == Access::Waiting;
@@ -225,15 +225,16 @@ impl Desk {
                 .flex()
                 .flex_col()
                 .justify_center()
-                .h(px(54.))
-                .px(px(EDGE))
+                .h(px(52.))
+                .mx(px(6.))
+                .px(px(EDGE - 6.))
+                .rounded(px(RADIUS))
                 .tab_index(0)
                 .focus_visible(|s| s.bg(t.hover))
                 .map(|d| if active { d.bg(t.selected) } else { d.hover(|s| s.bg(t.hover)) })
                 .when(p.person.access == Access::Blocked, |d| d.text_color(t.muted))
                 .child(div().truncate().child(p.person.name.clone()))
                 .child(div().flex().items_center().gap(px(6.)).small().text_color(t.muted).pt(px(1.)).when(waits, |d| d.child(dot(t.warn))).child(second))
-                .when(i + 1 < n && !active, |d| d.child(div().absolute().left(px(EDGE)).right(px(EDGE)).bottom_0().h(px(1.)).bg(t.line)))
                 .on_click(cx.listener(move |this, _, w, cx| this.show_person(Some(id.clone()), w, cx)))
         }).collect();
         let bar = div()
@@ -242,12 +243,12 @@ impl Desk {
             .flex_shrink_0()
             .items_center()
             .pl(px(EDGE))
-            .pr(px(EDGE - 7.))
+            .pr(px(EDGE - 7. + if one { self.cap } else { 0. }))
             .border_b_1()
             .border_color(t.line)
-            .child(div().flex_1().text_color(t.muted).child(if count == 1 { "1 Person".to_string() } else { format!("{count} Personen") }))
+            .child(div().flex_1().h_full().flex().items_center().drag().text_color(t.muted).child(if count == 1 { "1 Person".to_string() } else { format!("{count} Personen") }))
             .child(button("invite", Kind::Quiet, cx).px(px(7.)).child(icon("plus").size(px(14.))).child("Einladen").on_click(cx.listener(|this, _, w, cx| this.invite(w, cx))));
-        let list = div().flex().flex_col().h_full().min_w_0().child(bar).child(div().id("people").flex_1().min_h_0().overflow_y_scroll().children(rows));
+        let list = div().flex().flex_col().h_full().min_w_0().child(bar).child(div().id("people").flex_1().min_h_0().overflow_y_scroll().py(px(6.)).children(rows));
         match self.open_person().cloned().map(|p| self.person_editor(&p, one, window, cx)) {
             Some(e) if one => d.child(e),
             _ if one => d.child(list.flex_1()),
@@ -265,10 +266,10 @@ impl Desk {
             .flex_shrink_0()
             .items_center()
             .pl(px(EDGE))
-            .pr(px(EDGE - 7.))
+            .pr(px(EDGE - 7. + self.cap))
             .border_b_1()
             .border_color(t.line)
-            .child(div().flex_1().min_w_0().truncate().strong().child(name.clone()))
+            .child(div().flex_1().min_w_0().h_full().flex().items_center().drag().child(div().min_w_0().truncate().strong().child(name.clone())))
             .when(one, |d| d.child(icon_button("person-close", "x", "Schließen (Esc)", cx).on_click(cx.listener(|this, _, w, cx| this.show_person(None, w, cx)))));
         let devices = div()
             .flex()
