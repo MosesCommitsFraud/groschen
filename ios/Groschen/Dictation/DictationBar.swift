@@ -28,7 +28,7 @@ struct DictationBar: View {
                 .frame(maxWidth: .infinity, minHeight: 28, alignment: .topLeading)
                 .padding(.trailing, 12)
             HStack(spacing: 14) {
-                Button("Verwerfen", systemImage: "xmark") { dictation.close() }
+                Button("Verwerfen", glyph: .close) { dictation.close() }
                     .labelStyle(.iconOnly)
                     .font(.body.weight(.medium))
                     .foregroundStyle(.secondary)
@@ -108,7 +108,7 @@ private struct DictationEnd: View {
     var body: some View {
         let isEditing = dictation.phase == .editing
         let isOff = isEditing ? dictation.text.isBlank : dictation.phase != .recording
-        Button(isEditing ? "Übernehmen" : "Aufnahme beenden", systemImage: isEditing ? "arrow.up" : "stop.fill") {
+        Button(isEditing ? "Übernehmen" : "Aufnahme beenden", glyph: isEditing ? .send : .stop) {
             if isEditing { finish() } else { Task { await dictation.stop() } }
         }
         .labelStyle(.iconOnly)

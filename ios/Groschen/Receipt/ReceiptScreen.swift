@@ -42,23 +42,23 @@ struct ReceiptScreen: View {
                 if !receipt.closed {
                     ToolbarItem(placement: .topBarTrailing) {
                         // more for this receipt: another page, a file, or something said
-                        Menu("Ergänzen", systemImage: "plus") {
+                        Menu("Ergänzen", glyph: .plus) {
                             ForEach([CaptureKind.photo, .file, .dictation]) { kind in
-                                Button(kind.label, systemImage: kind.icon) { capture.start(kind, for: id) }
+                                Button(kind.label, glyph: kind.glyph) { capture.start(kind, for: id) }
                             }
                         }
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Menu("Mehr", systemImage: "ellipsis") {
+                    Menu("Mehr", glyph: .more) {
                         ShareOriginals(files: receipt.files)
-                        Button("Verlauf", systemImage: "clock") { showsHistory = true }
+                        Button("Verlauf", glyph: .history) { showsHistory = true }
                         if !receipt.closed {
                             if store.home.ai && receipt.status != .reading && !(receipt.files.isEmpty && receipt.spoken.isEmpty) {
-                                Button("Neu lesen", systemImage: "arrow.clockwise") { store.attempt { try store.core.readAgain(receipt: id) } }
+                                Button("Neu lesen", glyph: .again) { store.attempt { try store.core.readAgain(receipt: id) } }
                             }
                             Divider()
-                            Button("Löschen", systemImage: "trash", role: .destructive) {
+                            Button("Löschen", glyph: .trash, role: .destructive) {
                                 if store.delete(id) { dismiss() }
                             }
                         }
@@ -79,7 +79,7 @@ struct ReceiptScreen: View {
             .onAppear { if Launch.opens("pages") { shown = receipt.files.flatMap(\.pictures).first.map(ShownPage.init) } }
             .sheet(isPresented: $showsHistory) { HistorySheet(id: id) }
         } else {
-            ContentUnavailableView("Diesen Beleg gibt es nicht mehr.", systemImage: "doc")
+            NothingHere(text: "Diesen Beleg gibt es nicht mehr.", glyph: .paper)
         }
     }
 }
@@ -204,7 +204,7 @@ private struct ReceiptNotes: View {
                 Label {
                     Text(hint.text)
                 } icon: {
-                    Image(systemName: hint.warning ? "exclamationmark.circle" : "checkmark.circle")
+                    (hint.warning ? Glyph.attention : .done).image
                 }
                 .foregroundStyle(hint.warning ? AnyShapeStyle(.attention) : AnyShapeStyle(.secondary))
             }
@@ -246,7 +246,7 @@ struct QuestionNote: View {
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
                     .background(Color(uiColor: .systemBackground), in: .rect(cornerRadius: 20))
-                Button("Antworten", systemImage: "arrow.up") {
+                Button("Antworten", glyph: .send) {
                     Keyboard.close()
                     reply(answer)
                 }
@@ -274,7 +274,7 @@ private struct ShareOriginals: View {
         // only what is on this iPhone can be handed over at once
         let here = files.compactMap { file in store.core.fileHere(id: file.id).map { SharedFile(name: file.name, url: URL(filePath: $0)) } }
         if !here.isEmpty {
-            ShareLink(items: here) { SharePreview($0.name) } label: { Label("Original teilen", systemImage: "square.and.arrow.up") }
+            ShareLink(items: here) { SharePreview($0.name) } label: { Label("Original teilen", glyph: .share) }
         }
     }
 }
@@ -324,7 +324,7 @@ private struct HistorySheet: View {
             .navigationTitle("Verlauf")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark", role: .cancel) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Schließen", glyph: .close, role: .cancel) { dismiss() } }
             }
         }
         .calmSheet([.medium, .large])

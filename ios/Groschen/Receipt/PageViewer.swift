@@ -23,7 +23,7 @@ struct PageViewer: View {
             .navigationTitle(pages.count > 1 ? "\((pages.firstIndex(of: current ?? start) ?? 0) + 1) von \(pages.count)" : "")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark", role: .cancel) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Schließen", glyph: .close, role: .cancel) { dismiss() } }
             }
         }
         .onAppear { current = start }

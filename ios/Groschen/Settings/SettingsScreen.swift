@@ -105,7 +105,7 @@ private struct DeviceRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: device.isPhone ? "iphone" : "laptopcomputer").frame(width: column).foregroundStyle(.secondary).accessibilityHidden(true)
+            (device.isPhone ? Glyph.phoneDevice : .desktop).image.frame(width: column).foregroundStyle(.secondary).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(device.name)
                 Text(device.this ? "Dieses Gerät" : "Zuletzt \(formatDay(seconds: device.seen))").font(.subheadline).foregroundStyle(.secondary)
@@ -113,9 +113,9 @@ private struct DeviceRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             if !device.this {
                 Menu {
-                    Button("Entfernen", systemImage: "trash", role: .destructive, action: remove)
+                    Button("Entfernen", glyph: .trash, role: .destructive) { remove() }
                 } label: {
-                    Image(systemName: "ellipsis").frame(width: 44, height: 44, alignment: .trailing).contentShape(.rect)
+                    Glyph.more.image.frame(width: 44, height: 44, alignment: .trailing).contentShape(.rect)
                 }
                 .padding(.vertical, -6)
                 .accessibilityLabel("Mehr zu \(device.name)")
@@ -160,7 +160,7 @@ private struct NewDeviceSheet: View {
             .navigationTitle("Gerät verbinden")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark", role: .cancel) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Schließen", glyph: .close, role: .cancel) { dismiss() } }
             }
         }
         .calmSheet([.medium, .large])

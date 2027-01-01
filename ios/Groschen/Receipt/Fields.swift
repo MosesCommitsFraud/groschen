@@ -193,7 +193,7 @@ struct ChoiceLabel: View {
                 .foregroundStyle(text.isEmpty ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.foreground))
                 .multilineTextAlignment(size.isAccessibilitySize ? .leading : .trailing)
             if isEditable {
-                Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+                Glyph.choose.image.font(.caption2.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
             }
         }
         .contentShape(.rect)
@@ -271,7 +271,7 @@ struct PickerSheet: View {
                         HStack {
                             Text(item.name).foregroundStyle(Color.primary)
                             Spacer()
-                            if item.id == current { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(.tint) }
+                            if item.id == current { Glyph.check.image.fontWeight(.semibold).foregroundStyle(.tint) }
                         }
                         .contentShape(.rect)
                     }
@@ -284,7 +284,7 @@ struct PickerSheet: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark", role: .cancel) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Schließen", glyph: .close, role: .cancel) { dismiss() } }
             }
         }
         .calmSheet([.medium, .large])

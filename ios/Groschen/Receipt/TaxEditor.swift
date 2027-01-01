@@ -62,9 +62,9 @@ struct TaxEditor: View {
             .navigationTitle("Steuer")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", systemImage: "xmark", role: .cancel) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", glyph: .close, role: .cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern", systemImage: "checkmark", role: .confirm) {
+                    Button("Sichern", glyph: .check, role: .confirm) {
                         if store.attempt({ try store.core.editTaxes(receipt: receipt.id, taxes: entries.compactMap(\.self)) }) { dismiss() }
                     }
                     .disabled(entries.contains { $0 == nil })

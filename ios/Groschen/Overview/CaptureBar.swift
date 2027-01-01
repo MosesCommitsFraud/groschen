@@ -14,12 +14,12 @@ enum CaptureKind: CaseIterable, Identifiable {
         }
     }
 
-    var icon: String {
+    var glyph: Glyph {
         switch self {
-        case .photo: "camera"
-        case .file: "folder"
-        case .dictation: "microphone"
-        case .byHand: "square.and.pencil"
+        case .photo: .camera
+        case .file: .file
+        case .dictation: .microphone
+        case .byHand: .byHand
         }
     }
 }
@@ -72,13 +72,13 @@ private struct SearchField: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+            Glyph.search.image.foregroundStyle(.secondary).accessibilityHidden(true)
             TextField("Suchen", text: $text, prompt: Text("Suchen").foregroundStyle(Color(uiColor: .secondaryLabel)))
                 .focused(isFocused)
                 .submitLabel(.search)
                 .autocorrectionDisabled()
             if isFocused.wrappedValue || !text.isEmpty {
-                Button("Suche beenden", systemImage: "xmark.circle.fill") {
+                Button("Suche beenden", glyph: .clear) {
                     text = ""
                     isFocused.wrappedValue = false
                 }
@@ -112,7 +112,7 @@ private struct PlusMenu: View {
                             open = false
                             pick(kind)
                         } label: {
-                            Label(kind.label, systemImage: kind.icon)
+                            Label(kind.label, glyph: kind.glyph)
                                 .labelStyle(MenuRowLabel())
                                 .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
                                 .contentShape(.rect)
@@ -128,7 +128,7 @@ private struct PlusMenu: View {
                 .accessibilityAddTraits(.isModal)
                 .accessibilityAction(.escape) { open = false }
             } else {
-                Button("Neue Ausgabe", systemImage: "plus") {
+                Button("Neue Ausgabe", glyph: .plus) {
                     Keyboard.close()
                     open = true
                 }

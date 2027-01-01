@@ -52,7 +52,7 @@ private struct StartView: View {
                 .id(ObjectIdentifier(store))
         case .failure(let error):
             // never start empty over receipts that could not be read
-            ContentUnavailableView("Die Belege lassen sich nicht öffnen", systemImage: "exclamationmark.triangle", description: Text(message(of: error)))
+            NothingHere(text: "Die Belege lassen sich nicht öffnen", glyph: .warning, detail: message(of: error))
         }
     }
 }

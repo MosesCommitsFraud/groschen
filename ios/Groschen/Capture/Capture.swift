@@ -114,9 +114,9 @@ private struct ByHandSheet: View {
             .navigationTitle("Ohne Beleg")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", systemImage: "xmark", role: .cancel) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", glyph: .close, role: .cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Anlegen", systemImage: "checkmark", action: add).disabled(what.isBlank || amount.isBlank)
+                    Button("Anlegen", glyph: .check, action: add).disabled(what.isBlank || amount.isBlank)
                 }
             }
         }

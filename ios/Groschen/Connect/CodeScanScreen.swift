@@ -30,7 +30,7 @@ struct CodeScanScreen: View {
             .navigationTitle("Code scannen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark", role: .cancel) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Schließen", glyph: .close, role: .cancel) { dismiss() } }
             }
         }
         .environment(\.colorScheme, .dark)

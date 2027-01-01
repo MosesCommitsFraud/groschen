@@ -27,8 +27,8 @@ struct TripScreen: View {
             .toolbar {
                 if !trip.closed {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Menu("Mehr", systemImage: "ellipsis") {
-                            Button("Löschen", systemImage: "trash", role: .destructive) {
+                        Menu("Mehr", glyph: .more) {
+                            Button("Löschen", glyph: .trash, role: .destructive) {
                                 if store.delete(trip: id) { dismiss() }
                             }
                         }
@@ -36,7 +36,7 @@ struct TripScreen: View {
                 }
             }
         } else {
-            ContentUnavailableView("Diese Reise gibt es nicht mehr.", systemImage: "suitcase")
+            NothingHere(text: "Diese Reise gibt es nicht mehr.", glyph: .suitcase)
         }
     }
 }
@@ -54,7 +54,7 @@ private struct TripNotes: View {
                 NoteText(text: trip.question, detail: trip.answer)
             }
             ForEach(trip.hints, id: \.text) { hint in
-                Label(hint.text, systemImage: "exclamationmark.circle").foregroundStyle(.attention)
+                Label(hint.text, glyph: .attention).foregroundStyle(.attention)
             }
         }
         .font(.subheadline)

@@ -188,7 +188,7 @@ private struct TripDayRow: View {
     }
 
     var body: some View {
-        Group {
+        SwiftUI.Group {
             if isEditable {
                 Menu {
                     Section("Gestellt") {
@@ -200,7 +200,7 @@ private struct TripDayRow: View {
                         Section { DayToggle(label: "Nacht ohne Beleg", day: day.day, part: \.flatNight, change: change) }
                     }
                     Section {
-                        Button("Anderer Ort", systemImage: "mappin.and.ellipse") { picksPlace = true }
+                        Button("Anderer Ort", glyph: .place) { picksPlace = true }
                         if day.day.rate != nil {
                             Button("Ort wie die Reise") {
                                 var new = day.day
@@ -265,7 +265,7 @@ private struct DayLabel: View {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 Text(day.total).monospacedDigit()
                 if isEditable {
-                    Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+                    Glyph.choose.image.font(.caption2.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
                 }
             }
             .foregroundStyle(isEditable ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))

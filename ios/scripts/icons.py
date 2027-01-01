@@ -3,8 +3,9 @@
 
   ios/scripts/icons.py
 
-Reads the icons the desktop app has (crates/app/assets/icons) and those only the iPhone needs (ios/Icons), and writes
-ios/Groschen/Resources/Assets.xcassets/Icons. Run it after adding an icon; what it writes is checked in.
+Takes the icons named in ios/Shared/Glyph.swift from those of the desktop app (crates/app/assets/icons) or, if it has
+none of that name, from ios/Icons, and writes ios/Groschen/Resources/Assets.xcassets/Icons. Run it after adding an
+icon; what it writes is checked in.
 """
 import json, re, shutil, sys
 from pathlib import Path
@@ -113,15 +114,15 @@ def symbol(name, svg):
 shutil.rmtree(OUT, ignore_errors=True)
 OUT.mkdir(parents=True)
 (OUT / "Contents.json").write_text(json.dumps({"info": {"author": "xcode", "version": 1}}, indent=2) + "\n")
-names = []
-for folder in SOURCES:
-    for source in sorted(folder.glob("*.svg")):
-        name = source.stem
-        if name in names:
-            sys.exit(f"{name} is in both folders")
-        names.append(name)
-        target = OUT / f"{name}.symbolset"
-        target.mkdir()
-        (target / f"{name}.svg").write_text(symbol(name, source.read_text()))
-        (target / "Contents.json").write_text(json.dumps({"info": {"author": "xcode", "version": 1}, "symbols": [{"filename": f"{name}.svg", "idiom": "universal"}]}, indent=2) + "\n")
-print(f"{len(names)} icons")
+wanted = sorted(set(re.findall(r'^\s+case \w+ = "([a-z-]+)"', (IOS / "Shared/Glyph.swift").read_text(), re.M)) | {
+    name for line in re.findall(r"^\s+case ([a-z, ]+)$", (IOS / "Shared/Glyph.swift").read_text(), re.M) for name in line.split(", ")})
+for name in wanted:
+    found = [folder / f"{name}.svg" for folder in SOURCES if (folder / f"{name}.svg").exists()]
+    if not found:
+        sys.exit(f"there is no icon called {name}")
+    target = OUT / f"{name}.symbolset"
+    target.mkdir()
+    (target / f"{name}.svg").write_text(symbol(name, found[0].read_text()))
+    (target / "Contents.json").write_text(json.dumps({"info": {"author": "xcode", "version": 1}, "symbols": [{"filename": f"{name}.svg", "idiom": "universal"}]}, indent=2) + "\n")
+unused = sorted(source.stem for source in (IOS / "Icons").glob("*.svg") if source.stem not in wanted)
+print(f"{len(wanted)} icons" + (f"; not used: {', '.join(unused)}" if unused else ""))

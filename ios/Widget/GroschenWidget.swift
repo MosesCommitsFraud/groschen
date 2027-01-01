@@ -23,7 +23,7 @@ private struct OpenSumWidget: Widget {
 private struct ScanControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "scan") {
-            ControlWidgetButton(action: ScanIntent()) { Label("Beleg scannen", systemImage: "camera") }
+            ControlWidgetButton(action: ScanIntent()) { Label("Beleg scannen", glyph: .camera) }
         }
         .displayName("Beleg scannen")
     }
@@ -32,7 +32,7 @@ private struct ScanControl: ControlWidget {
 private struct DictateControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "dictate") {
-            ControlWidgetButton(action: DictateIntent()) { Label("Ausgabe diktieren", systemImage: "microphone") }
+            ControlWidgetButton(action: DictateIntent()) { Label("Ausgabe diktieren", glyph: .microphone) }
         }
         .displayName("Ausgabe diktieren")
     }

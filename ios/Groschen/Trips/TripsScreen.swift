@@ -15,7 +15,7 @@ struct TripsScreen: View {
                 .alignmentGuide(.listRowSeparatorTrailing) { $0.width }
                 .swipeActions(edge: .trailing) {
                     if trip.status != .checked && trip.status != .refunded {
-                        Button("Löschen", systemImage: "trash", role: .destructive) { _ = store.delete(trip: trip.id) }
+                        Button("Löschen", glyph: .trash, role: .destructive) { _ = store.delete(trip: trip.id) }
                     }
                 }
         }
@@ -27,7 +27,7 @@ struct TripsScreen: View {
         .navigationTitle("Reisen")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) { Button("Neue Reise", systemImage: "plus") { adds = true } }
+            ToolbarItem(placement: .topBarTrailing) { Button("Neue Reise", glyph: .plus) { adds = true } }
         }
         .sheet(isPresented: $adds) { NewTripSheet(draft: store.core.newTrip()) }
         .onAppear {
@@ -96,8 +96,8 @@ private struct NewTripSheet: View {
             .navigationTitle("Neue Reise")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", systemImage: "xmark", role: .cancel) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Anlegen", systemImage: "checkmark", action: add) }
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", glyph: .close, role: .cancel) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Anlegen", glyph: .check, action: add) }
             }
         }
     }

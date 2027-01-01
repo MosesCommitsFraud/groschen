@@ -119,6 +119,18 @@ pub struct Total {
     pub count: u32,
     /// Receipts without an amount yet, missing in the sum.
     pub unknown: u32,
+    /// The sum by how far the receipts have come: not yet checked, checked, refunded.
+    pub steps: Vec<Step>,
+}
+
+/// One of the three steps a receipt goes through, and what lies at it.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct Step {
+    pub label: String,
+    pub euro: String,
+    pub count: u32,
+    /// Its part of the sum, 0 to 1.
+    pub share: f32,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
@@ -159,6 +171,10 @@ pub struct ReceiptRow {
     pub attention: bool,
     /// Why it has not been read yet.
     pub problem: String,
+    /// Id of its category; empty = none.
+    pub category: String,
+    /// The person paid and gets it back: after being checked, it is still to be refunded.
+    pub refundable: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
@@ -211,6 +227,8 @@ pub struct ReceiptInfo {
     pub closed: bool,
     pub status: Status,
     pub status_label: String,
+    /// The person paid and gets it back: after being checked, it is still to be refunded.
+    pub refundable: bool,
     pub unsent: bool,
     pub problem: String,
     pub question: String,
@@ -271,8 +289,19 @@ pub fn home(s: &State, demo: bool) -> Home {
     }
 }
 
-fn total(s: &Sum) -> Total {
-    Total { euro: format::money(s.euro, "EUR"), open: if s.open == 0 { String::new() } else { format::money(s.open, "EUR") }, count: s.count as u32, unknown: s.unknown as u32 }
+fn total<'a>(s: &Sum, list: impl IntoIterator<Item = &'a Receipt>) -> Total {
+    let mut steps = [("Offen", 0, 0), ("Geprüft", 0, 0), ("Erstattet", 0, 0)];
+    for r in list {
+        let step = &mut steps[match r.status {
+            Status::Checked => 1,
+            Status::Refunded => 2,
+            _ => 0,
+        }];
+        step.1 += r.euro().unwrap_or(0);
+        step.2 += 1;
+    }
+    let steps = steps.map(|(label, euro, count)| Step { label: label.into(), euro: format::money(euro, "EUR"), count, share: if s.euro > 0 { euro.max(0) as f32 / s.euro as f32 } else { 0. } }).into();
+    Total { euro: format::money(s.euro, "EUR"), open: if s.open == 0 { String::new() } else { format::money(s.open, "EUR") }, count: s.count as u32, unknown: s.unknown as u32, steps }
 }
 
 pub fn overview(s: &State, q: Query) -> Overview {
@@ -282,8 +311,8 @@ pub fn overview(s: &State, q: Query) -> Overview {
     overview::sort(&mut list);
     let months = overview::group(&list, GroupBy::Month, &s.lists, &s.trips, |_| String::new());
     Overview {
-        total: total(&overview::sum(list.iter().copied())),
-        months: months.into_iter().map(|g| Month { key: g.key, name: g.name, total: total(&g.sum), rows: g.receipts.into_iter().map(|r| row(s, r)).collect() }).collect(),
+        total: total(&overview::sum(list.iter().copied()), list.iter().copied()),
+        months: months.into_iter().map(|g| Month { key: g.key, name: g.name, total: total(&g.sum, g.receipts.iter().copied()), rows: g.receipts.into_iter().map(|r| row(s, r)).collect() }).collect(),
         any: own(s).next().is_some(),
     }
 }
@@ -322,6 +351,8 @@ pub(crate) fn row(s: &State, r: &Receipt) -> ReceiptRow {
         unsent: s.unsent.contains(&r.id),
         attention: r.needs_attention() && !r.status.is_closed(),
         problem: r.reading.problem.clone(),
+        category: r.fields.category.clone(),
+        refundable: r.fields.payment.is_refunded(),
     }
 }
 
@@ -365,6 +396,7 @@ pub fn receipt(s: &State, r: &Receipt) -> ReceiptInfo {
         closed: r.status.is_closed(),
         status: r.status,
         status_label: r.status.label().into(),
+        refundable: r.fields.payment.is_refunded(),
         unsent: s.unsent.contains(&r.id),
         problem: r.reading.problem.clone(),
         question: r.question.clone(),

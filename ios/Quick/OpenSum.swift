@@ -49,8 +49,8 @@ private struct SmallSum: View {
             if let question { Text(question).font(.caption.weight(.medium)).foregroundStyle(.attention) }
             Spacer(minLength: 0)
             HStack(spacing: 10) {
-                QuickButton(label: "Beleg scannen", icon: "camera.fill", intent: ScanIntent())
-                QuickButton(label: "Ausgabe diktieren", icon: "microphone.fill", intent: DictateIntent())
+                QuickButton(label: "Beleg scannen", glyph: .camera, intent: ScanIntent())
+                QuickButton(label: "Ausgabe diktieren", glyph: .microphone, intent: DictateIntent())
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -59,12 +59,12 @@ private struct SmallSum: View {
 
 private struct QuickButton<I: AppIntent>: View {
     let label: String
-    let icon: String
+    let glyph: Glyph
     let intent: I
 
     var body: some View {
         Button(intent: intent) {
-            Image(systemName: icon)
+            glyph.image
                 .font(.body.weight(.medium))
                 .foregroundStyle(Color.accentColor)
                 .frame(maxWidth: .infinity, minHeight: 42)

@@ -166,7 +166,7 @@ private struct JoinSheet: View {
             .navigationTitle(code.isCompany ? "Wie heißt du?" : "Dieses iPhone verbinden")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", systemImage: "xmark", role: .cancel) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", glyph: .close, role: .cancel) { dismiss() } }
             }
         }
         .calmSheet([.height(270), .large])

@@ -82,10 +82,10 @@ private struct ScanTopBar: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            GlassIcon(title: "Schließen", icon: "xmark", action: close)
+            GlassIcon(title: "Schließen", glyph: .close, action: close)
             Spacer()
             if scanner.source.hasLight {
-                GlassIcon(title: scanner.light ? "Licht aus" : "Licht an", icon: scanner.light ? "flashlight.on.fill" : "flashlight.off.fill", isOn: scanner.light) {
+                GlassIcon(title: scanner.light ? "Licht aus" : "Licht an", glyph: .light, isOn: scanner.light) {
                     scanner.setLight(!scanner.light)
                 }
             }
@@ -115,13 +115,13 @@ private struct ScanTopBar: View {
 /// A round button of glass.
 struct GlassIcon: View {
     let title: String
-    let icon: String
+    let glyph: Glyph
     var isOn = false
     var size: CGFloat = 44
     let action: () -> Void
 
     var body: some View {
-        Button(title, systemImage: icon, action: action)
+        Button(title, glyph: glyph) { action() }
             .labelStyle(.iconOnly)
             .font(.body.weight(.medium))
             .foregroundStyle(isOn ? AnyShapeStyle(.onAccent) : AnyShapeStyle(.primary))
@@ -374,7 +374,7 @@ private struct LibraryButton: View {
 
     var body: some View {
         PhotosPicker(selection: $picked, maxSelectionCount: 20, selectionBehavior: .ordered, matching: .images) {
-            Image(systemName: "photo.on.rectangle")
+            Glyph.pictures.image
                 .font(.title3.weight(.medium))
                 .frame(width: Metrics.control, height: Metrics.control)
                 .contentShape(.circle)

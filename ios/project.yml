@@ -119,6 +119,7 @@ targets:
       - path: Quick
       - path: Groschen/Resources/PrivacyInfo.xcprivacy
       - path: Shared/Theme.swift
+      - path: Shared/Glyph.swift
       - path: Groschen/Resources/Assets.xcassets
     settings:
       base:

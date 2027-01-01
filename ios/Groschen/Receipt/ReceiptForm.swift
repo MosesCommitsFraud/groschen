@@ -121,7 +121,7 @@ private struct FileRows: View {
             FormGap()
             ForEach(files, id: \.id) { file in
                 HStack(spacing: 12) {
-                    Image(systemName: "doc.text").foregroundStyle(.secondary).accessibilityHidden(true)
+                    Glyph.document.image.foregroundStyle(.secondary).accessibilityHidden(true)
                     Text(file.name).lineLimit(1).truncationMode(.middle)
                     Spacer()
                     Text(file.size).foregroundStyle(.secondary).monospacedDigit()

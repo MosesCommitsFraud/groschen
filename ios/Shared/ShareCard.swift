@@ -95,7 +95,7 @@ private struct Thumbnail: View {
             if let image {
                 Image(decorative: image, scale: 1).resizable().scaledToFill()
             } else {
-                Image(systemName: "doc.text").font(.title2).foregroundStyle(.secondary)
+                Glyph.document.image.font(.title2).foregroundStyle(.secondary)
             }
         }
         .frame(width: 44, height: 56, alignment: .top)
