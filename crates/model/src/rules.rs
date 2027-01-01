@@ -20,7 +20,7 @@ pub struct Actor<'a> {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Refusal(pub String);
 
-fn no<T>(text: &str) -> Result<T, Refusal> {
+pub(crate) fn no<T>(text: &str) -> Result<T, Refusal> {
     Err(Refusal(text.into()))
 }
 
@@ -35,7 +35,7 @@ pub struct LogLine {
 }
 
 impl LogLine {
-    fn new(what: &str, old: impl Into<String>, new: impl Into<String>) -> Self {
+    pub(crate) fn new(what: &str, old: impl Into<String>, new: impl Into<String>) -> Self {
         Self { what: what.into(), old: old.into(), new: new.into() }
     }
 }
@@ -60,7 +60,7 @@ impl Actor<'_> {
         if self.may_see(owner) { Ok(()) } else { no("Diesen Beleg gibt es nicht.") }
     }
 
-    fn must_be_admin(&self) -> Result<(), Refusal> {
+    pub(crate) fn must_be_admin(&self) -> Result<(), Refusal> {
         if self.admin { Ok(()) } else { no("Das darf nur ein Admin.") }
     }
 }
@@ -202,6 +202,24 @@ fn status(s: Status) -> String {
     s.label().into()
 }
 
+/// A status with what the admin has written about it.
+fn with_text(s: Status, question: &str, reason: &str) -> String {
+    match s {
+        Status::Question => format!("{}: {question}", status(s)),
+        Status::Rejected => format!("{}: {reason}", status(s)),
+        _ => status(s),
+    }
+}
+
+/// What was paid stays in its payout until that is taken back as a whole, or its sum would no longer be right.
+fn may_leave(from: Status, in_payout: bool, to: Status) -> Result<(), Refusal> {
+    match from {
+        Status::Refunded if in_payout && to != from => no("Die Auszahlung muss zuerst zurückgenommen werden."),
+        Status::Refunded if to == Status::Rejected => no("Das ist schon erstattet."),
+        _ => Ok(()),
+    }
+}
+
 /// Lets somebody do something to a receipt. `old` is the receipt as it is, None while there is none with this id.
 /// Returns how it is afterwards and what to note in its history.
 pub fn apply(action: &Action, old: Option<&Receipt>, actor: Actor, at: i64, lists: &Lists, preset_cost_center: &str) -> Result<(Receipt, Vec<LogLine>), Refusal> {
@@ -219,6 +237,7 @@ pub fn apply(action: &Action, old: Option<&Receipt>, actor: Actor, at: i64, list
     }
     let changeable = |r: &Receipt| match r.status {
         Status::Refunded => no("Der Beleg ist erstattet und lässt sich nicht mehr ändern."),
+        Status::Rejected => no("Der Beleg ist abgelehnt und lässt sich nicht mehr ändern."),
         Status::Checked if !actor.admin => no("Der Beleg ist geprüft und lässt sich nicht mehr ändern."),
         _ => Ok(()),
     };
@@ -265,7 +284,7 @@ pub fn apply(action: &Action, old: Option<&Receipt>, actor: Actor, at: i64, list
             }
         }
         Action::Delete { .. } => {
-            if r.status.is_closed() {
+            if r.status.is_booked() {
                 return no("Geprüfte Belege müssen aufbewahrt werden.");
             }
             if r.deleted.is_none() {
@@ -284,9 +303,11 @@ pub fn apply(action: &Action, old: Option<&Receipt>, actor: Actor, at: i64, list
         }
         Action::SetStatus { status: to, text, .. } => {
             actor.must_be_admin()?;
+            may_leave(r.status, r.paid.is_some(), *to)?;
             match to {
                 Status::Reading => return no("Dieser Status wird automatisch gesetzt."),
                 Status::Question if text.trim().is_empty() => return no("Die Rückfrage ist leer."),
+                Status::Rejected if text.trim().is_empty() => return no("Der Grund fehlt."),
                 Status::Checked | Status::Refunded if r.euro().is_none() => return no("Der Betrag in Euro fehlt."),
                 Status::Refunded if !r.fields.payment.is_refunded() => return no("Die Firma hat selbst bezahlt, es gibt nichts zu erstatten."),
                 _ => {}
@@ -298,8 +319,9 @@ pub fn apply(action: &Action, old: Option<&Receipt>, actor: Actor, at: i64, list
                 r.question = text.trim().into();
                 r.answer.clear();
             }
-            if r.status != *to || *to == Status::Question {
-                log.push(LogLine::new("Status", status(r.status), if *to == Status::Question { format!("{}: {}", status(*to), r.question) } else { status(*to) }));
+            r.reason = if *to == Status::Rejected { text.trim().into() } else { String::new() };
+            if r.status != *to || matches!(to, Status::Question | Status::Rejected) {
+                log.push(LogLine::new("Status", status(r.status), with_text(*to, &r.question, &r.reason)));
             }
             r.status = *to;
         }
@@ -314,7 +336,7 @@ pub fn apply(action: &Action, old: Option<&Receipt>, actor: Actor, at: i64, list
             r.status = Status::Open;
             log.push(LogLine::new("Antwort", "", &r.answer));
         }
-        Action::Add(_) | Action::PutTrip(_) | Action::DeleteTrip { .. } | Action::SetTripStatus { .. } | Action::AnswerTrip { .. } => return no("Das geht mit einem Beleg nicht."),
+        Action::Add(_) | Action::PutTrip(_) | Action::DeleteTrip { .. } | Action::SetTripStatus { .. } | Action::AnswerTrip { .. } | Action::Pay(_) | Action::Unpay { .. } => return no("Das geht mit einem Beleg nicht."),
     }
     Ok((r, log))
 }
@@ -362,7 +384,7 @@ pub fn apply_trip(action: &Action, old: Option<&Trip>, actor: Actor, at: i64, pr
     {
         return no(GONE);
     }
-    let closed = |t: &Trip| t.status == Status::Refunded || t.status == Status::Checked && !actor.admin;
+    let closed = |t: &Trip| t.status.is_settled() || t.status == Status::Checked && !actor.admin;
     if let Action::PutTrip(new) = action {
         if !is_id(&new.id) || new.end < new.start || (new.end - new.start).num_days() > 400 {
             return no("Das Ende der Reise liegt vor dem Beginn oder zu weit danach.");
@@ -375,6 +397,7 @@ pub fn apply_trip(action: &Action, old: Option<&Trip>, actor: Actor, at: i64, pr
             Some(o) if closed(o) => return no("Die Reise ist geprüft und lässt sich nicht mehr ändern."),
             Some(o) => {
                 (t.person, t.created, t.rev, t.status, t.question, t.answer, t.deleted) = (o.person.clone(), o.created, o.rev, o.status, o.question.clone(), o.answer.clone(), None);
+                (t.reason, t.paid) = (o.reason.clone(), o.paid.clone());
                 let shown = |t: &Trip| [t.title.clone(), t.place.clone(), format::time(t.start), format::time(t.end), t.project.clone()];
                 for (what, (a, b)) in ["Reise", "Ort", "Beginn", "Ende", "Kunde oder Projekt"].into_iter().zip(shown(o).into_iter().zip(shown(&t))) {
                     if a != b {
@@ -387,6 +410,7 @@ pub fn apply_trip(action: &Action, old: Option<&Trip>, actor: Actor, at: i64, pr
             }
             None => {
                 (t.person, t.rev, t.status, t.question, t.answer, t.deleted) = (actor.person.into(), 0, Status::Open, String::new(), String::new(), None);
+                (t.reason, t.paid) = (String::new(), None);
                 if t.cost_center.is_empty() {
                     t.cost_center = preset_cost_center.into();
                 }
@@ -398,7 +422,7 @@ pub fn apply_trip(action: &Action, old: Option<&Trip>, actor: Actor, at: i64, pr
     let mut t = old.cloned().ok_or(Refusal(GONE.into()))?;
     match action {
         Action::DeleteTrip { .. } => {
-            if t.status.is_closed() {
+            if t.status.is_booked() {
                 return no("Geprüfte Reisen müssen aufbewahrt werden.");
             }
             if t.deleted.is_none() {
@@ -408,13 +432,16 @@ pub fn apply_trip(action: &Action, old: Option<&Trip>, actor: Actor, at: i64, pr
         }
         Action::SetTripStatus { status: to, text, .. } => {
             actor.must_be_admin()?;
+            may_leave(t.status, t.paid.is_some(), *to)?;
             match to {
                 Status::Reading => return no("Dieser Status wird automatisch gesetzt."),
                 Status::Question if text.trim().is_empty() || text.len() > MAX_TEXT => return no("Die Rückfrage ist leer oder zu lang."),
+                Status::Rejected if text.trim().is_empty() || text.len() > MAX_TEXT => return no("Der Grund fehlt oder ist zu lang."),
                 Status::Question => (t.question, t.answer) = (text.trim().into(), String::new()),
                 _ => {}
             }
-            log.push(LogLine::new("Status", status(t.status), if *to == Status::Question { format!("{}: {}", status(*to), t.question) } else { status(*to) }));
+            t.reason = if *to == Status::Rejected { text.trim().into() } else { String::new() };
+            log.push(LogLine::new("Status", status(t.status), with_text(*to, &t.question, &t.reason)));
             t.status = *to;
         }
         Action::AnswerTrip { text, .. } => {
@@ -430,7 +457,7 @@ pub fn apply_trip(action: &Action, old: Option<&Trip>, actor: Actor, at: i64, pr
 }
 
 impl Action {
-    /// The receipt or trip it is about.
+    /// The receipt, trip or payout it is about.
     pub fn target(&self) -> &str {
         match self {
             Action::Add(n) => &n.id,
@@ -445,11 +472,18 @@ impl Action {
             | Action::Answer { receipt, .. } => receipt,
             Action::PutTrip(t) => &t.id,
             Action::DeleteTrip { trip } | Action::SetTripStatus { trip, .. } | Action::AnswerTrip { trip, .. } => trip,
+            Action::Pay(p) => &p.id,
+            Action::Unpay { payout } => payout,
         }
     }
 
     pub fn is_trip(&self) -> bool {
         matches!(self, Action::PutTrip(_) | Action::DeleteTrip { .. } | Action::SetTripStatus { .. } | Action::AnswerTrip { .. })
+    }
+
+    /// About a whole payout: see [`crate::payout`].
+    pub fn is_payout(&self) -> bool {
+        matches!(self, Action::Pay(_) | Action::Unpay { .. })
     }
 
     /// The files it needs at the server.

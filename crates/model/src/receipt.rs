@@ -29,6 +29,10 @@ pub struct Receipt {
     /// What the admin wants to know, and what came back.
     pub question: String,
     pub answer: String,
+    /// Why it is [`Status::Rejected`].
+    pub reason: String,
+    /// The payout it was part of.
+    pub paid: Option<Paid>,
     /// When it was thrown away. Gone from every list, but not from the server at once.
     pub deleted: Option<i64>,
     /// Counts up with every change on the server.
@@ -46,10 +50,12 @@ pub enum Status {
     Question,
     Checked,
     Refunded,
+    /// Will not be paid, [`Receipt::reason`] says why.
+    Rejected,
 }
 
 impl Status {
-    pub const ALL: [Status; 5] = [Status::Reading, Status::Open, Status::Question, Status::Checked, Status::Refunded];
+    pub const ALL: [Status; 6] = [Status::Reading, Status::Open, Status::Question, Status::Checked, Status::Refunded, Status::Rejected];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -58,13 +64,36 @@ impl Status {
             Status::Question => "Rückfrage",
             Status::Checked => "Geprüft",
             Status::Refunded => "Erstattet",
+            Status::Rejected => "Abgelehnt",
         }
     }
 
     /// From here on the person can no longer change it.
     pub fn is_closed(self) -> bool {
+        matches!(self, Status::Checked | Status::Refunded | Status::Rejected)
+    }
+
+    /// Belongs to the books and has to be kept. What was rejected never got there.
+    pub fn is_booked(self) -> bool {
         matches!(self, Status::Checked | Status::Refunded)
     }
+
+    /// Nothing happens to it any more, unless an admin goes back a step.
+    pub fn is_settled(self) -> bool {
+        matches!(self, Status::Refunded | Status::Rejected)
+    }
+}
+
+/// Which payout something was part of, and with how much.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Paid {
+    /// Id of the [`crate::Payout`].
+    pub payout: String,
+    /// Seconds since 1970.
+    pub at: i64,
+    /// What was given for it then, whatever becomes of the rates later.
+    pub cents: Cents,
 }
 
 /// An original. It never changes: its name is the hash of its content.

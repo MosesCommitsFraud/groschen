@@ -1,6 +1,6 @@
 //! Trips and the allowances for them.
 
-use crate::receipt::{Cents, Status};
+use crate::receipt::{Cents, Paid, Status};
 use chrono::{NaiveDate, NaiveDateTime};
 use serde::{Deserialize, Serialize};
 
@@ -26,6 +26,10 @@ pub struct Trip {
     pub status: Status,
     pub question: String,
     pub answer: String,
+    /// Why it is [`Status::Rejected`].
+    pub reason: String,
+    /// The payout its allowance was part of. The receipts have their own.
+    pub paid: Option<Paid>,
     pub created: i64,
     pub deleted: Option<i64>,
     pub rev: u64,

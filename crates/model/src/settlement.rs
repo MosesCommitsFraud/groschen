@@ -49,9 +49,11 @@ pub fn settlements(trips: &[&Trip], receipts: &[&Receipt], rates: &[Rate], lists
 }
 
 fn settle(trip: &Trip, allowance: Allowance, receipts: &[&Receipt], lists: &Lists) -> Settlement {
-    let mut mine: Vec<&Receipt> = receipts.iter().copied().filter(|r| r.fields.trip == trip.id && r.person == trip.person && r.deleted.is_none()).collect();
+    let mut mine: Vec<&Receipt> = receipts.iter().copied().filter(|r| r.fields.trip == trip.id && r.person == trip.person && r.deleted.is_none() && r.status != Status::Rejected).collect();
     mine.sort_by_key(|r| (day_of(r), r.created, &r.id));
-    let mut s = Settlement { trip: trip.id.clone(), refund: allowance.total, open: if trip.status == Status::Refunded { 0 } else { allowance.total }, ..Default::default() };
+    // what was paid stays what it was
+    let granted = trip.paid.as_ref().map_or(allowance.total, |p| p.cents);
+    let mut s = Settlement { trip: trip.id.clone(), refund: granted, open: if trip.status == Status::Refunded { 0 } else { granted }, ..Default::default() };
     for r in &mine {
         s.receipts.push(r.id.clone());
         match r.euro() {

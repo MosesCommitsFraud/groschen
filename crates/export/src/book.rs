@@ -100,9 +100,10 @@ impl<'a> Book<'a> {
     pub fn new(s: &'a Selection) -> Self {
         let name_of = |id: &str| s.people.iter().find(|p| p.id == id).map(|p| p.name.trim()).filter(|n| !n.is_empty()).unwrap_or("Unbekannt").to_string();
         let cost_center = |id: &str| s.lists.cost_center(id).unwrap_or_default();
-        let mut trips: Vec<&Trip> = s.trips.iter().filter(|t| t.deleted.is_none()).collect();
+        let mut trips: Vec<&Trip> = s.trips.iter().filter(|t| t.deleted.is_none() && t.status != Status::Rejected).collect();
         trips.sort_by_cached_key(|t| (name_of(&t.person).to_lowercase(), t.person.clone(), t.start, t.id.clone()));
-        let mut receipts: Vec<&Receipt> = s.receipts.iter().filter(|r| r.deleted.is_none()).collect();
+        // what was rejected is no expense of the company
+        let mut receipts: Vec<&Receipt> = s.receipts.iter().filter(|r| r.deleted.is_none() && r.status != Status::Rejected).collect();
         receipts.sort_by_cached_key(|r| (name_of(&r.person).to_lowercase(), r.person.clone(), day_of(r), r.created, r.id.clone()));
 
         let settled = settlement::settlements(&trips, &receipts, &s.rates, &s.lists);
@@ -131,7 +132,7 @@ impl<'a> Book<'a> {
         }
         for t in &trips {
             let p = people.entry((t.person.to_lowercase(), &t.trip.person)).or_default();
-            let a = t.settlement.allowance.total;
+            let a = t.trip.paid.as_ref().map_or(t.settlement.allowance.total, |p| p.cents);
             p.allowance += a;
             p.refund += a;
             p.open += if t.trip.status == Status::Refunded { 0 } else { a };

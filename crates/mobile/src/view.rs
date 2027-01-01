@@ -26,6 +26,7 @@ pub enum Status {
     Question,
     Checked,
     Refunded,
+    Rejected,
 }
 
 #[uniffi::remote(Enum)]

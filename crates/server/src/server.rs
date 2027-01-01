@@ -221,6 +221,11 @@ impl Server {
                     s.is_admin(device)?;
                     code(s.company_code()?, true, 0)?
                 }
+                Admin::Invite { person, name } => {
+                    let (c, secs) = s.invite(device, person.as_deref(), &name)?;
+                    code(c, false, secs)?
+                }
+                Admin::Withdraw { person } => s.withdraw(device, &person).map(done)?,
             },
             Request::Watch | Request::Transcribe { .. } => return Err(Refused(ErrorCode::Internal, "answered elsewhere".into())),
         })

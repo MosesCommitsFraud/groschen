@@ -367,7 +367,8 @@ impl Desk {
             Status::Reading => return (Tone::Plain, "Wird gelesen"),
             Status::Question => return (Tone::Warn, "Rückfrage"),
             Status::Checked => return (Tone::Plain, "Geprüft"),
-            Status::Refunded => return (Tone::Good, "Erstattet"),
+            Status::Refunded => return (Tone::Good, "Ausgezahlt"),
+            Status::Rejected => return (Tone::Bad, "Abgelehnt"),
             Status::Open => {}
         }
         if r.is_to_fill() {
