@@ -298,7 +298,7 @@ fn title(r: &Receipt) -> String {
     }
 }
 
-fn row(s: &State, r: &Receipt) -> ReceiptRow {
+pub(crate) fn row(s: &State, r: &Receipt) -> ReceiptRow {
     let amount = r.fields.gross.map(|g| format::money(g, r.currency())).unwrap_or_default();
     ReceiptRow {
         id: r.id.clone(),

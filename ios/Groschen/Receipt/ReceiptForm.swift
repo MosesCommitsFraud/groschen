@@ -46,7 +46,7 @@ struct ReceiptForm: View {
     }
 }
 
-private struct FormGap: View {
+struct FormGap: View {
     var body: some View {
         Color.clear.frame(height: 30)
     }
@@ -55,14 +55,14 @@ private struct FormGap: View {
 /// One line per tax rate; a tap opens all of them.
 private struct TaxRows: View {
     let receipt: ReceiptInfo
-    @State private var isEditing = false
+    @State private var isEditing = Launch.opens("taxes")
 
     private var field: FieldInfo {
         FieldInfo(field: .taxes, label: "Steuer", text: "", raw: "", doubt: receipt.taxDoubt, source: nil)
     }
 
     var body: some View {
-        Button { isEditing = true } label: {
+        Tappable(isEnabled: !receipt.closed) { isEditing = true } label: {
             FieldRow(receipt: receipt, field: field) {
                 VStack(alignment: .trailing, spacing: 4) {
                     ForEach(Array(receipt.taxes.enumerated()), id: \.offset) { _, tax in
@@ -77,10 +77,7 @@ private struct TaxRows: View {
                     }
                 }
             }
-            .contentShape(.rect)
         }
-        .buttonStyle(.plain)
-        .disabled(receipt.closed)
         .sheet(isPresented: $isEditing) { TaxEditor(receipt: receipt) }
     }
 }
@@ -99,68 +96,18 @@ private struct CurrencyRow: View {
     }
 }
 
-/// Customers and projects are free text; what the admin keeps and what was used are suggestions.
 private struct ProjectRow: View {
+    @Environment(Store.self) private var store
     let receipt: ReceiptInfo
     let suggestions: [Choice]
-    @State private var isOpen = false
 
     var body: some View {
         let field = receipt.field(.project)
         FieldRow(receipt: receipt, field: field) {
-            Button { isOpen = true } label: { ChoiceLabel(text: field.text, isEditable: !receipt.closed) }
-                .buttonStyle(.plain)
-                .disabled(receipt.closed)
-                .accessibilityLabel(field.label)
-                .accessibilityValue(field.text)
-        }
-        .sheet(isPresented: $isOpen) { ProjectPicker(receipt: receipt.id, current: field.raw, suggestions: suggestions) }
-    }
-}
-
-private struct ProjectPicker: View {
-    @Environment(\.dismiss) private var dismiss
-    @Environment(Store.self) private var store
-    let receipt: String
-    let current: String
-    let suggestions: [Choice]
-    @State private var text = ""
-
-    var body: some View {
-        let wanted = text.trimmingCharacters(in: .whitespaces)
-        let fitting = suggestions.filter { wanted.isEmpty || $0.name.localizedStandardContains(wanted) }
-        NavigationStack {
-            List {
-                if !wanted.isEmpty, !suggestions.contains(where: { $0.name.caseInsensitiveCompare(wanted) == .orderedSame }) {
-                    Button("„\(wanted)“ verwenden") { choose(wanted) }
-                }
-                ForEach(fitting, id: \.id) { item in
-                    Button { choose(item.name) } label: {
-                        HStack {
-                            Text(item.name).foregroundStyle(.primary)
-                            Spacer()
-                            if item.name == current { Image(systemName: "checkmark").fontWeight(.semibold) }
-                        }
-                        .contentShape(.rect)
-                    }
-                    .foregroundStyle(.primary)
-                    .accessibilityAddTraits(item.name == current ? .isSelected : [])
-                }
-                if !current.isEmpty { Button("Keine Angabe") { choose("") } }
-            }
-            .listStyle(.plain)
-            .searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always), prompt: "Suchen oder neu eingeben")
-            .navigationTitle("Kunde oder Projekt")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark", role: .cancel) { dismiss() } }
+            ProjectButton(text: field.text, suggestions: suggestions, isEditable: !receipt.closed) { name in
+                store.attempt { try store.core.edit(receipt: receipt.id, values: [FieldText(field: .project, text: name)]) }
             }
         }
-        .presentationDetents([.medium, .large])
-    }
-
-    private func choose(_ name: String) {
-        if name == current || store.attempt({ try store.core.edit(receipt: receipt, values: [FieldText(field: .project, text: name)]) }) { dismiss() }
     }
 }
 

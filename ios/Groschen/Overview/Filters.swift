@@ -41,6 +41,21 @@ extension Date {
     }
 }
 
+extension Date {
+    /// "2027-01-13T07:30" as the clock on the wall shows it.
+    nonisolated var isoTime: String {
+        let c = Calendar(identifier: .gregorian).dateComponents([.hour, .minute], from: self)
+        return isoDay + String(format: "T%02d:%02d", c.hour ?? 0, c.minute ?? 0)
+    }
+
+    nonisolated init?(isoTime: String) {
+        let parts = isoTime.split(separator: "T"), time = (parts.last ?? "").split(separator: ":").compactMap { Int($0) }
+        guard parts.count == 2, time.count == 2, let day = Date(isoDay: String(parts[0])),
+              let d = Calendar(identifier: .gregorian).date(bySettingHour: time[0], minute: time[1], second: 0, of: day) else { return nil }
+        self = d
+    }
+}
+
 @Observable
 final class Filters {
     var search = ""
@@ -71,12 +86,14 @@ struct FilterBar: View {
     var body: some View {
         let choices = store.choices
         ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                FilterChip(title: "Status", value: $filters.status, options: Self.states)
-                FilterChip(title: "Zeitraum", value: $filters.period, options: Period.allCases.map { ($0, $0.label) })
-                FilterChip(title: "Kategorie", value: $filters.category, options: choices.categories.map { ($0.id, $0.name) })
-                if !choices.trips.isEmpty {
-                    FilterChip(title: "Reise", value: $filters.trip, options: choices.trips.map { ($0.id, $0.name) })
+            GlassEffectContainer(spacing: 4) {
+                HStack(spacing: 8) {
+                    FilterChip(title: "Status", value: $filters.status, options: Self.states)
+                    FilterChip(title: "Zeitraum", value: $filters.period, options: Period.allCases.map { ($0, $0.label) })
+                    FilterChip(title: "Kategorie", value: $filters.category, options: choices.categories.map { ($0.id, $0.name) })
+                    if !choices.trips.isEmpty {
+                        FilterChip(title: "Reise", value: $filters.trip, options: choices.trips.map { ($0.id, $0.name) })
+                    }
                 }
             }
             .padding(.horizontal, Metrics.margin)
@@ -104,7 +121,7 @@ private struct FilterChip<Value: Hashable>: View {
                 .foregroundStyle(chosen == nil ? AnyShapeStyle(.primary) : AnyShapeStyle(.onAccent))
                 .padding(.horizontal, 14)
                 .frame(minHeight: 36)
-                .background(chosen == nil ? AnyShapeStyle(Color.fill) : AnyShapeStyle(.tint), in: .capsule)
+                .glassEffect(chosen == nil ? .regular.interactive() : .regular.tint(.accentColor).interactive(), in: .capsule)
                 // 44 points to hit, without moving the chips apart
                 .padding(.vertical, 4)
                 .contentShape(.rect)

@@ -4,9 +4,10 @@ import SwiftUI
 struct ReceiptScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(Store.self) private var store
+    @Environment(Capture.self) private var capture
     let id: String
     @State private var shown: ShownPage?
-    @State private var showsHistory = false
+    @State private var showsHistory = Launch.opens("history")
     @Namespace private var pages
 
     var body: some View {
@@ -21,9 +22,20 @@ struct ReceiptScreen: View {
                 .padding(.bottom, 24)
             }
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle(receipt.statusLabel)
+            .navigationTitle("Beleg")
+            .navigationSubtitle(receipt.statusLabel)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                if !receipt.closed {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        // more for this receipt: another page, a file, or something said
+                        Menu("Ergänzen", systemImage: "plus") {
+                            ForEach([CaptureKind.photo, .file, .dictation]) { kind in
+                                Button(kind.label, systemImage: kind.icon) { capture.start(kind, for: id) }
+                            }
+                        }
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu("Mehr", systemImage: "ellipsis") {
                         ShareOriginals(files: receipt.files)
@@ -40,10 +52,15 @@ struct ReceiptScreen: View {
                     }
                 }
             }
+            .safeAreaBar(edge: .bottom) {
+                if capture.dictation.isActive { DictationBar(dictation: capture.dictation) }
+            }
             .fullScreenCover(item: $shown) { page in
                 PageViewer(pages: receipt.files.flatMap(\.pictures), start: page.id)
                     .navigationTransition(.zoom(sourceID: page.id, in: pages))
             }
+            .onAppear { if Launch.opens("pages") { shown = receipt.files.flatMap(\.pictures).first.map(ShownPage.init) } }
+            .defaultScrollAnchor(Launch.opens("end") ? .bottom : nil)
             .sheet(isPresented: $showsHistory) { HistorySheet(id: id) }
         } else {
             ContentUnavailableView("Diesen Beleg gibt es nicht mehr.", systemImage: "doc")
@@ -122,12 +139,13 @@ private struct ReceiptHead: View {
 
 /// What the admin asks, what is odd, and why it is not read yet.
 private struct ReceiptNotes: View {
+    @Environment(Store.self) private var store
     let receipt: ReceiptInfo
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if receipt.status == .question {
-                QuestionNote(id: receipt.id, question: receipt.question)
+                QuestionNote(question: receipt.question) { text in store.attempt { try store.core.answer(receipt: receipt.id, text: text) } }
             } else if !receipt.answer.isEmpty {
                 NoteText(text: receipt.question, detail: receipt.answer)
             }
@@ -150,7 +168,7 @@ private struct ReceiptNotes: View {
     }
 }
 
-private struct NoteText: View {
+struct NoteText: View {
     let text: String
     let detail: String?
 
@@ -165,10 +183,9 @@ private struct NoteText: View {
     }
 }
 
-private struct QuestionNote: View {
-    @Environment(Store.self) private var store
-    let id: String
+struct QuestionNote: View {
     let question: String
+    let reply: (String) -> Void
     @State private var answer = ""
 
     var body: some View {
@@ -183,7 +200,7 @@ private struct QuestionNote: View {
                     .background(Color(uiColor: .systemBackground), in: .rect(cornerRadius: 20))
                 Button("Antworten", systemImage: "arrow.up") {
                     Keyboard.close()
-                    store.attempt { try store.core.answer(receipt: id, text: answer) }
+                    reply(answer)
                 }
                 .labelStyle(.iconOnly)
                 .fontWeight(.semibold)
@@ -261,7 +278,7 @@ private struct HistorySheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark", role: .cancel) { dismiss() } }
             }
         }
-        .presentationDetents([.medium, .large])
+        .calmSheet([.medium, .large])
         .task {
             do { lines = try await store.core.history(id: id) } catch { problem = message(of: error) }
         }

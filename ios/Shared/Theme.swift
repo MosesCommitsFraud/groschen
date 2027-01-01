@@ -24,7 +24,7 @@ extension ShapeStyle where Self == Color {
     static var onAccent: Color { .onAccent }
 }
 
-enum Metrics {
+nonisolated enum Metrics {
     /// From the edge of the screen to the text, everywhere.
     static let margin: CGFloat = 20
     /// Round glass buttons and the fields beside them.
@@ -39,9 +39,9 @@ struct Hairline: View {
     }
 }
 
-enum Keyboard {
-    /// Whichever field has the keyboard gives it back.
-    static func close() {
-        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+extension View {
+    /// A sheet that is paper, not glass: its controls are glass already, and what lies beneath would shine through the text.
+    func calmSheet(_ heights: Set<PresentationDetent>) -> some View {
+        presentationDetents(heights).presentationBackground(Color(uiColor: .systemBackground))
     }
 }

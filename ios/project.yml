@@ -16,20 +16,29 @@ settings:
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     TARGETED_DEVICE_FAMILY: "1"
     # The version follows Cargo.toml. The build number goes up by one with every merged state.
-    MARKETING_VERSION: "0.1.5"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "0.1.7"
+    CURRENT_PROJECT_VERSION: "2"
 packages:
   # the Rust core. The scheme below builds it; run ios/build-core.sh once before opening the project for the first time
   GroschenCore:
     path: GroschenCore
+  # from a shot to a page, without any surface; tested with `swift test`
+  GroschenScan:
+    path: GroschenScan
 targets:
   Groschen:
     type: application
     platform: iOS
     sources:
       - path: Groschen
+      - path: Shared
+      - path: Quick
     dependencies:
+      - target: GroschenShare
+      - target: GroschenWidget
       - package: GroschenCore
+      - package: GroschenScan
+        products: [GroschenScan, GroschenStage]
     preBuildScripts:
       - name: Rust core is up to date
         basedOnDependencyAnalysis: false
@@ -51,14 +60,98 @@ targets:
         CFBundleDisplayName: Groschen
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        GroschenAppGroup: $(GROSCHEN_APP_GROUP)
+        NSCameraUsageDescription: Die Kamera nimmt deine Belege auf.
+        NSFaceIDUsageDescription: Damit nur du deine Ausgaben siehst.
+        CFBundleURLTypes:
+          - CFBundleURLName: $(GROSCHEN_BUNDLE_ID)
+            CFBundleURLSchemes: [groschen]
+        NSMicrophoneUsageDescription: Das Mikrofon hört zu, wenn du eine Ausgabe diktierst.
+        BGTaskSchedulerPermittedIdentifiers: [$(GROSCHEN_BUNDLE_ID).refresh, $(GROSCHEN_BUNDLE_ID).send]
+        UIBackgroundModes: [fetch, processing]
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
+    entitlements:
+      path: Groschen/Groschen.entitlements
+      properties:
+        # the inbox that the share extension fills
+        com.apple.security.application-groups: [$(GROSCHEN_APP_GROUP)]
+  GroschenShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Share
+      - path: Shared
+      - path: Groschen/Resources/Assets.xcassets
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(GROSCHEN_BUNDLE_ID).share
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    info:
+      path: Share/Info.plist
+      properties:
+        CFBundleDisplayName: Groschen
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        GroschenAppGroup: $(GROSCHEN_APP_GROUP)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: ShareController
+          NSExtensionAttributes:
+            # as soon as there is a picture, a PDF or XML among up to 20 files
+            NSExtensionActivationRule: >-
+              SUBQUERY(extensionItems, $item, SUBQUERY($item.attachments, $file,
+              ANY $file.registeredTypeIdentifiers UTI-CONFORMS-TO "public.image"
+              OR ANY $file.registeredTypeIdentifiers UTI-CONFORMS-TO "com.adobe.pdf"
+              OR ANY $file.registeredTypeIdentifiers UTI-CONFORMS-TO "public.xml").@count >= 1
+              AND $item.attachments.@count <= 20).@count >= 1
+    entitlements:
+      path: Share/Share.entitlements
+      properties:
+        com.apple.security.application-groups: [$(GROSCHEN_APP_GROUP)]
+  GroschenWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widget
+      - path: Quick
+      - path: Shared/Theme.swift
+      - path: Groschen/Resources/Assets.xcassets
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(GROSCHEN_BUNDLE_ID).widget
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Groschen
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        GroschenAppGroup: $(GROSCHEN_APP_GROUP)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Widget/Widget.entitlements
+      properties:
+        com.apple.security.application-groups: [$(GROSCHEN_APP_GROUP)]
+  GroschenTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: GroschenTests
+    dependencies:
+      - target: Groschen
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(GROSCHEN_BUNDLE_ID).tests
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
   Groschen:
     build:
       targets:
         Groschen: all
+        GroschenTests: [test]
       preActions:
         # Builds what has changed in crates/: for the simulator only the quick one.
         - name: Rust core
@@ -74,5 +167,8 @@ schemes:
             exit 1
     run:
       config: Debug
+    test:
+      config: Debug
+      targets: [GroschenTests]
     archive:
       config: Release

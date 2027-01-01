@@ -1,6 +1,6 @@
 //! The preview through the same functions the app calls.
 
-use groschen_mobile::{Core, Field, FieldText, NewFile, Observer, Query, Secrets, Status, TaxEntry};
+use groschen_mobile::{Core, DayDraft, Field, FieldText, NewFile, Observer, Query, Secrets, Status, TaxEntry};
 use std::sync::Arc;
 
 struct Nobody;
@@ -87,4 +87,49 @@ fn something_shared_arrives_once() {
     std::fs::write(&path, b"MZ").unwrap();
     let odd = vec![NewFile { name: "setup.exe".into(), path: path.to_string_lossy().into(), ..Default::default() }];
     assert!(core.add(core.new_id(), 1_800_000_000, odd, String::new(), vec![]).is_err());
+}
+
+#[test]
+fn trips_are_worth_what_the_tax_office_accepts() {
+    let (_dir, core) = open();
+    let row = core.trips().remove(0);
+    assert_eq!(row.period, "13. bis 15. Januar");
+    let t = core.trip(&row.id).unwrap();
+    // 14 + (28 - 5.60) + (14 - 5.60): breakfast was part of the hotel
+    assert_eq!((t.allowance.as_str(), t.days.len()), ("44,80\u{a0}€", 3));
+    assert_eq!((t.days[1].reduction.as_str(), t.days[1].total.as_str()), ("−5,60\u{a0}€", "22,40\u{a0}€"));
+    assert!(!t.receipts.is_empty());
+
+    // tried out before it is stored
+    let mut d = t.draft.clone();
+    d.days.push(DayDraft { date: "2027-01-13".into(), breakfast: false, lunch: false, dinner: true, flat_night: false, rate: None });
+    assert_eq!(core.look_at_trip(d.clone()).unwrap().allowance, "33,60\u{a0}€");
+    assert_eq!(core.trip(&row.id).unwrap().allowance, t.allowance);
+    core.put_trip(d.clone()).unwrap();
+    assert_eq!(core.trip(&row.id).unwrap().allowance, "33,60\u{a0}€");
+
+    // one day shorter: what was said about the last day goes with it
+    d.end = "2027-01-14T20:00".into();
+    assert_eq!(core.look_at_trip(d.clone()).unwrap().draft.days.len(), 2);
+    d.end = "2027-01-12T20:00".into();
+    assert!(core.look_at_trip(d.clone()).is_err() && core.put_trip(d).is_err());
+
+    core.delete_trip(row.id.clone()).unwrap();
+    assert!(core.trip(&row.id).is_none());
+    core.put_trip(t.draft.clone()).unwrap();
+    assert_eq!(core.trip(&row.id).unwrap().allowance, t.allowance);
+}
+
+#[test]
+fn a_new_trip() {
+    let (_dir, core) = open();
+    let n = core.trips().len();
+    let mut d = core.new_trip();
+    assert_eq!(core.look_at_trip(d.clone()).unwrap().allowance, "14,00\u{a0}€");
+    (d.title, d.rate) = ("Werksbesuch".into(), "FR".into());
+    core.put_trip(d.clone()).unwrap();
+    assert_eq!(core.trips().len(), n + 1);
+    let t = core.trip(&d.id).unwrap();
+    assert!(t.rate_name == "Frankreich" && t.days[0].place == "Frankreich" && !t.closed);
+    assert!(core.places()[0].name == "Deutschland" && core.choices().trips.iter().any(|c| c.id == d.id));
 }
