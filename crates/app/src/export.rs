@@ -9,7 +9,7 @@ use crate::trips::labelled;
 use crate::ui::*;
 use chrono::NaiveDate;
 use futures::StreamExt as _;
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use groschen_export::{Kind as Form, Progress, Report, Selection};
@@ -192,7 +192,7 @@ impl Desk {
         let open = receipts.iter().filter(|r| !r.status.is_closed()).count();
         let input = |id: &'static str, label: &'static str, s: &Entity<InputState>, cx: &App| {
             let on = s.read(cx).focus_handle(cx).is_focused(window);
-            labelled(label, field_shell(id, on, false, cx).child(div().flex_1().min_w_0().child(Input::new(s).appearance(false).px_0().body().aria_label(label))), cx)
+            labelled(label, field_shell(id, on, false, cx).child(div().flex_1().min_w_0().child(input(s).appearance(false).px_0().body().aria_label(label))), cx)
         };
         let foot = || div().flex().items_center().justify_end().gap(px(8.)).pt(px(8.));
         let quit = |text: &'static str, cx: &mut Context<Self>| button("export-leave", Kind::Quiet, cx).child(text).on_click(cx.listener(|this, _, w, cx| this.leave_export(w, cx)));

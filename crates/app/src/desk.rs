@@ -622,13 +622,13 @@ impl Desk {
             .window_control_area(WindowControlArea::Drag)
             .when(mac, |d| d.on_click_bar())
             .pl(px(if mac && !window.is_fullscreen() { 84. } else { EDGE }))
-            .when(!mac, |d| d.child(img("app/icon-small.svg").size(px(18.)).flex_shrink_0()).child(div().strong().child("Groschen")))
+            .when(!mac, |d| d.child(img("app/icon-small.svg").size(px(18.)).flex_shrink_0()).when(!narrow, |d| d.child(div().strong().child("Groschen"))))
             .when(self.state.standing == Standing::Ready, |d| d.child(self.tabs(narrow, cx)))
             .child(div().flex_1().h_full())
             .when_some(if let crate::update::Update::Ready(o, _) = &self.update { Some(o.version.clone()) } else { None }, |d, v| {
                 d.child(button("update", Kind::Quiet, cx).occlude().text_color(t.accent).child(icon("arrow-circle-up")).when(!narrow, |b| b.child("Aktualisieren")).tip(format!("Version {v} ist da. Groschen startet dafür kurz neu.")).on_click(cx.listener(|this, _, w, cx| this.install_update(w, cx))))
             })
-            .when(offline, |d| d.child(div().id("offline").occlude().flex().items_center().gap(px(6.)).text_color(t.muted).child(icon("cloud-slash")).child("Offline").tip("Änderungen werden übertragen, sobald der Server erreichbar ist")))
+            .when(offline, |d| d.child(div().id("offline").occlude().flex().items_center().gap(px(6.)).text_color(t.muted).child(icon("cloud-slash")).when(!narrow, |d| d.child("Offline")).tip("Änderungen werden übertragen, sobald der Server erreichbar ist")))
             .when(self.preparing > 0, |d| d.child(div().flex().items_center().gap(px(6.)).text_color(t.muted).child(spinner(16., t.muted)).child(if self.preparing == 1 { "Datei wird vorbereitet".to_string() } else { format!("{} Dateien werden vorbereitet", self.preparing) })))
             .when(self.state.standing == Standing::Ready, |d| {
                 d.when(everybody && !narrow, |d| {

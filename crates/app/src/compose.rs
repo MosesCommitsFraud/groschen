@@ -4,7 +4,7 @@ use crate::desk::Desk;
 use crate::record::{LONGEST, Recorder};
 use crate::theme::{EDGE, Look as _, TITLE_BAR, Type as _, alpha};
 use crate::ui::*;
-use gpui_kit::component::input::{InputEvent, Textarea, TextareaState};
+use gpui_kit::component::input::{InputEvent, TextareaState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use groschen_model::{Action, Status};
@@ -305,7 +305,7 @@ impl Desk {
                         .p(px(EDGE))
                         .gap(px(12.))
                         .child(div().title().child(title))
-                        .child(field_shell("compose-text", on, false, cx).h_auto().py(px(6.)).child(div().flex_1().min_w_0().child(Textarea::new(&c.text).appearance(false).readonly(live || c.busy).p_0().body())))
+                        .child(field_shell("compose-text", on, false, cx).h_auto().py(px(6.)).child(div().flex_1().min_w_0().child(textarea(&c.text).appearance(false).readonly(live || c.busy).p_0().body())))
                         .when_some(c.problem.clone(), |d, p| d.child(div().text_color(t.danger).child(p)))
                         .child(
                             div()

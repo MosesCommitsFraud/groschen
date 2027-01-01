@@ -5,7 +5,7 @@ use crate::popup::Choice;
 use crate::theme::{BAR, EDGE, Look as _, Type as _};
 use crate::trips::labelled;
 use crate::ui::*;
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use groschen_client::link::proto::{Admin, Device, DeviceKind, PersonDevices};
@@ -315,7 +315,7 @@ impl Desk {
             .px(px(EDGE))
             .py(px(14.))
             .max_w(WIDTH)
-            .child(labelled("Name", field_shell("person-name", on, false, cx).child(div().flex_1().min_w_0().child(Input::new(&self.people.name).appearance(false).px_0().body().aria_label("Name"))), cx))
+            .child(labelled("Name", field_shell("person-name", on, false, cx).child(div().flex_1().min_w_0().child(input(&self.people.name).appearance(false).px_0().body().aria_label("Name"))), cx))
             .child(labelled(
                 "Kostenstelle",
                 self.select_field(

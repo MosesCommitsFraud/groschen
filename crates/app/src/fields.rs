@@ -6,7 +6,7 @@ use crate::popup::Choice;
 use crate::theme::{BAR, CONTROL, EDGE, Look as _, Type as _};
 use crate::ui::*;
 use chrono::{Datelike, NaiveDate};
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use groschen_client::link::proto::LogEntry;
@@ -380,7 +380,7 @@ impl Desk {
                         let same = r.get(field);
                         d.child(
                             div().flex().items_center().gap(px(8.)).pt(px(3.)).pl(px(10.)).small().text_color(t.warn).child(div().flex_1().min_w_0().child(why)).when(self.may_edit(r), |d| {
-                                d.child(div().id(SharedString::from(format!("right-{field:?}"))).px(px(4.)).strong().cursor_pointer().tab_index(0).rounded(px(3.)).focus_visible(|s| s.bg(t.warn_soft)).hover(|s| s.underline()).child("Stimmt").role(Role::Button).on_click(cx.listener(move |this, _, _, cx| this.change(same.clone(), cx))))
+                                d.child(div().id(SharedString::from(format!("right-{field:?}"))).pl(px(4.)).pr(px(10.)).strong().cursor_pointer().tab_index(0).rounded(px(3.)).focus_visible(|s| s.bg(t.warn_soft)).hover(|s| s.underline()).child("Stimmt").role(Role::Button).on_click(cx.listener(move |this, _, _, cx| this.change(same.clone(), cx))))
                             }),
                         )
                     }),
@@ -401,7 +401,7 @@ impl Desk {
         let shell = field_shell(SharedString::from(format!("field-{field:?}")), focused, Self::doubtful(r, field), cx);
         let date = field == Field::Date;
         let amount = matches!(field, Field::Tip | Field::Euro);
-        let input = div().flex_1().min_w_0().digits().child(Input::new(i).appearance(false).px_0().body().when(amount, |i| i.text_right()).aria_label(field.label()));
+        let input = div().flex_1().min_w_0().digits().child(input(i).appearance(false).px_0().body().when(amount, |i| i.text_right()).aria_label(field.label()));
         shell
             .relative()
             .child(self.anchor(format!("field-{field:?}")))
@@ -467,7 +467,7 @@ impl Desk {
                 div()
                     .flex()
                     .gap(px(6.))
-                    .child(field_shell("field-Gross", focused, Self::doubtful(r, Field::Gross), cx).flex_1().h(px(44.)).child(div().flex_1().min_w_0().digits().child(Input::new(i).appearance(false).h(px(40.)).px_0().figure().aria_label("Betrag"))))
+                    .child(field_shell("field-Gross", focused, Self::doubtful(r, Field::Gross), cx).flex_1().h(px(44.)).child(div().flex_1().min_w_0().digits().child(input(i).appearance(false).h(px(40.)).px_0().figure().aria_label("Betrag"))))
                     .child(div().w(px(84.)).child(self.picker(r, Field::Currency, window, cx))),
             )
             .when_some(wrong, |d, w| d.child(div().pl(px(10.)).small().text_color(t.danger).child(w)))
@@ -493,7 +493,7 @@ impl Desk {
             let key = format!("tax-{i}");
             let input = |id: &str, state: &Entity<InputState>, label: &'static str| {
                 let on = state.read(cx).focus_handle(cx).is_focused(window);
-                field_shell(SharedString::from(format!("{id}-{i}")), on, Self::doubtful(r, Field::Taxes), cx).flex_1().child(div().flex_1().min_w_0().digits().child(Input::new(state).appearance(false).px_0().body().text_right().aria_label(label)))
+                field_shell(SharedString::from(format!("{id}-{i}")), on, Self::doubtful(r, Field::Taxes), cx).flex_1().child(div().flex_1().min_w_0().digits().child(input(state).appearance(false).px_0().body().text_right().aria_label(label)))
             };
             let (net, amount) = (input("net", &row.net, "Netto"), input("tax", &row.tax, "Steuer"));
             d = d.child(
@@ -646,7 +646,7 @@ impl Desk {
                                 div()
                                     .flex()
                                     .gap(px(6.))
-                                    .child(field_shell("answer", on, false, cx).flex_1().child(div().flex_1().min_w_0().child(Input::new(&self.form.answer).appearance(false).px_0().body())))
+                                    .child(field_shell("answer", on, false, cx).flex_1().child(div().flex_1().min_w_0().child(input(&self.form.answer).appearance(false).px_0().body())))
                                     .child(button("send-answer", Kind::Primary, cx).child("Antworten").on_click(cx.listener(|this, _, w, cx| this.send_answer(w, cx)))),
                             )
                         }),

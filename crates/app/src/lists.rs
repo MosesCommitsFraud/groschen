@@ -4,7 +4,7 @@
 use crate::desk::{Desk, Room, room};
 use crate::theme::{BAR, EDGE, Look as _, Type as _};
 use crate::ui::*;
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use groschen_client::link::proto::Admin;
@@ -210,7 +210,7 @@ impl Desk {
             let (id, back, fresh) = (r.entry.id.clone(), r.entry.retired, r.entry.id.is_empty());
             let shell = |id: &'static str, s: &Entity<InputState>, cx: &App| {
                 let on = s.read(cx).focus_handle(cx).is_focused(window);
-                field_shell((id, i), on, false, cx).child(div().flex_1().min_w_0().child(Input::new(s).appearance(false).px_0().body().when(back, |i| i.text_color(t.muted))))
+                field_shell((id, i), on, false, cx).child(div().flex_1().min_w_0().child(input(s).appearance(false).px_0().body().when(back, |i| i.text_color(t.muted))))
             };
             let turn = icon_button(("retire", i), if back { "arrow-counter-clockwise" } else { "x" }, if back { "Wieder anbieten" } else { "Nicht mehr anbieten" }, cx).when(!back, |b| b.opacity(0.).group_hover("entry", |s| s.opacity(1.)).focus_visible(|s| s.opacity(1.).border_color(t.accent))).on_click(cx.listener(move |this, _, w, cx| this.retire(&id, !back, w, cx)));
             div().when(Some(i) == first_retired, |d| d.child(div().pt(px(20.)).pb(px(8.)).text_color(t.muted).child("Nicht mehr angeboten"))).child(

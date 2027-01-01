@@ -6,7 +6,6 @@ use crate::popup::Choice;
 use crate::theme::{BAR, CONTROL, EDGE, Look as _, Type as _, alpha};
 use crate::ui::*;
 use chrono::{Datelike, Months, NaiveDate};
-use gpui_kit::component::input::Input;
 use gpui_kit::component::{VirtualListScrollHandle, v_virtual_list};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -390,7 +389,7 @@ impl Desk {
                     .flex_1()
                     .max_w(px(420.))
                     .child(icon("magnifying-glass").text_color(t.muted))
-                    .child(div().flex_1().min_w_0().child(Input::new(&self.search).appearance(false).px_0().body()))
+                    .child(div().flex_1().min_w_0().child(input(&self.search).appearance(false).px_0().body()))
                     .when(searching, |d| d.child(div().id("clear-search").cursor_pointer().text_color(t.muted).child(icon("x").size(px(14.))).on_click(cx.listener(|this, _, w, cx| this.clear_search(w, cx))))),
             )
             .child(div().flex_1().max_w(px(if wide { 10_000. } else { 0. })))

@@ -163,3 +163,17 @@ pub fn segments(id: &'static str, labels: &[&'static str], on: usize, pick: impl
     }))
 }
 
+
+/// What a right click in a field offers. The kit's own menu does not speak German.
+fn edit_menu(menu: component::native_menu::NativeMenu, _: &mut Window, _: &mut App) -> component::native_menu::NativeMenu {
+    use component::input::{Copy, Cut, Paste, SelectAll};
+    menu.menu("Ausschneiden", Box::new(Cut)).menu("Kopieren", Box::new(Copy)).menu("Einfügen", Box::new(Paste)).separator().menu("Alles auswählen", Box::new(SelectAll))
+}
+
+pub fn input(s: &Entity<component::input::InputState>) -> component::input::Input {
+    component::input::Input::new(s).context_menu(edit_menu)
+}
+
+pub fn textarea(s: &Entity<component::input::TextareaState>) -> component::input::Textarea {
+    component::input::Textarea::new(s).context_menu(edit_menu)
+}

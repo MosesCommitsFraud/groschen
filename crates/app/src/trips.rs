@@ -8,7 +8,7 @@ use crate::popup::Choice;
 use crate::theme::{BAR, EDGE, Look as _, Type as _};
 use crate::ui::*;
 use chrono::{Days, NaiveDate, NaiveDateTime, NaiveTime};
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use groschen_model::allowance::{Class, AllowanceDay};
@@ -436,7 +436,7 @@ impl Desk {
         let i = &self.trips.inputs[&f];
         let on = i.read(cx).focus_handle(cx).is_focused(window);
         let (day, key) = (matches!(f, Typed::StartDay | Typed::EndDay), SharedString::from(format!("trip-{f:?}")));
-        d.child(field_shell(key.clone(), on, false, cx).relative().child(self.anchor(key.clone())).child(div().flex_1().min_w_0().digits().child(Input::new(i).appearance(false).px_0().body().aria_label(label))).when(day, |d| {
+        d.child(field_shell(key.clone(), on, false, cx).relative().child(self.anchor(key.clone())).child(div().flex_1().min_w_0().digits().child(input(i).appearance(false).px_0().body().aria_label(label))).when(day, |d| {
             let now = if f == Typed::StartDay { trip.start } else { trip.end }.date();
             d.child(div().id("calendar").role(Role::Button).aria_label("Kalender").occlude().cursor_pointer().text_color(cx.look().muted).child(icon("calendar-blank")).on_click(cx.listener(move |this, _, w, cx| {
                 this.pick_date(key.clone(), Some(now), move |this, day, w, cx| {
@@ -564,7 +564,7 @@ impl Desk {
                         div()
                             .flex()
                             .gap(px(6.))
-                            .child(field_shell("trip-answer", on, false, cx).flex_1().child(div().flex_1().min_w_0().child(Input::new(&self.trips.answer).appearance(false).px_0().body())))
+                            .child(field_shell("trip-answer", on, false, cx).flex_1().child(div().flex_1().min_w_0().child(input(&self.trips.answer).appearance(false).px_0().body())))
                             .child(button("send-trip-answer", Kind::Primary, cx).child("Antworten").on_click(cx.listener(|this, _, w, cx| this.answer_trip(w, cx)))),
                     )
                 }),

@@ -5,7 +5,7 @@ use crate::desk::Desk;
 use crate::theme::{CONTROL, Look as _, RADIUS, Type as _};
 use crate::ui::*;
 use chrono::{Datelike, Days, Months, NaiveDate};
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use groschen_model::format;
@@ -272,7 +272,7 @@ impl Desk {
         floating(cx)
             .min_w(width)
             .max_w(px(420.))
-            .when_some(query, |d, q| d.child(div().flex().h(px(38.)).px(px(12.)).gap(px(8.)).items_center().border_b_1().border_color(t.line).child(icon("magnifying-glass").text_color(t.faint)).child(div().flex_1().min_w_0().child(Input::new(q).appearance(false).px_0().body()))))
+            .when_some(query, |d, q| d.child(div().flex().h(px(38.)).px(px(12.)).gap(px(8.)).items_center().border_b_1().border_color(t.line).child(icon("magnifying-glass").text_color(t.faint)).child(div().flex_1().min_w_0().child(input(q).appearance(false).px_0().body()))))
             .child(div().id("choices").p(px(4.)).flex().flex_col().max_h(px(320.)).overflow_y_scroll().track_scroll(&p.scroll).children(rows).when(none, |d| d.child(div().px(px(8.)).py(px(6.)).text_color(t.muted).child("Nichts gefunden"))))
     }
 
