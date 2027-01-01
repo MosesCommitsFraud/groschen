@@ -4,12 +4,13 @@
 In the folder: output.log as it is written, machine.log with the load every half minute, and samples of the app once
 nothing has moved for two minutes. The most important part goes to the console too. After five minutes, or at the end of
 the time, everything is stopped here, the simulator first of all: it can keep these small machines so busy that nothing
-after it gets on, not even the upload."""
+after it gets on, not even the upload. The result is 75 if it was stopped before anything of the app or a test had run."""
 import os, pathlib, re, signal, subprocess, sys, threading, time
 
 folder, minutes, command = pathlib.Path(sys.argv[1]), float(sys.argv[2]), sys.argv[3:]
 folder.mkdir(parents=True, exist_ok=True)
 SHOWN = re.compile(r"error:|Test |Suite |Expectation|recorded|Executed|\*\* |Test Case")
+STARTED = re.compile(r"Test run started|Test Case .* started|Test Suite .* started|[◇✔✘]")
 OURS = re.compile(r"/(Groschen|GroschenUITests-Runner)\.app/(Groschen|GroschenUITests-Runner)$")
 
 
@@ -44,16 +45,23 @@ def stop():
         pass
     if os.environ.get("CI"):
         # not by way of simctl, which needs a service that may not answer either
-        ask("sudo", "-n", "pkill", "-9", "-f", "[C]oreSimulator", wait=60)
+        for _ in range(5):
+            ask("sudo", "-n", "pkill", "-9", "-f", "[C]oreSimulator", wait=60)
+            time.sleep(3)
+            if not ask("pgrep", "-f", "[C]oreSimulator/Volumes"):
+                break
 
 
 def take_samples():
     stamp = time.strftime("%H%M%S")
-    processes = ask("ps", "-Ao", "pid=,stat=,etime=,%cpu=,comm=")
+    global ours
+    processes = ask("ps", "-Ao", "pid=,stat=,etime=,%cpu=,comm=", wait=60)
     (folder / f"processes-{stamp}.txt").write_text(processes)
     for line in processes.splitlines():
-        pid, *_, path = line.split(None, 4)
+        # a machine that is too busy gives no list, only the reason
+        pid, *_, path = line.split(None, 4) if line.strip()[:1].isdigit() else ("", "")
         if OURS.search(path):
+            ours = True
             file = folder / f"sample-{stamp}-{pathlib.Path(path).name}-{pid}.txt"
             ask("sample", pid, "2", "-mayDie", "-file", str(file), wait=40)
             if file.exists():
@@ -68,7 +76,7 @@ if os.environ.get("CI"):
     ask("sudo", "-n", "renice", "-n", "-20", "-p", str(os.getpid()))
 threading.Thread(target=watch_machine, daemon=True).start()
 start = moved = last = time.monotonic()
-sampled, why, rest = False, None, ""
+sampled, why, rest, ours = False, None, "", False
 while True:
     code = run.poll()
     new = reading.read()
@@ -80,10 +88,13 @@ while True:
         moved, sampled = now, False
         *lines, rest = (rest + new).split("\n")
         for line in lines:
+            ours = ours or bool(STARTED.search(line))
             if SHOWN.search(line):
                 print(line[:400], flush=True)
     if code is not None:
-        stop()
+        # the start of a simulator is no use without the simulator
+        if code or "bootstatus" not in command:
+            stop()
         sys.exit(code)
     if now - moved > 300:
         why = "nothing has moved for five minutes"
@@ -92,11 +103,11 @@ while True:
     if why or now - moved > 120 and not sampled:
         print(f"error: {why}" if why else "nothing has moved for two minutes", flush=True)
         print("last output: " + (folder / "output.log").read_text(errors="replace")[-600:], flush=True)
-        if not sampled:
+        if why or not sampled:
             print(ask("top", "-l", "2", "-s", "2", "-n", "14", "-o", "cpu", "-stats", "pid,command,cpu,mem,state")[-1600:], flush=True)
             take_samples()
         sampled, last = True, time.monotonic()
     if why:
         stop()
-        sys.exit(1)
+        sys.exit(1 if ours else 75)
     time.sleep(2)

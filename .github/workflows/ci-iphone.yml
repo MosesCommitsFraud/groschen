@@ -44,13 +44,17 @@ jobs:
       - name: Test finding and reading pages
         working-directory: ios/GroschenScan
         run: swift test --scratch-path ../build/scan
-      - name: Test in the simulator
-        timeout-minutes: 20
+      # first everything that is built: a simulator that is starting leaves no cores for it
+      - name: Build for simulator and iPhone
         working-directory: ios
         run: |
-          device=$(xcrun simctl list devices available | grep -m1 -oE "iPhone [^(]+\([0-9A-F-]{36}\)" | grep -oE "[0-9A-F-]{36}")
-          ./watched.py build/app-tests 14 xcodebuild test -parallel-testing-enabled NO -collect-test-diagnostics never -project Groschen.xcodeproj -scheme Groschen -derivedDataPath build/dd \
-            -destination "id=$device" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO
+          xcodebuild build-for-testing -quiet -project Groschen.xcodeproj -scheme Groschen -derivedDataPath build/dd \
+            -destination "generic/platform=iOS Simulator" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO
+          xcodebuild build -quiet -project Groschen.xcodeproj -scheme Groschen -derivedDataPath build/dd -configuration Release \
+            -destination "generic/platform=iOS" CODE_SIGNING_ALLOWED=NO
+      - name: Test in the simulator
+        timeout-minutes: 45 # it ends by itself long before
+        run: ios/ci-test.sh build/app-tests 9 Groschen
       - uses: actions/upload-artifact@v4
         if: always()
         timeout-minutes: 5
@@ -58,19 +62,12 @@ jobs:
           name: app-tests
           path: ios/build/app-tests
           retention-days: 14
-      - name: Build for simulator and iPhone
-        working-directory: ios
-        run: |
-          xcodebuild build -quiet -project Groschen.xcodeproj -scheme Groschen -derivedDataPath build/dd \
-            -destination "generic/platform=iOS Simulator" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO
-          xcodebuild build -quiet -project Groschen.xcodeproj -scheme Groschen -derivedDataPath build/dd -configuration Release \
-            -destination "generic/platform=iOS" CODE_SIGNING_ALLOWED=NO
 
   # with a finger through the preview; the pictures are kept to be looked at
   walk:
     name: iPhone-Bedienung
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -89,22 +86,12 @@ jobs:
         run: |
           xcodebuild build-for-testing -quiet -project Groschen.xcodeproj -scheme Bedienung -derivedDataPath build/dd \
             -destination "generic/platform=iOS Simulator" ARCHS=arm64
-      # not earlier: the first start takes all the cores from whatever is being built
-      - name: Start the simulator
-        run: |
-          device=$(xcrun simctl list devices available | grep -m1 -oE "iPhone [^(]+\([0-9A-F-]{36}\)" | grep -oE "[0-9A-F-]{36}")
-          echo "device=$device" >> "$GITHUB_ENV"
-          xcrun simctl bootstatus "$device" -b
-          xcrun simctl list runtimes
-          xcrun simctl list devices booted
       - name: Walk through the app
-        timeout-minutes: 15
-        working-directory: ios
+        timeout-minutes: 52
         run: |
-          mkdir -p build/walk/pictures
-          export TEST_RUNNER_PICTURES="$PWD/build/walk/pictures"
-          ./watched.py build/walk 11 xcodebuild test-without-building -parallel-testing-enabled NO -collect-test-diagnostics never -project Groschen.xcodeproj -scheme Bedienung \
-            -derivedDataPath build/dd -destination "id=$device" ARCHS=arm64
+          mkdir -p ios/build/walk/pictures
+          export TEST_RUNNER_PICTURES="$PWD/ios/build/walk/pictures"
+          ios/ci-test.sh build/walk 12 Bedienung
       - uses: actions/upload-artifact@v4
         if: always()
         timeout-minutes: 5
