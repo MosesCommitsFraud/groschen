@@ -1,0 +1,357 @@
+import UIKit
+import XCTest
+
+/// The preview without a server, page by page.
+final class PreviewTests: Walk {
+    private var sum: XCUIElement { thing(with: "noch offen") }
+    private func row(_ title: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch }
+    private func back() { tap(app.navigationBars.buttons.element(boundBy: 0)) }
+
+    func testOverview() {
+        startPreview()
+        snap("uebersicht")
+        audit("Übersicht")
+        XCTAssert(sum.label.contains("628,71"), sum.label)
+
+        drag(0.75, 0.25)
+        snap("gescrollt")
+        XCTAssert(row("Druckerpapier").isHittable)
+        drag(0.25, 0.8)
+
+        tap(field("Suchen"))
+        field("Suchen").typeText("hotel")
+        wait("only the hotel") { self.row("2 Übernachtungen").exists && !self.row("Abendessen").exists }
+        snap("suche")
+        tap(app.buttons["Suche beenden"])
+        wait("all again") { self.row("Abendessen").exists }
+
+        for (chip, choice, seen, gone) in [("Status", "Rückfrage", "Abendessen", "Taxi"), ("Kategorie", "Übernachtung", "2 Übernachtungen", "Taxi"), ("Reise", "Messe Musterstadt", "Abendessen", "Taxi")] {
+            tap(app.buttons[chip])
+            snap("filter-\(chip)")
+            tap(app.buttons[choice])
+            wait("\(chip) filters") { self.row(seen).exists && !self.row(gone).exists }
+            XCTAssertEqual(value(app.buttons[chip]), choice)
+            snap("gefiltert-\(chip)")
+            tap(app.buttons[chip])
+            tap(app.buttons["Alle"])
+            wait("\(chip) is off") { self.row(gone).exists }
+        }
+        tap(app.buttons["Zeitraum"])
+        tap(app.buttons["Letztes Jahr"])
+        tap(app.buttons["Filter entfernen"])
+        wait("the button removes the filter") { self.row("Abendessen").exists }
+
+        tap(row("2 Übernachtungen"))
+        XCTAssert(app.navigationBars["Beleg"].waitForExistence(timeout: 10))
+        back()
+        XCTAssert(app.navigationBars["Ausgaben"].waitForExistence(timeout: 10))
+    }
+
+    func testPlus() {
+        startPreview()
+        let plus = app.buttons["Neue Ausgabe"]
+        tap(plus)
+        for kind in ["Foto", "Datei", "Diktat", "Ohne Beleg"] { XCTAssert(app.buttons[kind].waitForExistence(timeout: 5) && app.buttons[kind].isHittable, kind) }
+        snap("menue")
+        audit("Plus-Menü")
+        touch(0.3, 0.35)
+        wait("the menu is closed") { plus.exists && !app.buttons["Diktat"].exists }
+        XCTAssert(app.navigationBars["Ausgaben"].exists, "the tap beside it opened something")
+
+        tap(plus)
+        tap(app.buttons["Ohne Beleg"])
+        type("Parkuhr", into: field("Was war es?"))
+        type("4,50", into: field("0,00 €"))
+        snap("ohne-beleg")
+        audit("Ohne Beleg")
+        tap(app.buttons["Anlegen"])
+        XCTAssert(app.navigationBars["Beleg"].waitForExistence(timeout: 10))
+        snap("angelegt")
+        back()
+        wait("it is in the sum") { self.sum.label.contains("633,21") }
+
+        tap(plus)
+        tap(app.buttons["Diktat"])
+        answerSystem(["Erlauben", "Allow", "OK"])
+        XCTAssert(app.buttons["Verwerfen"].waitForExistence(timeout: 10))
+        snap("diktat")
+        audit("Diktat")
+        tap(app.buttons["Verwerfen"])
+
+        tap(plus)
+        tap(app.buttons["Datei"])
+        let cancel = app.buttons.matching(NSPredicate(format: "label IN %@", ["Abbrechen", "Cancel", "Schließen", "Close"])).firstMatch
+        XCTAssert(cancel.waitForExistence(timeout: 15))
+        snap("datei")
+        cancel.tap()
+
+        tap(plus)
+        tap(app.buttons["Foto"])
+        XCTAssert(app.buttons["Aufnehmen"].waitForExistence(timeout: 15))
+        snap("scan")
+        audit("Scan")
+        tap(app.buttons["Aufnehmen"])
+        let pages = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'ansehen'")).firstMatch
+        XCTAssert(pages.waitForExistence(timeout: 30))
+        tap(pages)
+        XCTAssert(thing("Seite des Belegs").waitForExistence(timeout: 15))
+        snap("scan-seiten")
+        audit("Scan, Seiten")
+        tap(app.buttons["Fertig"])
+        XCTAssert(app.navigationBars["Ausgaben"].waitForExistence(timeout: 30))
+        snap("scan-uebernommen")
+    }
+
+    func testReceipt() {
+        startPreview()
+        tap(row("Super E10"))
+        snap("beleg")
+        audit("Beleg")
+
+        let right = app.buttons["Datum stimmt"]
+        tap(right)
+        wait("the doubt is gone") { !right.exists }
+
+        type("80", into: field("Betrag"))
+        snap("betrag")
+        tap(app.buttons["Fertig"])
+        wait("the new amount") { self.value(self.field("Betrag")).contains("80,00") }
+
+        tap(app.buttons["Datum"])
+        snap("kalender")
+        audit("Kalender")
+        tap(app.datePickers.buttons.matching(NSPredicate(format: "label CONTAINS '14'")).firstMatch)
+        wait("the new date") { self.value(self.app.buttons["Datum"]).contains("14. Januar") }
+
+        tap(app.buttons["Kategorie"])
+        tap(app.buttons["Fahrt"])
+        wait("the new category") { self.value(self.app.buttons["Kategorie"]) == "Fahrt" }
+
+        tap(app.buttons["Kunde oder Projekt"])
+        snap("projekt")
+        audit("Auswahl")
+        tap(app.buttons["Nordwerk"])
+        wait("the new project") { self.value(self.app.buttons["Kunde oder Projekt"]) == "Nordwerk" }
+        snap("geaendert")
+
+        tap(app.buttons["Mehr"])
+        snap("mehr")
+        tap(app.buttons["Verlauf"])
+        XCTAssert(thing(with: "angelegt").waitForExistence(timeout: 10))
+        snap("verlauf")
+        tap(app.buttons["Schließen"])
+        back()
+        wait("the sum follows") { self.sum.label.contains("631,95") }
+    }
+
+    func testQuestion() {
+        startPreview()
+        tap(row("Abendessen"))
+        snap("rueckfrage")
+        audit("Rückfrage")
+        type("Anna Beispiel und zwei Gäste", into: field("Antwort"))
+        snap("antwort")
+        tap(app.buttons["Antworten"])
+        wait("it is answered") { !self.app.buttons["Antworten"].exists && self.thing(with: "zwei Gäste").exists }
+        snap("beantwortet")
+    }
+
+    func testPicture() {
+        startPreview()
+        tap(row("2 Übernachtungen"))
+        tap(app.buttons["Seite 1 von 1"])
+        let page = thing("Seite des Belegs")
+        XCTAssert(page.waitForExistence(timeout: 15))
+        snap("ganz")
+        audit("Bild")
+        XCTAssertEqual(value(page), "")
+        page.doubleTap()
+        wait("closer") { self.value(page) == "Vergrößert" }
+        snap("doppelt-getippt")
+        page.doubleTap()
+        wait("whole again") { self.value(page) == "" }
+        page.pinch(withScale: 3, velocity: 3)
+        wait("closer with two fingers") { self.value(page) == "Vergrößert" }
+        snap("zwei-finger")
+        tap(app.buttons["Schließen"])
+        XCTAssert(app.navigationBars["Beleg"].waitForExistence(timeout: 10))
+    }
+
+    func testDelete() {
+        startPreview()
+        tap(row("Frühstück"))
+        tap(app.buttons["Mehr"])
+        tap(app.buttons["Löschen"])
+        let undo = app.buttons["Rückgängig"]
+        XCTAssert(undo.waitForExistence(timeout: 5))
+        snap("geloescht")
+        undo.tap()
+        wait("it is back") { self.row("Frühstück").exists }
+        snap("wieder-da")
+
+        row("Frühstück").swipeLeft()
+        tap(app.buttons["Löschen"])
+        wait("it is gone") { !self.row("Frühstück").exists }
+    }
+
+    func testTrip() {
+        startPreview()
+        tap(app.buttons["Reisen"])
+        snap("reisen")
+        audit("Reisen")
+        tap(row("Messe Musterstadt"))
+        let refund = thing(from: "Du bekommst 5")
+        XCTAssert(refund.waitForExistence(timeout: 10) && refund.label.contains("529,80"), refund.label)
+        snap("reise")
+        audit("Reise")
+
+        tap(row("Mi, 13. Januar"))
+        snap("mahlzeiten")
+        tap(app.buttons["Mittagessen"])
+        wait("a meal goes off") { self.thing(with: "518,60").exists }
+        touch(0.5, 0.12)
+        snap("mittagessen")
+
+        // two days over one night
+        tap(app.buttons["Ende, Tag"])
+        snap("kalender")
+        tap(app.datePickers.buttons.matching(NSPredicate(format: "label CONTAINS '14'")).firstMatch)
+        let without = app.switches["Ohne Übernachtung"]
+        XCTAssert(without.waitForExistence(timeout: 10))
+        reach(without)
+        let before = thing(from: "Du bekommst").label
+        snap("zwei-tage")
+        // the element is as wide as the row, the switch is at its end
+        without.switches.firstMatch.exists ? without.switches.firstMatch.tap() : without.tap()
+        wait("one day instead of two") { self.value(without) == "1" && self.thing(from: "Du bekommst").label != before }
+        snap("ohne-uebernachtung")
+    }
+
+    func testConnect() {
+        startPreview()
+        tap(app.buttons["Einstellungen"])
+        XCTAssert(thing("BUERO-PC").waitForExistence(timeout: 10))
+        snap("einstellungen")
+        audit("Einstellungen")
+        tap(app.buttons["Weiteres Gerät verbinden"])
+        XCTAssert(thing("QR-Code zum Verbinden").waitForExistence(timeout: 10))
+        snap("geraet-verbinden")
+        audit("Gerät verbinden")
+        tap(app.buttons["Schließen"])
+        tap(app.buttons["Vorschau beenden"])
+        XCTAssert(app.buttons["Code einfügen"].waitForExistence(timeout: 10))
+        snap("verbinden")
+        audit("Verbinden")
+
+        UIPasteboard.general.string = "GR1-KAPUTT"
+        tap(app.buttons["Code einfügen"])
+        answerSystem(["Einsetzen erlauben", "Allow Paste"])
+        let alert = app.alerts.firstMatch
+        XCTAssert(alert.waitForExistence(timeout: 10) && alert.staticTexts.matching(NSPredicate(format: "label CONTAINS 'kein Code von Groschen'")).firstMatch.exists)
+        snap("kaputter-code")
+        tap(alert.buttons["OK"])
+
+        tap(app.buttons["Code scannen"])
+        answerSystem(["Erlauben", "Allow", "OK"])
+        snap("code-scannen")
+        tap(app.buttons["Schließen"])
+        XCTAssert(app.buttons["Code scannen"].waitForExistence(timeout: 10))
+    }
+
+    /// An iPhone that belonged to another server and still has two things for it. The launch argument sets that up.
+    func testOtherServer() {
+        launch(["-otherServer", "YES"])
+        let waiting = thing(with: "Noch nicht gesendet: 2 Einträge")
+        XCTAssert(waiting.waitForExistence(timeout: 20))
+        snap("nicht-gesendet")
+        tap(app.buttons["Code einfügen"])
+        answerSystem(["Einsetzen erlauben", "Allow Paste"], within: 2)
+        tap(app.buttons["Verbinden"])
+        let alert = app.alerts["Anderer Server"]
+        XCTAssert(alert.waitForExistence(timeout: 10))
+        snap("frage")
+        tap(alert.buttons["Abbrechen"])
+        wait("nothing has happened") { !alert.exists && self.app.buttons["Verbinden"].isHittable }
+        XCTAssert(waiting.exists)
+
+        tap(app.buttons["Verbinden"])
+        tap(alert.buttons["Löschen und verbinden"])
+        snap("verbindet")
+        // that server does not exist: whoever is not connected has lost nothing
+        wait("it says that it did not work", for: 60) { self.app.buttons["Verbinden"].exists && self.app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Server'")).firstMatch.exists }
+        snap("nicht-verbunden")
+        tap(app.buttons["Abbrechen"])
+        XCTAssert(waiting.waitForExistence(timeout: 10))
+        snap("nichts-verloren")
+    }
+
+    /// The same way with the largest type and in the dark: everything has to be there and can be reached.
+    func testLargest() {
+        XCUIDevice.shared.appearance = .dark
+        startPreview(largest: true)
+        snap("uebersicht")
+        audit("Übersicht")
+        for chip in ["Status", "Zeitraum", "Kategorie", "Reise"] { XCTAssert(app.buttons[chip].exists, chip) }
+        tap(app.buttons["Status"])
+        snap("filter")
+        tap(app.buttons["Rückfrage"])
+        wait("it filters") { self.row("Abendessen").exists && !self.row("Taxi").exists }
+        tap(app.buttons["Status"])
+        tap(app.buttons["Alle"])
+
+        tap(app.buttons["Neue Ausgabe"])
+        for kind in ["Foto", "Datei", "Diktat", "Ohne Beleg"] { XCTAssert(app.buttons[kind].waitForExistence(timeout: 5) && app.buttons[kind].isHittable, kind) }
+        snap("menue")
+        audit("Plus-Menü")
+        tap(app.buttons["Ohne Beleg"])
+        type("Parkuhr", into: field("Was war es?"))
+        type("4,50", into: field("0,00 €"))
+        snap("ohne-beleg")
+        audit("Ohne Beleg")
+        XCTAssert(app.buttons["Anlegen"].isHittable)
+        tap(app.buttons["Abbrechen"])
+
+        tap(row("Abendessen"))
+        snap("beleg-oben")
+        audit("Beleg")
+        type("Zwei Gäste", into: field("Antwort"))
+        snap("antwort")
+        tap(app.buttons["Antworten"])
+        wait("it is answered") { !self.app.buttons["Antworten"].exists }
+        for name in ["Händler", "Anlass", "Teilnehmer"] { reach(field(name)) }
+        snap("beleg-mitte")
+        audit("Beleg, Mitte")
+        for name in ["Datum", "Kategorie", "Bezahlt mit", "Währung", "Reise", "Kunde oder Projekt", "Kostenstelle"] { reach(app.buttons[name]) }
+        snap("beleg-unten")
+        audit("Beleg, unten")
+        back()
+
+        tap(app.buttons["Reisen"])
+        snap("reisen")
+        tap(row("Messe Musterstadt"))
+        snap("reise-oben")
+        audit("Reise")
+        reach(row("Fr, 15. Januar"))
+        snap("reise-tage")
+        audit("Reise, Tage")
+        reach(thing(from: "Du bekommst"))
+        for _ in 0..<12 { drag(0.75, 0.3) }
+        snap("reise-unten")
+        audit("Reise, unten")
+        back()
+        back()
+
+        tap(app.buttons["Einstellungen"])
+        snap("einstellungen")
+        audit("Einstellungen")
+        tap(app.buttons["Weiteres Gerät verbinden"])
+        XCTAssert(thing("QR-Code zum Verbinden").waitForExistence(timeout: 10))
+        snap("geraet-verbinden")
+        audit("Gerät verbinden")
+        tap(app.buttons["Schließen"])
+        tap(app.buttons["Vorschau beenden"])
+        for name in ["Code scannen", "Code einfügen", "Ansehen ohne Server"] { reach(app.buttons[name]) }
+        snap("verbinden")
+        audit("Verbinden")
+    }
+}

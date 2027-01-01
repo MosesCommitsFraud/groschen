@@ -116,12 +116,14 @@ private struct ReceiptHead: View {
             InlineText(value: what.raw, prompt: receipt.status == .reading ? "Wird gelesen" : "Was war es?", isEditable: !receipt.closed) { text in
                 store.attempt { try store.core.edit(receipt: receipt.id, values: [FieldText(field: .what, text: text)]) }
             }
+            .accessibilityLabel(what.label)
             .font(.title3.weight(.medium))
             .foregroundStyle(receipt.closed ? AnyShapeStyle(.primary) : AnyShapeStyle(.tint))
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 InlineAmount(text: gross.text, raw: gross.raw, isEditable: !receipt.closed) { text in
                     store.attempt { try store.core.edit(receipt: receipt.id, values: [FieldText(field: .gross, text: text)]) }
                 }
+                .accessibilityLabel(gross.label)
                 .font(.largeTitle.weight(.semibold))
                 if receipt.foreign, !receipt.field(.euro).text.isEmpty {
                     Text(receipt.field(.euro).text).font(.title3).foregroundStyle(.secondary).monospacedDigit()

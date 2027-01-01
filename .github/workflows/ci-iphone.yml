@@ -60,3 +60,46 @@ jobs:
             -destination "generic/platform=iOS Simulator" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO
           xcodebuild build -quiet -project Groschen.xcodeproj -scheme Groschen -derivedDataPath build/dd -configuration Release \
             -destination "generic/platform=iOS" CODE_SIGNING_ALLOWED=NO
+
+  # with a finger through the preview; the pictures are kept to be looked at
+  walk:
+    name: iPhone-Bedienung
+    runs-on: xcode-27
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios-sim
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+      - name: Start the simulator
+        run: |
+          device=$(xcrun simctl list devices available | grep -m1 -oE "iPhone [^(]+\([0-9A-F-]{36}\)" | grep -oE "[0-9A-F-]{36}")
+          echo "device=$device" >> "$GITHUB_ENV"
+          xcrun simctl boot "$device"
+      - run: command -v xcodegen || brew install xcodegen
+      - run: ios/build-core.sh sim
+      - run: xcodegen
+        working-directory: ios
+      - name: Build
+        working-directory: ios
+        run: |
+          xcodebuild build-for-testing -quiet -project Groschen.xcodeproj -scheme Bedienung -derivedDataPath build/dd \
+            -destination "id=$device" ARCHS=arm64
+      - name: Walk through the app
+        timeout-minutes: 15
+        working-directory: ios
+        shell: bash # with pipefail
+        run: |
+          mkdir -p build/pictures
+          TEST_RUNNER_PICTURES="$PWD/build/pictures" xcodebuild test-without-building -project Groschen.xcodeproj -scheme Bedienung \
+            -derivedDataPath build/dd -destination "id=$device" ARCHS=arm64 2>&1 \
+            | grep --line-buffered -E "error:|Test Case|Executed|\*\* "
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bedienung
+          path: ios/build/pictures
+          retention-days: 14

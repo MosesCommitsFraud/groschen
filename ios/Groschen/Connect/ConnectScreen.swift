@@ -8,6 +8,7 @@ struct ConnectScreen: View {
     @State private var scans = false
     @State private var found: FoundCode?
     @State private var unsent = 0
+    @State private var pretends = false
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
@@ -53,15 +54,31 @@ struct ConnectScreen: View {
         }
         .onAppear {
             #if DEBUG
+            if UserDefaults.standard.bool(forKey: "otherServer"), pretends == false { pretendOtherServer() }
             if let code = UserDefaults.standard.string(forKey: "code") { take(code) }
             if UserDefaults.standard.bool(forKey: "scan") { scans = true }
             #endif
         }
     }
 
+    #if DEBUG
+    /// Launch argument `-otherServer YES`: two things wait for a server that this iPhone no longer has, and the code of
+    /// another one is ready to be pasted.
+    private func pretendOtherServer() {
+        for old in store.inbox.waiting() { store.inbox.remove(old.folder) }
+        for text in ["Taxi zum Bahnhof", "Parkuhr"] {
+            guard let place = try? store.inbox.prepare() else { continue }
+            try? store.inbox.hand(in: place, InboxEntry(id: store.core.newId(), created: Int64(Date.now.timeIntervalSince1970), spoken: text))
+        }
+        (pretends, unsent) = (true, store.unsent)
+        Task { UIPasteboard.general.string = try? await Store.demo().core.newCode().text }
+    }
+    #endif
+
     private func take(_ text: String) {
         if let info = store.core.lookAtCode(text: text) {
-            found = FoundCode(text: text, isCompany: info.company, isOtherServer: info.otherServer, lost: info.otherServer ? store.unsent : 0)
+            let isOther = info.otherServer || pretends
+            found = FoundCode(text: text, isCompany: info.company, isOtherServer: isOther, lost: isOther ? store.unsent : 0)
         } else {
             store.failure = text.isBlank ? "In der Zwischenablage ist kein Code." : "Das ist kein Code von Groschen, oder er ist unvollständig."
         }
