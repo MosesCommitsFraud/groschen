@@ -420,7 +420,12 @@ final class PreviewTests: Walk {
         snap("wofuer")
         audit("Wofür")
         reach(app.buttons["Sonstiges"])
-        thing(with: "wofür").swipeDown(velocity: .fast)
+        // by its title all the way down; a short swipe lets it spring back
+        for _ in 0..<3 where thing(with: "wofür").exists {
+            let title = thing(with: "wofür").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            title.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)))
+            _ = thing(with: "wofür").waitForNonExistence(timeout: 3)
+        }
         open("Belege")
 
         // further down than one page
