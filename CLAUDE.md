@@ -1,6 +1,6 @@
 # Groschen
 
-Was gebaut wird: `docs/KONZEPT.md`. Meilensteine der Reihe nach, das Konzept bei Änderungen nachziehen.
+Zuerst `docs/PLAN.md` lesen: was gebaut wird, Meilensteine, was ohne Rückfrage erlaubt ist. Meilensteine der Reihe nach, erledigte Punkte abhaken, den Plan bei Änderungen nachziehen.
 
 ## Git
 - Ein Branch mit Worktree pro Thema, Pull Request nach `main`, selbst mergen, sobald die CI grün ist. Danach Branch und Worktree löschen. Regelmäßig pushen.
@@ -22,3 +22,5 @@ Was gebaut wird: `docs/KONZEPT.md`. Meilensteine der Reihe nach, das Konzept bei
 ## Oberfläche
 - Deutsch. Text nur, wo er gebraucht wird. Phosphor-Icons, nie Lucide. Keine Funkel-Symbole für KI.
 - Im Simulator beziehungsweise in der laufenden App ansehen, hell und dunkel.
+- Icon ist die Münzreihe in `assets/`. Form und Farben nicht ohne Rückfrage ändern.
+- Flach und ruhig: keine Zierverläufe, kein Glanz, keine Illustrationen.
