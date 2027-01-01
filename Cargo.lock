@@ -3687,7 +3687,7 @@ dependencies = [
 
 [[package]]
 name = "groschen"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "chrono",
@@ -3708,7 +3708,7 @@ dependencies = [
 
 [[package]]
 name = "groschen-client"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "chrono",
  "groschen-link",
@@ -3723,7 +3723,7 @@ dependencies = [
 
 [[package]]
 name = "groschen-link"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "base64 0.22.1",
  "ciborium",
@@ -3745,7 +3745,7 @@ dependencies = [
 
 [[package]]
 name = "groschen-model"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "chrono",
  "getrandom 0.4.4",
@@ -3756,7 +3756,7 @@ dependencies = [
 
 [[package]]
 name = "groschen-samples"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "chrono",
  "groschen-model",
