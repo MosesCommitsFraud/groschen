@@ -173,10 +173,10 @@ mod tests {
     #[cfg(any(target_os = "macos", windows))]
     #[test]
     fn the_text_of_a_receipt_is_recognised() {
+        #[cfg(windows)]
+        println!("Sprache: {:?}", system::language());
         let text = recognise(vec![groschen_samples::TAXI.picture.to_vec()], Duration::from_secs(300));
-        if cfg!(windows) && text.is_empty() {
-            return println!("Hier gibt es keine Texterkennung.");
-        }
+        println!("{text}");
         assert!(text.contains("23,50"), "{text}");
     }
 

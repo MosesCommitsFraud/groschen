@@ -17,8 +17,8 @@ mit nachgebauten Outlook-Daten. Der Rest braucht einen Menschen, Windows 10 und 
 - [ ] PDF-Anhang aus dem klassischen Outlook in die Liste ziehen; mehrere auf einmal; einen auf einen offenen Beleg.
 - [ ] Dasselbe aus dem neuen Outlook und aus Outlook im Browser.
 - [ ] Bildschirmausschnitt (Win+Umschalt+S) mit Strg+V einfügen.
-- [ ] HEIC-Foto vom iPhone und ein mehrseitiges TIFF.
-- [ ] Ein Foto ohne Textebene: Der Text wird erkannt (braucht das deutsche Sprachpaket).
+- [ ] HEIC-Foto vom iPhone (Windows 10 braucht dafür die HEIF-Erweiterung).
+- [ ] Foto eines Belegs mit Umlauten: Mit deutschem Windows stimmen sie im erkannten Text.
 
 ## Diktat
 - [ ] Strg+D: Windows fragt nach dem Mikrofon, Pegel schlägt aus, Text erscheint beim Sprechen.

@@ -180,6 +180,8 @@ async fn a_removed_device_keeps_what_only_it_has() {
     a.restart().await;
     let st = a.client.state();
     assert!(st.receipts.is_empty() && !old.exists(), "nothing to be seen any more");
+    let elsewhere = TestServer::new().await.ticket().to_text();
+    assert_eq!((st.unsent.len(), a.client.lost_with(&s.ticket().to_text()), a.client.lost_with(&elsewhere)), (1, 0, 1));
     a.client.join(&s.ticket().to_text(), "Anna").await.unwrap();
     s.let_in(&a.client.state().me.id, false);
     a.until(|s| s.standing == Standing::Ready && s.unsent.is_empty()).await;
