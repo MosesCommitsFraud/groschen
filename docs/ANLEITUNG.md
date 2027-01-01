@@ -1,10 +1,21 @@
 # Kurzanleitung
 
-Reihenfolge: Server starten, erste Person zum Admin machen, Firmencode verteilen.
+Reihenfolge: Plugin installieren, Code von der Verwaltungsseite holen, Apps installieren und mit dem Code koppeln.
+
+Die Apps brauchen keine Adresse und keinen Zugang zur KI. Sie kennen nur den Code. Die KI fragt allein der Server, und der steht dort, wo er sie erreicht.
 
 ## Server
 
 Der Server läuft als Container und braucht 512 MB Arbeitsspeicher. Ein offener Port ist nicht nötig, ausgehendes HTTPS genügt.
+
+**Als Agent Plugin:**
+
+1. In der Plattform dieses Repository als Quelle für Plugins eintragen: `https://github.com/MosesCommitsFraud/groschen`.
+2. „Groschen“ installieren.
+3. In den Einstellungen des Plugins `AI_BASE_URL` eintragen, die Adresse der KI, wie der Container sie erreicht. `localhost` meint dort den Container selbst. Alles andere kann leer bleiben, auch diese: dann werden Belege von Hand ausgefüllt. Alle Einstellungen stehen in der [Beschreibung des Plugins](../plugins/groschen/README.md).
+4. Das Werkzeug `groschen_status` sagt, ob Server, KI und Sprachmodell antworten. `groschen_admin` öffnet die Verwaltungsseite, dort steht unter „Personen“ der Firmencode.
+
+Die Plattform muss den Container dauerhaft laufen lassen, nicht nur während eines Chats: Die Geräte verbinden sich mit ihm, nicht mit der Plattform. Kennt sie nur MCP-Server, trägst du den Befehl aus [`mcp.json`](../plugins/groschen/mcp.json) von Hand ein.
 
 **Mit Docker Compose:** [`compose.example.yml`](../crates/server/compose.example.yml) als `compose.yml` kopieren, die Adresse der KI eintragen, starten.
 
@@ -17,10 +28,6 @@ docker compose exec server /usr/local/bin/groschen-server check
 ```
 
 `check` fragt KI und Sprachmodell einmal ab und sagt, was fehlt.
-
-**Als Agent Plugin:** Dieses Repository als Quelle eintragen und „Groschen“ installieren. Die Verwaltungsseite öffnet sich mit dem Werkzeug `groschen_admin`. Der Server muss dauerhaft laufen, nicht nur während eines Chats.
-
-Alle Einstellungen stehen in der [Beschreibung des Plugins](../plugins/groschen/README.md).
 
 ### Erste Person
 
@@ -48,7 +55,14 @@ Belege kommen so hinein: Dateien oder Outlook-Anhänge ins Fenster ziehen, mit S
 
 ## iPhone
 
-Die App gibt es noch nicht im App Store. Wie sie sich bauen und für TestFlight vorbereiten lässt, steht in [`TESTFLIGHT.md`](TESTFLIGHT.md).
+Die App gibt es noch nicht im App Store. Bis dahin kommt sie von einem Mac mit Xcode auf das eigene iPhone:
+
+1. `ios/Config/Local.example.xcconfig` nach `Local.xcconfig` kopieren, das eigene Team und eine eigene Bundle-ID eintragen.
+2. Das iPhone anschließen und entsperren. Der Entwicklermodus muss an sein (Einstellungen, Datenschutz & Sicherheit).
+3. `ios/install.sh` baut die App, installiert und startet sie. Bei mehreren iPhones den Namen dazu: `ios/install.sh "Mein iPhone"`.
+4. Firmencode eingeben oder scannen, dazu den Namen.
+
+Mit einem kostenlosen Apple-Konto läuft die App sieben Tage, dann `ios/install.sh` noch einmal. TestFlight kommt danach: [`TESTFLIGHT.md`](TESTFLIGHT.md).
 
 Der Plus-Knopf bietet Foto, Datei und Diktat. Aus Mail, Dateien und anderen Apps kommen Belege über „Teilen“ nach Groschen, auch ohne Netz.
 
