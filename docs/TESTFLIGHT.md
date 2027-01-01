@@ -10,7 +10,7 @@ Uploading is done by hand only. No script and no CI does it.
 2. Open Xcode (`cd ios && ./build-core.sh && xcodegen && open Groschen.xcodeproj`) and check under “Signing & Capabilities” that all three targets have a profile. Xcode creates along the way:
    - App IDs: `<bundle ID>`, `<bundle ID>.share`, `<bundle ID>.widget`
    - App group: `group.<bundle ID>`. Without it, shared items do not arrive and the widget stays empty.
-3. Create an app with this bundle ID in App Store Connect, primary language German.
+3. The app “Groschen: Spesen” with the bundle ID `app.groschen.ios` already exists in App Store Connect, primary language German. If you build for a team of your own, create one with your bundle ID.
 
 ## Every version
 
@@ -27,6 +27,8 @@ Uploading is done by hand only. No script and no CI does it.
 | Data collected | None. Receipts only go to the company's own server |
 | Sign-in for review | Not needed: “Ansehen ohne Server” shows everything with made-up receipts |
 | For testing | Scan a receipt, change values, create a trip, share from Mail or Files |
+
+The texts of the store page, the notes for the reviewers and suggestions for Apple's questions are in [`APPSTORE.md`](APPSTORE.md).
 
 Internal testers (up to 100, within the team) need no review by Apple, external ones do.
 

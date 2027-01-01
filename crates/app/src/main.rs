@@ -20,6 +20,7 @@ mod prefs;
 mod preview;
 mod record;
 mod settings;
+mod setup;
 mod several;
 #[cfg(test)]
 mod tests;
@@ -68,6 +69,12 @@ fn place(prefs: &Prefs, preview: &Preview, cx: &App) -> WindowBounds {
 }
 
 fn main() {
+    // run by the installer to draw its window, beside an app that may be running
+    match setup::call() {
+        setup::Call::App => {}
+        setup::Call::Setup(args) => return setup::run(args),
+        setup::Call::Incomplete => std::process::exit(1),
+    }
     let preview = Preview::from_env();
     let link = std::env::args().nth(1).filter(|a| a.starts_with("groschen:")).unwrap_or_default();
     // screenshots and trials run beside the real one
