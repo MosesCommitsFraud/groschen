@@ -1,0 +1,12 @@
+{
+  "name": "groschen",
+  "plugins": [
+    {
+      "name": "groschen",
+      "source": {
+        "source": "local",
+        "path": "./plugins/groschen"
+      }
+    }
+  ]
+}

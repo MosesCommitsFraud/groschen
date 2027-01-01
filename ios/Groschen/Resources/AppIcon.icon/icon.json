@@ -1,0 +1,79 @@
+{
+  "fill-specializations": [
+    {
+      "value": {
+        "solid": "srgb:0.11373,0.29412,0.24314,1.00000"
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "solid": "srgb:0.06275,0.14510,0.11765,1.00000"
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "coin-front",
+      "layers": [
+        {
+          "image-name": "coin-front.svg",
+          "name": "coin-front",
+          "glass": false
+        }
+      ],
+      "shadow": {
+        "kind": "none",
+        "opacity": 0
+      },
+      "specular": false,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "name": "coin-middle",
+      "layers": [
+        {
+          "image-name": "coin-middle.svg",
+          "name": "coin-middle",
+          "glass": false
+        }
+      ],
+      "shadow": {
+        "kind": "none",
+        "opacity": 0
+      },
+      "specular": false,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "name": "coin-back",
+      "layers": [
+        {
+          "image-name": "coin-back.svg",
+          "name": "coin-back",
+          "glass": false
+        }
+      ],
+      "shadow": {
+        "kind": "none",
+        "opacity": 0
+      },
+      "specular": false,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": [
+      "iOS"
+    ]
+  }
+}

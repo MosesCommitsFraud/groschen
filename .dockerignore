@@ -1,0 +1,10 @@
+# Only what crates/server/Dockerfile copies
+*
+!Cargo.toml
+!Cargo.lock
+!crates/model
+!crates/link
+!crates/reading
+!crates/server
+!crates/client
+!crates/samples

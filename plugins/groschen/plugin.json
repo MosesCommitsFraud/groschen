@@ -1,0 +1,11 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "groschen",
+  "displayName": "Groschen",
+  "version": "0.1.5",
+  "description": "Spesen der Firma: Belege von Handy und PC, gelesen von der eigenen KI",
+  "homepage": "https://github.com/MosesCommitsFraud/groschen",
+  "repository": "https://github.com/MosesCommitsFraud/groschen",
+  "license": "MIT",
+  "keywords": ["expenses", "receipts", "self-hosted"]
+}
