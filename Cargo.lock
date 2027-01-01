@@ -1146,6 +1146,7 @@ dependencies = [
  "groschen-samples",
  "iroh",
  "qrcode",
+ "reqwest",
  "rusqlite",
  "serde",
  "serde_json",

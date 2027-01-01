@@ -1,5 +1,6 @@
 //! Settings from environment variables or a file. Nothing is preset: without an AI the receipts are filled in by hand.
 
+use crate::backup::{Kind, Target};
 use anyhow::{Context, Result, bail};
 use groschen_link::Reach;
 use groschen_link::ai::AiServer;
@@ -19,6 +20,8 @@ pub struct Config {
     pub admin_tools: bool,
     /// Receipts the AI reads at the same time.
     pub reading_at_once: usize,
+    /// Where to back up, unless the administration page says otherwise.
+    pub backup: Option<Target>,
 }
 
 #[derive(Default, Deserialize)]
@@ -36,6 +39,7 @@ struct File {
     relay_url: String,
     admin_tools: Option<bool>,
     reading_at_once: Option<usize>,
+    backup: Option<Target>,
 }
 
 fn switch(name: &str, v: &str) -> Result<bool> {
@@ -66,7 +70,23 @@ impl Config {
         };
         // usually the same machine, so one certificate for both
         let ca_cert = env("AI_CA_CERT").unwrap_or(f.ai_ca_cert);
+        let backup = match env("BACKUP_URL") {
+            None => f.backup,
+            Some(url) => {
+                let of = |k: &str| env(k).unwrap_or_default();
+                let kind = match of("BACKUP_KIND").as_str() {
+                    "" | "webdav" => Kind::Webdav,
+                    "s3" => Kind::S3,
+                    k => bail!("BACKUP_KIND muss webdav oder s3 sein, nicht „{k}“"),
+                };
+                Some(Target { kind, url, bucket: of("BACKUP_BUCKET"), region: of("BACKUP_REGION"), folder: of("BACKUP_FOLDER"), user: of("BACKUP_USER"), secret: of("BACKUP_SECRET") })
+            }
+        };
+        if let Some(t) = &backup {
+            t.check().context("Sicherungsziel")?;
+        }
         Ok(Self {
+            backup,
             data: env("GROSCHEN_DATA").map(PathBuf::from).or(f.data).unwrap_or_else(|| "data".into()),
             ai: AiServer {
                 base_url: env("AI_BASE_URL").unwrap_or(f.ai_base_url),

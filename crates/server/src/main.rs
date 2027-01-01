@@ -2,6 +2,7 @@ use anyhow::{Context, Result, bail};
 use groschen_link::proto::{DeviceKind, NewDevice, PersonDevices};
 use groschen_link::{Link, Ticket, ai, net};
 use groschen_model::{Access, file_id};
+use groschen_server::backup;
 use groschen_server::config::Config;
 use groschen_server::reading::NoReader;
 use groschen_server::server::{self, log};
@@ -24,12 +25,16 @@ groschen-server [--config groschen.toml] <Befehl>
   new-person <Name>  Person ohne Warten anlegen, mit einem Code für ihr erstes Gerät
   accept <Person>    eine wartende Person bestätigen
   admin <Person>     Admin-Rechte geben; mit --off am Ende wieder nehmen
+  backup             jetzt sichern
+  restore [Tag]      eine Sicherung zurückspielen, die neueste oder die von 2027-01-31. Der Server darf nicht laufen.
+                     --replace legt beiseite, was schon da ist
   try <Code>         auf einem anderen Rechner: den Weg zum Server ausprobieren
 
 Person: Name oder Anfang der Kennung aus „people“.
 
 Einstellungen: AI_BASE_URL, AI_MODEL, AI_API_KEY, AI_SCHEMA_IN_PROMPT, AI_CA_CERT, DICTATION_BASE_URL,
-DICTATION_MODEL, DICTATION_API_KEY, RELAY_URL, READING_AT_ONCE, GROSCHEN_DATA, GROSCHEN_ADMIN_TOOLS";
+DICTATION_MODEL, DICTATION_API_KEY, RELAY_URL, READING_AT_ONCE, GROSCHEN_DATA, GROSCHEN_ADMIN_TOOLS,
+BACKUP_KIND (webdav, s3), BACKUP_URL, BACKUP_BUCKET, BACKUP_REGION, BACKUP_FOLDER, BACKUP_USER, BACKUP_SECRET";
 
 /// Two servers on the same data would answer with the same identity and lose devices to each other.
 fn lock(dir: &Path) -> Result<Option<File>> {
@@ -166,7 +171,8 @@ async fn run(command: &str, args: &[String], config: Config) -> Result<()> {
     match command {
         "try" => return try_out(args.first().context("welcher Code? groschen-server try GR1-…")?).await,
         "check" => return check(&config).await,
-        "serve" | "status" | "company-code" | "people" | "new-person" | "accept" | "admin" => {}
+        "restore" => return restore(args, &config).await,
+        "serve" | "status" | "company-code" | "people" | "new-person" | "accept" | "admin" | "backup" => {}
         _ => bail!("den Befehl {command} gibt es nicht\n\n{HELP}"),
     }
     let store = Arc::new(Store::open(&config.data)?);
@@ -178,6 +184,11 @@ async fn run(command: &str, args: &[String], config: Config) -> Result<()> {
             stop_signal().await;
             log(format_args!("stopping"));
             router.shutdown().await.ok();
+        }
+        "backup" => {
+            let t = backup::target(&store, config.backup.as_ref())?.context("es ist kein Sicherungsziel eingerichtet")?;
+            backup::run(&store, t, &config.ai.ca_cert).await?;
+            println!("Gesichert: {} Dateien.", backup::status(&store)?.files);
         }
         "company-code" => show(&server::company_ticket(&store)?)?,
         "people" => {
@@ -213,6 +224,25 @@ async fn run(command: &str, args: &[String], config: Config) -> Result<()> {
             println!("Diktat: {}", if config.has_dictation() { config.dictation.models().await.map_or_else(|e| e, |_| "erreichbar".into()) } else { "nicht eingerichtet (DICTATION_BASE_URL)".into() });
         }
     }
+    Ok(())
+}
+
+async fn restore(args: &[String], config: &Config) -> Result<()> {
+    let Some(_lock) = lock(&config.data)? else { bail!("der Server läuft noch; bitte zuerst beenden") };
+    let day = args.iter().find(|a| !a.starts_with("--")).map(|a| a.parse().with_context(|| format!("{a} ist kein Tag wie 2027-01-31"))).transpose()?;
+    let replace = args.iter().any(|a| a == "--replace");
+    let target = match &config.backup {
+        Some(t) => t.clone(),
+        // the old database may still know it
+        None if config.data.join("groschen.db").exists() => backup::target(&Store::open(&config.data)?, None)?.context("bitte BACKUP_URL und die übrigen BACKUP_-Einstellungen setzen")?,
+        None => bail!("bitte BACKUP_URL und die übrigen BACKUP_-Einstellungen setzen"),
+    };
+    let (day, files, missing) = backup::restore(&config.data, target, &config.ai.ca_cert, day, replace).await?;
+    println!("Zurückgespielt: Stand vom {day}, {files} Dateien.");
+    if !missing.is_empty() {
+        println!("{} Dateien fehlen in der Sicherung:\n{}", missing.len(), missing.join("\n"));
+    }
+    println!("Das Sicherungsziel muss auf der Verwaltungsseite neu eingetragen werden.");
     Ok(())
 }
 

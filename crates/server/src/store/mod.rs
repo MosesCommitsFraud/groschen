@@ -8,11 +8,13 @@ mod keep;
 mod people;
 mod queue;
 mod receipts;
+mod snapshot;
 
 pub use files::ROOM;
 pub use keep::{Purged, kept_until};
 pub use people::CODE_MINUTES;
 pub use queue::{Context, Job};
+pub use snapshot::make_valid;
 
 use groschen_link::proto::{DeviceKind, ErrorCode};
 use groschen_model::{Access, Lists, LogLine, Person, Rate, new_id};
@@ -87,6 +89,8 @@ CREATE INDEX IF NOT EXISTS uploads_file ON uploads(file);
 CREATE TABLE IF NOT EXISTS incoming(person TEXT NOT NULL REFERENCES persons(id) ON DELETE CASCADE, file TEXT NOT NULL, size INTEGER NOT NULL, have BLOB NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(person, file)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS log(n INTEGER PRIMARY KEY AUTOINCREMENT, target TEXT NOT NULL, at INTEGER NOT NULL, person TEXT, who TEXT NOT NULL, what TEXT NOT NULL, old TEXT NOT NULL, new TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS log_target ON log(target, n);
+-- Files at the backup target; `gone`: since when they are no longer here.
+CREATE TABLE IF NOT EXISTS saved(file TEXT PRIMARY KEY, gone INTEGER) WITHOUT ROWID;
 -- The actions that were dealt with, and what became of them.
 CREATE TABLE IF NOT EXISTS done(op TEXT PRIMARY KEY, at INTEGER NOT NULL, outcome TEXT NOT NULL) WITHOUT ROWID;
 ";
