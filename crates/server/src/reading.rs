@@ -1,28 +1,18 @@
 //! Has receipts read, one after the other, and keeps at it while the AI is not there.
 
 use crate::server::{Server, log};
-use crate::store::{Context, Job, Store};
+use crate::store::{EXCHANGE, Job, Store, local_date};
+use groschen_link::ai::AiServer;
 use groschen_model::Receipt;
 use groschen_model::rules::Found;
+pub use groschen_reading::{Context, Files, Problem};
+use groschen_reading::{Rates, fetch_rates};
 use std::collections::BTreeSet;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 use tokio::sync::Semaphore;
-
-/// Why a receipt could not be read, in words for the person.
-#[derive(Debug, Clone, PartialEq)]
-pub enum Problem {
-    /// Trying again later may help.
-    Later(String),
-    Never(String),
-}
-
-/// The files of a receipt.
-pub trait Files: Send + Sync {
-    fn load(&self, id: &str) -> Option<Vec<u8>>;
-}
 
 impl Files for Store {
     fn load(&self, id: &str) -> Option<Vec<u8>> {
@@ -36,12 +26,39 @@ pub trait Reader: Send + Sync {
     fn read<'a>(&'a self, receipt: &'a Receipt, files: &'a dyn Files, context: &'a Context) -> Answer<'a>;
 }
 
-/// As long as there is no AI: the receipt is open at once, to be filled in by hand.
-pub struct NoReader;
+/// The company's AI. Without one only what can be read without: electronic invoices and the codes of tills.
+pub struct Ai(pub Option<AiServer>);
 
-impl Reader for NoReader {
-    fn read<'a>(&'a self, _: &'a Receipt, _: &'a dyn Files, _: &'a Context) -> Answer<'a> {
-        Box::pin(async { Err(Problem::Never("Es ist keine KI eingerichtet.".into())) })
+impl Reader for Ai {
+    fn read<'a>(&'a self, receipt: &'a Receipt, files: &'a dyn Files, context: &'a Context) -> Answer<'a> {
+        Box::pin(async move {
+            groschen_reading::read(receipt, files, context, self.0.as_ref()).await.map_err(|e| match e {
+                // nobody is coming whom it could wait for: it is filled in by hand
+                Problem::Later(t) if self.0.is_none() => Problem::Never(t),
+                e => e,
+            })
+        })
+    }
+}
+
+/// Keeps the exchange rates of the European Central Bank; it only hands out the last 90 days.
+pub async fn exchange(server: Weak<Server>) {
+    loop {
+        let Some(s) = server.upgrade() else { return };
+        let mut all: Rates = s.store.meta(EXCHANGE).ok().flatten().unwrap_or_default();
+        // those of a day come in the afternoon, and none at the weekend
+        let yesterday = local_date(s.store.now() - 86_400);
+        if all.until().is_none_or(|d| d < yesterday) {
+            match fetch_rates().await {
+                Ok(new) => {
+                    all.merge(new);
+                    s.store.set_meta(EXCHANGE, &all).ok();
+                }
+                Err(e) => log(format_args!("exchange rates: {e}")),
+            }
+        }
+        drop(s);
+        tokio::time::sleep(Duration::from_secs(4 * 3600)).await;
     }
 }
 

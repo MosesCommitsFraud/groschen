@@ -3,12 +3,11 @@
 mod common;
 
 use common::*;
-use groschen_client::Standing;
+use groschen_client::{NewFile, Standing};
 use groschen_link::proto::DeviceKind;
 use groschen_model::rules::Found;
 use groschen_model::{Access, Action, Change, FileRef, Mark, Receipt, Source, Status, file_id};
-use groschen_server::reading::{Answer, Files, Problem, Reader};
-use groschen_server::store::Context;
+use groschen_server::reading::{Answer, Context, Files, Problem, Reader};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
@@ -198,7 +197,7 @@ async fn without_an_ai_the_reason_is_shown() {
     // none set up at all: open at once
     let s = TestServer::new().await;
     let a = s.app("Anna", false).await;
-    a.client.add(vec![picture(1, 1000)], "", vec![]).unwrap();
+    a.client.add(vec![NewFile { name: "taxi.jpg".into(), data: groschen_samples::TAXI.picture.to_vec(), ..Default::default() }], "", vec![]).unwrap();
     let st = a.until(|s| s.receipts[0].status == Status::Open).await;
     assert_eq!(st.receipts[0].reading.problem, "Es ist keine KI eingerichtet.");
 }

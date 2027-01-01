@@ -10,6 +10,7 @@ license = "MIT"
 [workspace.dependencies]
 groschen-model = { path = "crates/model" }
 groschen-link = { path = "crates/link" }
+groschen-reading = { path = "crates/reading" }
 groschen-samples = { path = "crates/samples" }
 groschen-client = { path = "crates/client" }
 serde = { version = "1", features = ["derive"] }
