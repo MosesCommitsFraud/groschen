@@ -146,7 +146,25 @@ final class Store {
 
     /// Off the server, and everything here is deleted.
     func leave() async {
-        do { try await core.leave() } catch { failure = message(of: error) }
+        do {
+            try await core.leave()
+            for old in inbox.waiting() { inbox.remove(old.folder) }
+        } catch {
+            failure = message(of: error)
+        }
+    }
+
+    /// What no server has yet, with what still waits in the inbox.
+    var unsent: Int { Int(home.unsent) + inbox.waiting().count }
+
+    /// With another server than before, what was meant for the old one goes.
+    func join(_ code: String, name: String, isOtherServer: Bool) async throws {
+        let old = isOtherServer ? inbox.waiting() : []
+        // the core may be ready before this function goes on
+        importer.hold(old.map(\.entry))
+        defer { importer.release(old.map(\.entry)) }
+        try await core.join(code: code, name: name)
+        for o in old { inbox.remove(o.folder) }
     }
 
     /// For pull to refresh. Being offline is shown in the list and needs no alert.

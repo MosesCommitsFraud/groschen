@@ -23,13 +23,15 @@ struct TripForm<Notes: View>: View {
                 }
             }
             TimeRow(label: "Ende", time: draft.end, isEditable: isEditable) { new in change { $0.end = new.isoTime } }
-            if spansOneNight {
-                FormRow(label: "Übernachtet", isEditable: isEditable) {
-                    Toggle("Übernachtet", isOn: Binding { !draft.noNight } set: { stayed in _ = change { $0.noNight = !stayed } })
+            if spansOneNight || Launch.opens("night") {
+                FormRow(label: "Ohne Übernachtung", isEditable: isEditable) {
+                    Toggle("Ohne Übernachtung", isOn: Binding { draft.noNight } set: { without in _ = change { $0.noNight = without } })
                         .labelsHidden()
                         .disabled(!isEditable)
                         // no taller than the text of the other rows
                         .padding(.vertical, -6)
+                        // has no text: its middle goes to the middle of the letters
+                        .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 6 }
                 }
             }
             FormRow(label: "Ort", isEditable: isEditable) {
