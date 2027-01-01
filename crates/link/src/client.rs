@@ -90,8 +90,10 @@ impl Link {
         Ok(c)
     }
 
-    async fn drop_connection(&self) {
-        if let Some(c) = self.conn.lock().await.take() {
+    /// Only this one: another request may have made a new one since.
+    async fn drop_connection(&self, failed: Option<usize>) {
+        let mut slot = self.conn.lock().await;
+        if let Some(c) = slot.take_if(|c| Some(c.stable_id()) == failed) {
             c.close(0u32.into(), b"");
         }
     }
@@ -103,8 +105,10 @@ impl Link {
             _ => ANSWER,
         };
         let msg = Envelope { v: VERSION, req };
+        let used = std::sync::OnceLock::new();
         let work = async {
             let c = self.connection().await?;
+            used.set(c.stable_id()).ok();
             let (mut s, mut r) = c.open_bi().await.map_err(offline)?;
             proto::send(&mut s, &msg).await.map_err(offline)?;
             s.finish().map_err(offline)?;
@@ -118,11 +122,11 @@ impl Link {
             Ok(Ok(Reply::Error { code, text })) => Err(refused(code, text)),
             Ok(Ok(r)) => Ok(r),
             Ok(Err(e)) => {
-                self.drop_connection().await;
+                self.drop_connection(used.get().copied()).await;
                 Err(e)
             }
             Err(_) => {
-                self.drop_connection().await;
+                self.drop_connection(used.get().copied()).await;
                 Err(offline("keine Antwort"))
             }
         }
@@ -248,8 +252,10 @@ impl Link {
 
     /// Reports news until the connection ends; returns why it did.
     pub async fn watch(&self, mut on: impl FnMut(Event)) -> LinkError {
+        let used = std::sync::OnceLock::new();
         let work = async {
             let c = self.connection().await?;
+            used.set(c.stable_id()).ok();
             let (mut s, mut r) = c.open_bi().await.map_err(offline)?;
             proto::send(&mut s, &Envelope { v: VERSION, req: Request::Watch }).await.map_err(offline)?;
             s.finish().map_err(offline)?;
@@ -261,7 +267,7 @@ impl Link {
             }
         };
         let e = work.await.expect_err("the loop only ends with an error");
-        self.drop_connection().await;
+        self.drop_connection(used.get().copied()).await;
         e
     }
 }

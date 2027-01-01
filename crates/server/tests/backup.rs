@@ -127,7 +127,7 @@ async fn there_and_back(s3: bool) {
     backup::run(&s.store, target.clone(), "").await.unwrap();
     assert!(shelf.puts.lock().unwrap().iter().all(|p| !p.contains("/files/")));
 
-    // what comes after the backup is lost with the disk
+    // what comes after the backup is lost with the disk, but the device remembers it
     a.client.act(Action::Edit { receipt: id.clone(), changes: vec![Change::What("danach".into())] }).unwrap();
     a.until(|s| s.unsent.is_empty() && s.receipt(&id).unwrap().fields.what == "danach").await;
     s.stop().await;
@@ -140,8 +140,9 @@ async fn there_and_back(s3: bool) {
     s.store = Arc::new(Store::open(&fresh.0).unwrap());
     s.dir = fresh;
     s.start().await;
-    let st = a.until(|s| s.online && s.receipt(&id).is_some_and(|r| r.fields.what == "Hotel")).await;
-    assert_eq!(st.receipts.len(), 2);
+    let st = a.until(|s| s.online && s.receipt(&id).is_some_and(|r| r.fields.what == "danach") && s.unsent.is_empty()).await;
+    assert!(st.receipts.len() == 2 && st.failures.is_empty(), "{:?}", st.failures);
+    until(async || s.store.receipt(&id).unwrap().unwrap().fields.what == "danach").await;
     assert_eq!(s.store.load(&file).unwrap(), data);
     // and everything goes on
     a.client.act(Action::Edit { receipt: id.clone(), changes: vec![Change::What("weiter".into())] }).unwrap();
