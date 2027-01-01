@@ -143,6 +143,12 @@ impl Disk {
         Ok(())
     }
 
+    pub fn remove<'a>(&self, files: impl Iterator<Item = &'a String>) {
+        for p in files.filter_map(|f| self.path(f)) {
+            std::fs::remove_file(p).ok();
+        }
+    }
+
     /// Everything, for a device that leaves.
     pub fn clear(&mut self) -> Result<()> {
         self.db.execute_batch("DELETE FROM meta; DELETE FROM receipts; DELETE FROM trips; DELETE FROM ops; VACUUM;")?;

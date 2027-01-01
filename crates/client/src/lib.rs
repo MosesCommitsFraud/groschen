@@ -177,6 +177,8 @@ struct Inner {
     /// In order. `true`: the server has it, and it goes with the next state from there.
     ops: Vec<(Op, bool)>,
     failures: Vec<Failure>,
+    /// Files that may no longer belong to any receipt here, while an answer comes in several parts.
+    orphans: BTreeSet<String>,
     online: bool,
     syncing: bool,
 }
@@ -191,6 +193,7 @@ pub struct Client {
     round: tokio::sync::Mutex<()>,
     wake: tokio::sync::Notify,
     active: AtomicBool,
+    closed: AtomicBool,
     demo: bool,
 }
 
@@ -241,6 +244,7 @@ impl Client {
             round: tokio::sync::Mutex::new(()),
             wake: tokio::sync::Notify::new(),
             active: AtomicBool::new(true),
+            closed: AtomicBool::new(false),
             demo,
         });
         c.redraw();
@@ -383,6 +387,22 @@ impl Client {
     pub fn set_active(&self, active: bool) {
         self.active.store(active, Ordering::Relaxed);
         self.wake.notify_one();
+    }
+
+    /// Ends the exchange for good, so that the folder can be opened again.
+    pub async fn close(self: &Arc<Self>) {
+        self.closed.store(true, Ordering::Relaxed);
+        self.wake.notify_one();
+        let c = self.clone();
+        here(async move {
+            let _last = c.round.lock().await;
+            if let Some(l) = c.link.lock().await.take() {
+                l.close().await;
+            }
+            Ok(())
+        })
+        .await
+        .ok();
     }
 
     /// The device has another network than before.
