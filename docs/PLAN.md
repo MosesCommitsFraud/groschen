@@ -1,6 +1,6 @@
 # Plan
 
-Stand: 01.01.2027. Server, Auslesen, Pauschalen und Ausgabe stehen, die Apps sind im Bau. Dieses Dokument gilt für alles, was gebaut wird, und wird bei jeder Änderung nachgezogen. Kurzfassung der Arbeitsregeln: [`CLAUDE.md`](../CLAUDE.md).
+Stand: 01.01.2027. Server, Desktop-App und Auslesen stehen als Vorabversion, am iPhone fehlen letzte Punkte. Getestet ist alles nur mit erfundenen Belegen und nachgebauter KI. Dieses Dokument gilt für alles, was gebaut wird, und wird bei jeder Änderung nachgezogen. Kurzfassung der Arbeitsregeln: [`CLAUDE.md`](../CLAUDE.md).
 
 ## Ziel
 
@@ -54,7 +54,7 @@ Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte ver
 - **Bilder:** Das Handy erkennt den Text zusätzlich selbst und schickt ihn mit. So funktioniert es auch mit Modellen, die keine Bilder lesen.
 - **PDFs:** Zuerst der enthaltene Text. Vorschaubilder erzeugt das Gerät, damit der Server klein bleibt.
 - **E-Rechnungen** (ZUGFeRD, XRechnung): XML direkt lesen, ohne KI.
-- **Gegenprüfung:** Summen, Steuersätze, Datum, doppelte Belege und der TSE-QR-Code deutscher Kassenbons. Unsichere Werte sind markiert, nie still geraten.
+- **Gegenprüfung:** Hat nur die KI den Betrag gesehen, also ohne erkannten Text und Kassencode, ist er immer markiert. Dazu Summen, Steuersätze, Datum, doppelte Belege und der TSE-QR-Code deutscher Kassenbons. Unsichere Werte sind markiert, nie still geraten.
 - **KI nicht erreichbar:** Der Beleg bleibt gespeichert und wird später gelesen. Von Hand ausfüllen geht immer.
 - **Diktat:** füllt Felder oder legt einen Beleg ohne Foto an.
 - **Protokoll:** Jede Änderung mit Person, Zeit und altem Wert.
@@ -109,7 +109,7 @@ Der Server lässt sich als Agent Plugin installieren und bringt eine Seite nach 
 
 - Kommt mit 512 MB Arbeitsspeicher, einem Prozessorkern und schreibgeschütztem Container aus.
 - Daten liegen in einem benannten Volume, weil Plugin-Plattformen oft keine Ordner des Hosts zulassen.
-- Ein zweiter Speicherort lässt sich eintragen (S3-kompatibel oder WebDAV, etwa ein NAS). Dorthin wird jede Nacht gesichert.
+- Ein zweiter Speicherort lässt sich eintragen (S3-kompatibel oder WebDAV, etwa ein NAS). Dorthin wird jede Nacht gesichert. Nach dem Zurückspielen schicken die Geräte nach, was seitdem dazukam.
 - Buchungsbelege müssen 8 Jahre aufbewahrt werden. Das Löschen ist bis dahin gesperrt.
 
 ## Reisen und Spesensätze
@@ -132,58 +132,58 @@ Der Reihe nach. Jeder endet lauffähig, mit Tests, neuer Version und aktualisier
 
 ### 1. Gerüst
 
-- [ ] Workspace, Bauprofile und CI für Windows, Server und iPhone
+- [x] Workspace, Bauprofile und CI für Windows, Server und iPhone
 - [x] Server mit Datenbank, Kopplung, Personen, Geräten und Rollen
 - [x] Verbindung über iroh, auch aus einem fremden Netz (geprüft nur über das Relay, ohne direkten Weg)
 - [x] Verwaltungsseite und Image
-- [ ] Leere Apps für Windows und iPhone, die sich koppeln lassen, mit gemeinsamen Farben und Icon
+- [x] Leere Apps für Windows und iPhone, die sich koppeln lassen, mit gemeinsamen Farben und Icon
 
 *Fertig, wenn Tests belegen, dass niemand fremde Belege abrufen kann und ein unbestätigtes oder gesperrtes Gerät nichts bekommt.*
 
 ### 2. Belege rein
 
 - [x] Ablage der Originale mit Prüfwert
-- [ ] Postausgang auf iPhone und Desktop
-- [ ] iPhone: Foto mit mehreren Seiten, Datei, Teilen-Erweiterung
-- [ ] Windows: Hineinziehen aus Explorer und Outlook
+- [x] Postausgang auf iPhone und Desktop
+- [x] iPhone: Foto mit mehreren Seiten, Datei, Teilen-Erweiterung
+- [x] Windows: Hineinziehen aus Explorer und Outlook (Outlook nur mit nachgebauten Daten geprüft)
 
 *Fertig, wenn offline erfasste Belege genau einmal ankommen, auch nach einem Abbruch.*
 
 ### 3. Auslesen
 
 - [x] Warteschlange und KI-Aufruf mit Bild, mit Rückfall auf reinen Text
-- [ ] Texterkennung auf dem iPhone, Text aus PDFs, E-Rechnungen
-- [ ] Gegenprüfung mit Markierung unsicherer Werte, TSE-QR-Code, doppelte Belege
+- [x] Texterkennung auf dem iPhone, Text aus PDFs, E-Rechnungen
+- [x] Gegenprüfung mit Markierung unsicherer Werte, TSE-QR-Code, doppelte Belege
 
 *Fertig, wenn erzeugte Testbelege stimmen und kein falscher Betrag ohne Markierung durchgeht.*
 
 ### 4. Übersicht und Bearbeiten
 
-- [ ] Liste, Belegbild und Felder auf Windows, Übersicht und Beleg auf dem iPhone
-- [ ] Summen und Filter
-- [ ] Diktat auf beiden
+- [x] Liste, Belegbild und Felder auf Windows, Übersicht und Beleg auf dem iPhone
+- [x] Summen und Filter
+- [x] Diktat auf beiden
 
 *Fertig, wenn Tests und Bildschirmfotos auf Windows und iPhone stimmen, hell und dunkel.*
 
 ### 5. Admin
 
-- [ ] Alle Personen, Prüfen, Rückfrage, Erstatten
-- [ ] Herunterladen und Zusammenstellen als PDF, ZIP und Excel
+- [x] Alle Personen, Prüfen, Rückfrage, Erstatten
+- [x] Herunterladen und Zusammenstellen als PDF, ZIP und Excel
 - [x] Protokoll, Aufbewahrung, nächtliche Sicherung
 
 *Fertig, wenn eine Sicherung zurückgespielt wurde.*
 
 ### 6. Reisen
 
-- [ ] Reisen anlegen, Belege zuordnen
-- [ ] Sätze im In- und Ausland, Kürzungen, Abrechnung
+- [x] Reisen anlegen, Belege zuordnen
+- [x] Sätze im In- und Ausland, Kürzungen, Abrechnung
 
 *Fertig, wenn von Hand gerechnete Beispiele übereinstimmen.*
 
 ### 7. Verteilung
 
 - [ ] Windows-Installer mit Updates, Mac-App, Server-Image
-- [ ] Kurzanleitung für Server und Apps
+- [x] Kurzanleitung für Server und Apps
 - [ ] TestFlight vorbereitet, aber nicht hochgeladen
 
 *Fertig, wenn Installation und Update auf einem frischen Windows durchlaufen.*
@@ -225,10 +225,11 @@ TestFlight und App Store, kostenpflichtige Dienste, Änderungen an anderen Proje
 
 Nichts davon hält den Start auf.
 
-- [ ] Zugang zur KI in `.env.local` eintragen (`AI_BASE_URL`, `AI_API_KEY`). Spätestens für Meilenstein 3.
-- [ ] Einige echte Belege in `testbelege/` legen. Spätestens für Meilenstein 3.
+- [ ] Zugang zur KI in `.env.local` eintragen (`AI_BASE_URL`, `AI_API_KEY`). Ohne ihn ist das Auslesen nie mit einem echten Modell gelaufen.
+- [ ] Einige echte Belege in `testbelege/` legen und mit `cargo run -p groschen-reading --example try -- <Datei>` ausprobieren.
 - [x] Das Server-Image auf GitHub ist öffentlich abrufbar.
-- [ ] `docs/WINDOWS-TEST.md` auf einem echten Windows-PC durchgehen. Meilenstein 4.
+- [ ] `docs/WINDOWS-TEST.md` auf einem echten Windows-PC durchgehen.
+- [ ] Eine Musterabrechnung mit Reise von einer Steuerfachkraft ansehen lassen, und die Excel-Datei einmal in echtem Excel öffnen.
 - [ ] Plugin auf der eigenen Plattform installieren und die Verwaltungsseite einmal öffnen. Getestet ist sie bisher nur in einer nachgebauten Umgebung.
 - [ ] Ziel für die nächtliche Sicherung auf der Verwaltungsseite eintragen. Bis dahin wird nichts gesichert.
 - [ ] Entscheiden, ob Sicherungen verschlüsselt werden sollen. Zurzeit liegen sie lesbar am Ziel, samt dem Schlüssel des Servers. Verschlüsselt bräuchte es ein Kennwort, ohne das sich nichts zurückspielen lässt.
