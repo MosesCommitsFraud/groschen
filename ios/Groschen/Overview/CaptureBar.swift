@@ -74,7 +74,7 @@ private struct SearchField: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
-            TextField("Suchen", text: $text)
+            TextField("Suchen", text: $text, prompt: Text("Suchen").foregroundStyle(Color(uiColor: .secondaryLabel)))
                 .focused(isFocused)
                 .submitLabel(.search)
                 .autocorrectionDisabled()
@@ -93,7 +93,7 @@ private struct SearchField: View {
         .contentShape(.capsule)
         .onTapGesture { isFocused.wrappedValue = true }
         // the list beneath would make the word in an empty field hard to read
-        .glassEffect(.regular.tint(Color(uiColor: .systemBackground).opacity(0.35)).interactive(), in: .capsule)
+        .glassEffect(.regular.tint(Color(uiColor: .systemBackground).opacity(0.55)).interactive(), in: .capsule)
     }
 }
 
@@ -102,6 +102,7 @@ private struct PlusMenu: View {
     @Binding var open: Bool
     let pick: (CaptureKind) -> Void
     @Namespace private var glass
+    @ScaledMetric private var width: CGFloat = 216
 
     var body: some View {
         GlassEffectContainer {
@@ -122,7 +123,7 @@ private struct PlusMenu: View {
                 .buttonStyle(.plain)
                 .padding(.vertical, 8)
                 .padding(.horizontal, 22)
-                .frame(width: 216)
+                .frame(width: min(width, 320))
                 .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 30))
                 .glassEffectID("plus", in: glass)
                 .accessibilityAddTraits(.isModal)
@@ -149,9 +150,11 @@ private struct PlusMenu: View {
 
 /// Icons of different widths, words in one line.
 private struct MenuRowLabel: LabelStyle {
+    @ScaledMetric private var column: CGFloat = 28
+
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 14) {
-            configuration.icon.font(.title3).foregroundStyle(.tint).frame(width: 28)
+            configuration.icon.font(.title3).foregroundStyle(.tint).frame(width: column)
             configuration.title.font(.body.weight(.medium))
         }
     }

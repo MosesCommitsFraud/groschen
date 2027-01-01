@@ -16,6 +16,7 @@ struct OverviewScreen: View {
                     FilterBar(filters: filters).listRowInsets(EdgeInsets())
                 }
                 ForEach(store.home.failures, id: \.id) { FailureRow(failure: $0) }
+                if store.importer.count > 0 { ImportRow(count: store.importer.count) }
             }
             .listRowSeparator(.hidden)
             ForEach(overview.months, id: \.key) { MonthRows(month: $0) }
@@ -33,6 +34,8 @@ struct OverviewScreen: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink(value: Route.trips) { Label("Reisen", systemImage: "suitcase") }
+                    // how many of them an admin has a question about
+                    .badge(store.trips.count { $0.status == .question })
             }
             ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink(value: Route.settings) { Label("Einstellungen", systemImage: "gearshape") }
@@ -86,6 +89,21 @@ private struct OverviewHead: View {
             }
         }
         .listRowInsets(EdgeInsets(top: 0, leading: Metrics.margin, bottom: 10, trailing: Metrics.margin))
+    }
+}
+
+/// What was just taken or shared, until its pages are ready.
+private struct ImportRow: View {
+    let count: Int
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ProgressView()
+            Text(count == 1 ? "Beleg wird übernommen" : "\(count) Belege werden übernommen").foregroundStyle(.secondary)
+        }
+        .font(.subheadline)
+        .accessibilityElement(children: .combine)
+        .listRowInsets(EdgeInsets(top: 14, leading: Metrics.margin, bottom: 2, trailing: Metrics.margin))
     }
 }
 

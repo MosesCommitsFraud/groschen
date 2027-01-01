@@ -1,7 +1,7 @@
 //! A real server in this process, and devices that reach it over localhost.
 #![allow(dead_code)]
 
-use groschen_client::{Client, Config as ClientConfig, NewFile, Observer, Secrets, State};
+use groschen_client::{Client, ClientError, Config as ClientConfig, NewFile, Observer, Secrets, State};
 use groschen_link::proto::{DeviceKind, NewDevice};
 use groschen_link::{Link, Ticket, net};
 use groschen_model::{Access, Person, new_id};
@@ -140,7 +140,7 @@ impl Observer for Nobody {
 pub struct App {
     pub client: Arc<Client>,
     pub dir: TempDir,
-    keys: Arc<Keys>,
+    pub keys: Arc<Keys>,
     kind: DeviceKind,
 }
 
@@ -155,6 +155,20 @@ impl App {
     pub async fn restart(&mut self) {
         self.client.close().await;
         self.client = open(&self.dir, &self.keys, self.kind);
+    }
+
+    /// What is on the disk right now, as after a power cut, opened by the next start.
+    pub fn after_power_cut(&self) -> Self {
+        let dir = TempDir::new();
+        std::fs::create_dir(dir.0.join("files")).unwrap();
+        for f in ["groschen.db", "groschen.db-wal"] {
+            std::fs::copy(self.dir.0.join(f), dir.0.join(f)).unwrap();
+        }
+        for f in std::fs::read_dir(self.dir.0.join("files")).unwrap().flatten() {
+            std::fs::copy(f.path(), dir.0.join("files").join(f.file_name())).unwrap();
+        }
+        let client = open(&dir, &self.keys, self.kind);
+        Self { client, dir, keys: self.keys.clone(), kind: self.kind }
     }
 
     /// Waits for something to show up, as a person in front of it would.
@@ -172,7 +186,11 @@ impl App {
 }
 
 fn open(dir: &TempDir, keys: &Arc<Keys>, kind: DeviceKind) -> Arc<Client> {
-    Client::open(ClientConfig { dir: dir.0.clone(), device: device("Test", kind), secrets: keys.clone(), observer: Arc::new(Nobody) }).unwrap()
+    try_open(dir, keys, kind).unwrap()
+}
+
+pub fn try_open(dir: &TempDir, keys: &Arc<Keys>, kind: DeviceKind) -> Result<Arc<Client>, ClientError> {
+    Client::open(ClientConfig { dir: dir.0.clone(), device: device("Test", kind), secrets: keys.clone(), observer: Arc::new(Nobody) })
 }
 
 /// A picture nobody else has.

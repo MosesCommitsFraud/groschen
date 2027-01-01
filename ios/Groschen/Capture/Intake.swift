@@ -134,6 +134,9 @@ final class Importer {
                         do { files.append(try await Intake.prepare(file, in: next.folder)) } catch let problem as Intake.Problem { unusable = problem }
                     }
                     Self.dieForTest(at: "prepared")
+                    #if DEBUG
+                    if UserDefaults.standard.bool(forKey: "slowly") { try? await Task.sleep(for: .seconds(6)) }
+                    #endif
                     // one that is of no use does not take the others with it
                     if let unusable {
                         store.failure = message(of: unusable)

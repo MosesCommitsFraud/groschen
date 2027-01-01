@@ -9,7 +9,7 @@ mod disk;
 mod sync;
 
 use disk::Disk;
-use groschen_link::proto::{Admin, Device, LogEntry, Me, NewDevice, PersonDevices};
+use groschen_link::proto::{Admin, Device, LogEntry, Me, NewDevice, PersonDevices, files_of};
 use groschen_link::{Address, Link, LinkError, Ticket, net};
 use groschen_model::rules::{self, Refusal};
 use groschen_model::{Access, Action, Actor, Change, FileRef, Lists, NewReceipt, Op, Page, Person, Rate, Receipt, Trip, file_id, new_id};
@@ -168,6 +168,8 @@ struct Inner {
     me: Me,
     epoch: String,
     upto: u64,
+    /// As whom the last epoch was given, and the epoch. Another one for the same: the server started anew from a backup.
+    seen: (String, String),
     all: bool,
     receipts: BTreeMap<String, Receipt>,
     trips: BTreeMap<String, Trip>,
@@ -177,6 +179,8 @@ struct Inner {
     /// In order. `true`: the server has it, and it goes with the next state from there.
     ops: Vec<(Op, bool)>,
     failures: Vec<Failure>,
+    /// Files stored here that no action speaks of yet.
+    taken: BTreeSet<String>,
     /// Files that may no longer belong to any receipt here, while an answer comes in several parts.
     orphans: BTreeSet<String>,
     online: bool,
@@ -188,10 +192,12 @@ pub struct Client {
     inner: Mutex<Inner>,
     disk: Mutex<Disk>,
     shown: Mutex<Arc<State>>,
+    /// One at a time, or an older state could replace a newer one.
+    drawing: Mutex<()>,
     link: tokio::sync::Mutex<Option<Arc<Link>>>,
     /// One exchange at a time.
     round: tokio::sync::Mutex<()>,
-    wake: tokio::sync::Notify,
+    wake: Arc<tokio::sync::Notify>,
     active: AtomicBool,
     closed: AtomicBool,
     demo: bool,
@@ -240,9 +246,10 @@ impl Client {
             inner: Mutex::new(inner),
             disk: Mutex::new(disk),
             shown: Mutex::default(),
+            drawing: Mutex::default(),
             link: tokio::sync::Mutex::new(None),
             round: tokio::sync::Mutex::new(()),
-            wake: tokio::sync::Notify::new(),
+            wake: Arc::default(),
             active: AtomicBool::new(true),
             closed: AtomicBool::new(false),
             demo,
@@ -261,8 +268,11 @@ impl Client {
 
     /// Works out anew what is shown and tells the observer.
     fn redraw(&self) {
-        let s = shown(&lock(&self.inner));
-        *lock(&self.shown) = Arc::new(s);
+        {
+            let _one = lock(&self.drawing);
+            let s = shown(&lock(&self.inner));
+            *lock(&self.shown) = Arc::new(s);
+        }
         self.config.observer.changed();
     }
 
@@ -271,6 +281,9 @@ impl Client {
     /// Does something to a receipt or trip. Visible at once; the server gets it as soon as there is a way.
     pub fn act(&self, action: Action) -> Result<(), ClientError> {
         let op = Op { id: new_id(), at: now(), action };
+        if self.closed.load(Ordering::Relaxed) {
+            return Err(ClientError::Message("Groschen wird gerade beendet.".into()));
+        }
         {
             let mut i = lock(&self.inner);
             // refused here already: no need to bother the server
@@ -280,6 +293,9 @@ impl Client {
                 demo::act(&mut i, &op);
             } else {
                 lock(&self.disk).add_op(&op).map_err(broken)?;
+                for (f, _) in files_of(op.action.files()) {
+                    i.taken.remove(&f);
+                }
                 i.ops.push((op, false));
             }
         }
@@ -290,19 +306,22 @@ impl Client {
 
     /// Stores files on this device and describes them for [`Action::Add`] and [`Action::AddFiles`].
     pub fn take_files(&self, files: Vec<NewFile>) -> Result<Vec<FileRef>, ClientError> {
-        let disk = lock(&self.disk);
         let mut out = vec![];
-        for f in files {
+        for mut f in files {
             if f.data.is_empty() {
                 return Err(ClientError::Message(format!("„{}“ ist leer.", f.name)));
             }
+            // the server takes no empty ones, and the original says enough without a picture
+            f.pages.retain(|p| !p.is_empty() && p.len() as u64 <= rules::MAX_FILE);
             if f.data.len() as u64 > rules::MAX_FILE {
                 return Err(ClientError::Message(format!("„{}“ ist größer als 100 MB.", f.name)));
             }
             let kind = if f.kind.is_empty() { kind_of(&f.name, &f.data).into() } else { f.kind };
             let store = |data: &[u8]| -> Result<String, ClientError> {
                 let id = file_id(data);
-                disk.put_file(&id, data).map_err(broken)?;
+                // first said, then stored: the exchange clears away what nobody needs
+                lock(&self.inner).taken.insert(id.clone());
+                lock(&self.disk).put_file(&id, data).map_err(broken)?;
                 Ok(id)
             };
             let pages = f.pages.iter().map(|p| Ok(Page { id: store(p)?, size: p.len() as u64 })).collect::<Result<_, ClientError>>()?;
@@ -326,14 +345,12 @@ impl Client {
 
     /// The person has seen why something was not accepted.
     pub fn dismiss(&self, failure: &str) {
-        lock(&self.inner).failures.retain(|f| f.id != failure);
-        self.keep_failures();
+        {
+            let mut i = lock(&self.inner);
+            i.failures.retain(|f| f.id != failure);
+            lock(&self.disk).set_json("failures", &i.failures).ok();
+        }
         self.redraw();
-    }
-
-    fn keep_failures(&self) {
-        let f = lock(&self.inner).failures.clone();
-        lock(&self.disk).set_json("failures", &f).ok();
     }
 
     // ---- files
@@ -360,6 +377,9 @@ impl Client {
     }
 
     /// Connects with the server of a code. `name`: the person's, only for the company's code.
+    ///
+    /// A device that an admin has removed keeps what it has not sent, and sends it when it joins the same server
+    /// again. With another server it is deleted.
     pub async fn join(self: &Arc<Self>, code: &str, name: &str) -> Result<(), ClientError> {
         if self.demo {
             return Ok(());
@@ -404,6 +424,7 @@ impl Client {
             if let Some(l) = c.link.lock().await.take() {
                 l.close().await;
             }
+            lock(&c.disk).release();
             Ok(())
         })
         .await
@@ -523,6 +544,13 @@ impl Client {
     }
 }
 
+impl Drop for Client {
+    fn drop(&mut self) {
+        // the exchange sees that nobody is left
+        self.wake.notify_one();
+    }
+}
+
 /// Receipts and trips with everything this device wants to change, deleted ones included.
 struct Shown {
     receipts: BTreeMap<String, Receipt>,
@@ -565,8 +593,12 @@ fn try_out(i: &Inner, s: &Shown, op: &Op) -> Result<(), Refusal> {
 }
 
 fn shown(i: &Inner) -> State {
-    let s = shown_all(i);
+    let mut s = shown_all(i);
     let me = i.me.person.clone();
+    if me.is_none() {
+        // what a removed device has not sent is kept, but not for everybody to see
+        (s.receipts, s.trips) = Default::default();
+    }
     State {
         standing: match me.as_ref().map(|p| p.access) {
             _ if i.server.is_none() => Standing::New,

@@ -32,7 +32,7 @@ struct CaptureHost: ViewModifier {
     func body(content: Content) -> some View {
         content
             .fullScreenCover(isPresented: $capture.scans) {
-                ScanScreen(receipt: capture.receipt) { _ in store.takeIn() }
+                ScanScreen(receipt: capture.receipt) { _ in store.takeIn() }.calmMotion()
             }
             .fileImporter(isPresented: $capture.picks, allowedContentTypes: [.pdf, .image, .xml], allowsMultipleSelection: true) { result in
                 store.attempt { try handIn(result.get()) }
