@@ -4,11 +4,11 @@ Hochgeladen wird nur von Hand. Kein Skript und keine CI macht das.
 
 ## Einmal einrichten
 
-1. `ios/Config/Local.example.xcconfig` nach `Local.xcconfig` kopieren, Team und eigene Bundle-ID eintragen. Die Datei bleibt lokal.
+1. `ios/Config/Local.example.xcconfig` nach `Local.xcconfig` kopieren, Team und die Bundle-ID `app.groschen.ios` eintragen. Die Datei bleibt lokal.
 2. Xcode öffnen (`cd ios && ./build-core.sh && xcodegen && open Groschen.xcodeproj`), unter „Signing & Capabilities“ prüfen, dass alle drei Targets ein Profil haben. Xcode legt dabei an:
    - App-IDs: `<Bundle-ID>`, `<Bundle-ID>.share`, `<Bundle-ID>.widget`
    - App-Gruppe: `group.<Bundle-ID>`. Ohne sie kommt Geteiltes nicht an, und das Widget bleibt leer.
-3. In App Store Connect eine App mit dieser Bundle-ID anlegen, Hauptsprache Deutsch.
+3. In App Store Connect ist die App angelegt: „Groschen: Spesen“, Bundle-ID `app.groschen.ios`, Hauptsprache Deutsch. Die Texte dazu stehen in [`APPSTORE.md`](APPSTORE.md).
 
 ## Jede Version
 
@@ -19,12 +19,7 @@ Hochgeladen wird nur von Hand. Kein Skript und keine CI macht das.
 
 ## Angaben in App Store Connect
 
-| Frage | Antwort |
-|---|---|
-| Verschlüsselung | Nur ausgenommene. `ITSAppUsesNonExemptEncryption` steht auf `NO`, deshalb fragt Apple nicht nach |
-| Erfasste Daten | Keine. Belege gehen nur an den Server der eigenen Firma |
-| Anmeldung für die Prüfung | Nicht nötig: „Ansehen ohne Server“ zeigt alles mit erfundenen Belegen |
-| Zum Testen | Beleg scannen, Werte ändern, Reise anlegen, aus Mail oder Dateien teilen |
+Texte, Hinweise für die Prüfer und Vorschläge für Apples Fragen stehen in [`APPSTORE.md`](APPSTORE.md). Eine Anmeldung für die Prüfung ist nicht nötig: „Ansehen ohne Server“ zeigt alles mit erfundenen Belegen.
 
 Interne Tester (bis 100, im Team) brauchen keine Prüfung durch Apple, externe schon.
 

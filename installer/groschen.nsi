@@ -2,6 +2,11 @@
 ;
 ; Command line: /S (silent), --updated (an update: leave the shortcuts as the person has them), --force-run (start
 ; the app after a silent installation), /D=<folder>.
+;
+; Started by hand it shows the app's own setup window: .onInit unpacks the app next to the plugins and runs it with
+; --setup. That window starts this installer again with /S and GROSCHEN_SETUP_PROGRESS=<file>, where the steps are
+; written down for it, and GROSCHEN_SETUP_NO_DESKTOP=1 when no shortcut on the desktop is wanted. When the window
+; cannot open, the plain page below does the work.
 ; Built by build.ps1, which defines VERSION, VERSION_QUAD, STAGE_DIR, OUT_FILE and ICON.
 
 Unicode true
@@ -44,12 +49,46 @@ VIAddVersionKey "LegalCopyright" "${APP}"
 
 Var updated
 Var forceRun
+; set: the setup window has started this installer
+Var progressFile
+Var noDesktop
+
+; Tells the setup window which step begins. It knows these names.
+!macro Step _step
+  ${If} $progressFile != ""
+    ClearErrors
+    FileOpen $R8 "$progressFile" a
+    ${IfNot} ${Errors}
+      FileSeek $R8 0 END
+      FileWrite $R8 "${_step}$\r$\n"
+      FileClose $R8
+    ${EndIf}
+  ${EndIf}
+!macroend
+!define Step "!insertmacro Step"
+
+; The app's own window. Comes back only when that window could not open.
+Function SetupWindow
+  InitPluginsDir
+  ; only the program, and by its full name: the working directory never becomes the folder NSIS removes at the end
+  File "/oname=$PLUGINSDIR\${EXE}" "${STAGE_DIR}\${EXE}"
+  ExecWait '"$PLUGINSDIR\${EXE}" --setup "$EXEPATH" "$INSTDIR" "${VERSION}"'
+  ClearErrors
+  ${If} ${FileExists} "$PLUGINSDIR\ui-opened"
+    SetErrorLevel 0
+    Quit
+  ${EndIf}
+FunctionEnd
 
 Function .onInit
   SetShellVarContext current
+  ReadEnvStr $progressFile "GROSCHEN_SETUP_PROGRESS"
+  ReadEnvStr $noDesktop "GROSCHEN_SETUP_NO_DESKTOP"
   System::Call 'kernel32::CreateMutex(p 0, i 1, t "groschen-setup") p .r1 ?e'
   Pop $0
+  ; under the setup window the installer that opened it holds the mutex
   ${If} $0 == 183
+  ${AndIf} $progressFile == ""
     MessageBox MB_OK|MB_ICONEXCLAMATION "Die Installation von ${APP} läuft bereits." /SD IDOK
     SetErrorLevel 3
     Abort
@@ -66,6 +105,12 @@ Function .onInit
   ${GetOptions} $R0 "--force-run" $R1
   ${IfNot} ${Errors}
     StrCpy $forceRun "1"
+  ${EndIf}
+  ; not under the window itself: it would open the next one
+  ${IfNot} ${Silent}
+  ${AndIf} $updated == "0"
+  ${AndIf} $progressFile == ""
+    Call SetupWindow
   ${EndIf}
 FunctionEnd
 
@@ -101,14 +146,18 @@ FunctionEnd
 
 Section "Install"
   SetShellVarContext current
+  ${Step} "wait"
   Call WaitForApp
+  ${Step} "files"
   SetOutPath "$INSTDIR"
   RMDir /r "$INSTDIR\Lizenzen"
   File /r "${STAGE_DIR}\*.*"
   WriteUninstaller "$INSTDIR\${UNINSTALLER}"
 
+  ${Step} "links"
   CreateShortCut "$SMPROGRAMS\${APP}.lnk" "$INSTDIR\${EXE}"
   ${If} $updated == "0"
+  ${AndIf} $noDesktop != "1"
     CreateShortCut "$DESKTOP\${APP}.lnk" "$INSTDIR\${EXE}"
   ${EndIf}
 
@@ -130,12 +179,16 @@ Section "Install"
   IntFmt $0 "0x%08X" $0
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "EstimatedSize" "$0"
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
+  ${Step} "done"
 SectionEnd
 
 Section "-Start"
-  ${IfNot} ${Silent}
-  ${OrIf} $forceRun == "1"
-    Exec '"$INSTDIR\${EXE}"'
+  ; under the setup window the person opens the app there
+  ${If} $progressFile == ""
+    ${IfNot} ${Silent}
+    ${OrIf} $forceRun == "1"
+      Exec '"$INSTDIR\${EXE}"'
+    ${EndIf}
   ${EndIf}
 SectionEnd
 

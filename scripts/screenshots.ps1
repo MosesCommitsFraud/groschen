@@ -1,44 +1,10 @@
-# Starts the app with made-up receipts in different views and takes a picture of each window.
+# Starts the app with made-up receipts in different views, then its setup window in every state, and takes a picture
+# of each window.
 param([string]$App, [string]$Out = "bilder")
 $ErrorActionPreference = "Stop"
 New-Item -ItemType Directory -Force $Out | Out-Null
 
-Add-Type -ReferencedAssemblies System.Drawing @"
-using System;
-using System.Drawing;
-using System.Drawing.Imaging;
-using System.Runtime.InteropServices;
-public static class Shot {
-    [StructLayout(LayoutKind.Sequential)] public struct Rect { public int L, T, R, B; }
-    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out Rect r);
-    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int what, out Rect r, int size);
-    [DllImport("user32.dll")] static extern bool PrintWindow(IntPtr h, IntPtr dc, uint flags);
-    [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
-    // 2 = also what the graphics card has drawn
-    public static string Take(IntPtr h, string file) {
-        SetProcessDPIAware();
-        Rect r; GetWindowRect(h, out r);
-        using (var b = new Bitmap(r.R - r.L, r.B - r.T)) {
-            using (var g = Graphics.FromImage(b)) {
-                var dc = g.GetHdc();
-                bool ok = PrintWindow(h, dc, 2);
-                g.ReleaseHdc(dc);
-                if (!ok) throw new Exception("PrintWindow");
-            }
-            // without the invisible frame for resizing
-            Rect v; DwmGetWindowAttribute(h, 9, out v, 16);
-            using (var c = b.Clone(new Rectangle(v.L - r.L, v.T - r.T, v.R - v.L, v.B - v.T), b.PixelFormat)) c.Save(file, ImageFormat.Png);
-            // a window that has drawn nothing is one single colour
-            var first = b.GetPixel(b.Width / 2, 5);
-            bool empty = true;
-            for (int y = 10; y < b.Height && empty; y += 7)
-                for (int x = 10; x < b.Width && empty; x += 7)
-                    if (b.GetPixel(x, y) != first) empty = false;
-            return b.Width + "x" + b.Height + (empty ? " empty" : "");
-        }
-    }
-}
-"@
+. (Join-Path $PSScriptRoot "shot.ps1")
 
 $views = @(
     @("person-hell", "person", "light", "1440x900", "question"),
@@ -67,25 +33,45 @@ $views = @(
 )
 
 $bad = 0
-foreach ($v in $views) {
-    $env:GROSCHEN_DEMO = $v[1]; $env:GROSCHEN_THEME = $v[2]; $env:GROSCHEN_SIZE = $v[3]; $env:GROSCHEN_VIEW = $v[4]
-    $log = Join-Path $Out "$($v[0]).log"
-    $p = Start-Process -FilePath $App -PassThru -RedirectStandardError $log
+# Starts the app the way the environment says and takes the picture of its window.
+function Snap([string]$Name, [string[]]$More) {
+    $log = Join-Path $Out "$Name.log"
+    $start = @{ FilePath = $App; PassThru = $true; RedirectStandardError = $log }
+    # Windows PowerShell does not take an empty list
+    if ($More) { $start.ArgumentList = $More }
+    $p = Start-Process @start
     for ($i = 0; $i -lt 150; $i++) {
         Start-Sleep -Milliseconds 200
         $p.Refresh()
         if ($p.HasExited -or $p.MainWindowHandle -ne 0) { break }
     }
     if ($p.HasExited -or $p.MainWindowHandle -eq 0) {
-        Write-Host "$($v[0]): kein Fenster"; Get-Content $log | Write-Host; $bad++
+        Write-Host "${Name}: kein Fenster"; Get-Content $log | Write-Host; $script:bad++
         if (-not $p.HasExited) { $p.Kill() }
-        continue
+        return
     }
     Start-Sleep -Milliseconds 2500
-    $size = [Shot]::Take($p.MainWindowHandle, (Join-Path (Resolve-Path $Out) "$($v[0]).png"))
-    Write-Host "$($v[0]): $size"
-    if ($size -match "empty") { $bad++; Get-Content $log | Write-Host }
+    $size = [Shot]::Take($p.MainWindowHandle, (Join-Path (Resolve-Path $Out) "$Name.png"))
+    Write-Host "${Name}: $size"
+    if ($size -match "empty") { $script:bad++; Get-Content $log | Write-Host }
     $p.Kill(); $p.WaitForExit()
     if ((Get-Item $log).Length -eq 0) { Remove-Item $log }
 }
+
+foreach ($v in $views) {
+    $env:GROSCHEN_DEMO = $v[1]; $env:GROSCHEN_THEME = $v[2]; $env:GROSCHEN_SIZE = $v[3]; $env:GROSCHEN_VIEW = $v[4]
+    Snap $v[0]
+}
+
+# The setup window is the same program started with --setup. Asked for a state, it stays in it.
+"GROSCHEN_DEMO", "GROSCHEN_SIZE", "GROSCHEN_VIEW" | ForEach-Object { Remove-Item "Env:$_" -ErrorAction SilentlyContinue }
+foreach ($state in "ready", "update", "again", "installing", "done", "failed") {
+    foreach ($theme in @("light", "hell"), @("dark", "dunkel")) {
+        # these two differ from "ready" in their words only
+        if ($theme[0] -eq "dark" -and $state -in "update", "again") { continue }
+        $env:GROSCHEN_SETUP_VIEW = $state; $env:GROSCHEN_THEME = $theme[0]
+        Snap "setup-$state-$($theme[1])" @("--setup")
+    }
+}
+Remove-Item Env:GROSCHEN_SETUP_VIEW
 if ($bad) { throw "$bad Ansichten ohne Bild" }

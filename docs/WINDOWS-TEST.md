@@ -4,8 +4,18 @@ Installer, Start, Update und Deinstallation prüft die CI, ebenso die Oberfläch
 mit nachgebauten Outlook-Daten. Der Rest braucht einen Menschen, Windows 10 und 11 je einmal.
 
 ## Installieren
-- [ ] Installer aus dem Browser starten. SmartScreen warnt, weil er nicht signiert ist: „Weitere Informationen“, „Trotzdem ausführen“.
-- [ ] Beim nächsten Stand erscheint oben „Aktualisieren“; danach ist die App mit der neuen Version wieder da.
+- [ ] Installer aus dem Browser starten. SmartScreen warnt, weil er nicht signiert ist: „Weitere Informationen“, „Trotzdem ausführen“. Danach öffnet sich „Groschen Setup“ und kein zweites Fenster daneben.
+- [ ] Das Fenster lässt sich nicht in der Größe ändern. Die Eingabetaste installiert, Esc schließt.
+- [ ] „Ändern“: einen anderen Ordner wählen, auch einen mit Leerzeichen und Umlauten. Nach „Installieren“ liegt die App dort, und „Öffnen“ startet sie.
+- [ ] Einen Ordner wählen, in den man nicht schreiben darf, etwa `C:\Program Files`: „Das hat nicht geklappt“ nennt den Grund, „Zurück“ führt wieder zur Auswahl.
+- [ ] Ohne Haken bei „Verknüpfung auf dem Desktop“: Auf dem Desktop liegt nichts, im Startmenü steht Groschen trotzdem.
+- [ ] Während „Wird installiert“ lässt sich das Fenster nicht schließen, auch nicht mit Alt+F4. Balken und Prozent laufen bis zum Ende durch.
+- [ ] Windows auf dunkel stellen und den Installer starten: Das Fenster ist dunkel und gut lesbar.
+- [ ] Installer noch einmal starten, während dieselbe Version installiert ist: „Groschen neu installieren“.
+- [ ] Installer über eine ältere Version starten: „Groschen aktualisieren“ mit „Von … auf …“, der Ordner lässt sich nicht ändern. Danach sind Verbindung und Belege noch da.
+- [ ] Installer starten, während Groschen läuft: Das Fenster sagt, dass Groschen noch läuft. Nach dem Schließen der App geht es weiter, oder es klappt über „Zurück“ beim zweiten Versuch.
+- [ ] Zwei Bildschirme mit verschiedener Skalierung: Das Fenster auf den anderen ziehen. Die Schrift bleibt scharf, nichts ist abgeschnitten.
+- [ ] Beim nächsten Stand erscheint in der App oben „Aktualisieren“. Danach ist sie mit der neuen Version wieder da, ohne dass das Fenster „Groschen Setup“ erscheint.
 - [ ] Ein Link `groschen:GR1-…` öffnet die App mit dem Code.
 
 ## Fenster

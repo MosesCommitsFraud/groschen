@@ -1,16 +1,39 @@
-# Builds the Windows installer, tries it on a fresh computer and publishes it as a preview release, from which the
-# installed apps update themselves. By hand ("Run workflow" on main); pull requests that touch the installer only
-# build and try it.
+# Builds the Windows installer, tries it on a fresh computer the way a person installs it, and publishes it as a
+# preview release, from which the installed apps update themselves. Every push to main that changes what ends up in
+# the desktop app publishes the version in Cargo.toml, and so does "Run workflow" on main. Pull requests that touch
+# the installer or the setup window only build and try it.
 name: Veröffentlichen
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    # not Cargo.toml and Cargo.lock: every pull request changes the version in them
+    paths:
+      - crates/app/**
+      - crates/client/**
+      - crates/export/**
+      - crates/intake/**
+      - crates/link/**
+      - crates/model/**
+      - crates/samples/**
+      - assets/**
+      - installer/**
+      - .github/workflows/release.yml
   pull_request:
-    paths: [installer/**, .github/workflows/release.yml, crates/app/build.rs]
+    paths:
+      - installer/**
+      - scripts/shot.ps1
+      - crates/app/src/setup/**
+      - crates/app/src/setup.rs
+      - crates/app/src/main.rs
+      - crates/app/build.rs
+      - .github/workflows/release.yml
 
 permissions:
   contents: read
 
+# one release after the other on main; in a pull request the newer push replaces the run before
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -28,16 +51,23 @@ jobs:
         shell: bash
         run: |
           v=$(sed -n 's/^version = "\([0-9.]*\)"$/\1/p' Cargo.toml | head -1)
+          [ -n "$v" ] || { echo "::error::In Cargo.toml steht keine Version."; exit 1; }
           echo "version=$v" | tee -a "$GITHUB_OUTPUT"
+      # before the long build, not after it
       - name: Die Version gibt es noch nicht
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name != 'pull_request'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TAG: v${{ steps.version.outputs.version }}
         run: |
           test "$GITHUB_REF" = refs/heads/main || { echo "::error::Nur von main."; exit 1; }
-          if gh release view "$TAG" > /dev/null 2>&1; then echo "::error::$TAG gibt es schon."; exit 1; fi
+          tags=$(git ls-remote --tags origin "refs/tags/$TAG")
+          if [ -n "$tags" ] || gh release view "$TAG" > /dev/null 2>&1; then
+            echo "::error::$TAG gibt es schon: Die Version in Cargo.toml wurde nicht erhöht."
+            exit 1
+          fi
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
@@ -58,7 +88,7 @@ jobs:
     name: Installieren, aktualisieren, entfernen
     needs: build
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -66,12 +96,20 @@ jobs:
           name: installer
           path: installer/out
       - shell: powershell
-        run: ./installer/test.ps1 -Folder installer/out
+        run: ./installer/test.ps1 -Folder installer/out -Pictures bilder
+      # also of a run that failed: the pictures show where the window stood
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bildschirmfotos-installer
+          path: bilder
+          if-no-files-found: ignore
+          retention-days: 14
 
   publish:
     name: Veröffentlichen
     needs: [build, try]
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -86,9 +124,19 @@ jobs:
           name: installer
       - run: |
           set -euo pipefail
+          tag="v$VERSION"
+          file="Groschen-Setup-$VERSION.exe"
+          # a run that broke off before publishing has left its draft behind
+          if [ "$(gh release view "$tag" --json isDraft --jq .isDraft 2> /dev/null || true)" = true ]; then gh release delete "$tag" --yes; fi
+          # GitHub lists what was merged since the release before, below our own line
+          before=$(gh release list --limit 100 --json tagName,isDraft --jq '.[] | select(.isDraft | not) | .tagName' | { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true; } | { cat; echo "$tag"; } | sort -V | grep -B1 -Fx "$tag" | grep -vFx "$tag" || true)
+          notes=(--notes "Installer für Windows 10 und 11." --generate-notes)
+          if [ -n "$before" ]; then notes+=(--notes-start-tag "$before"); fi
           # everything is uploaded before anybody can see it
-          gh release create "v$VERSION" "Groschen-Setup-$VERSION.exe" --draft --prerelease --target "$GITHUB_SHA" --title "Groschen $VERSION" --notes "Installer für Windows 10 und 11."
-          gh release edit "v$VERSION" --draft=false
+          gh release create "$tag" "$file" --draft --prerelease --target "$GITHUB_SHA" --title "Groschen $VERSION" "${notes[@]}"
+          there=$(gh release view "$tag" --json assets --jq '.assets[] | "\(.name) \(.size)"')
+          if [ "$there" != "$file $(stat -c %s "$file")" ]; then echo "::error::$file ist nicht vollständig am Entwurf. Nichts wird veröffentlicht."; exit 1; fi
+          gh release edit "$tag" --draft=false
 
   update:
     name: Update von der vorigen Version
@@ -111,4 +159,7 @@ jobs:
           echo "sum=$(gh release view "v$VERSION" --json assets --jq ".assets[] | select(.name == \"Groschen-Setup-$VERSION.exe\") | .digest" | sed 's/^sha256://')" >> "$GITHUB_OUTPUT"
       - if: steps.before.outputs.file
         shell: powershell
-        run: ./installer/test-update.ps1 -Old "${{ steps.before.outputs.file }}" -Version $env:VERSION -Sha256 "${{ steps.before.outputs.sum }}"
+        env:
+          OLD: ${{ steps.before.outputs.file }}
+          SUM: ${{ steps.before.outputs.sum }}
+        run: ./installer/test-update.ps1 -Old $env:OLD -Version $env:VERSION -Sha256 $env:SUM
