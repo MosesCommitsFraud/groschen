@@ -146,6 +146,7 @@ final class Importer {
                     }
                 }
                 Self.dieForTest(at: "added")
+                if !store.home.demo { Questions.shared.askOnce() }
                 store.inbox.remove(next.folder)
             } catch is Intake.Problem {
                 store.inbox.remove(next.folder)

@@ -32,8 +32,10 @@ targets:
     sources:
       - path: Groschen
       - path: Shared
+      - path: Quick
     dependencies:
       - target: GroschenShare
+      - target: GroschenWidget
       - package: GroschenCore
       - package: GroschenScan
         products: [GroschenScan, GroschenStage]
@@ -65,6 +67,8 @@ targets:
           - CFBundleURLName: $(GROSCHEN_BUNDLE_ID)
             CFBundleURLSchemes: [groschen]
         NSMicrophoneUsageDescription: Das Mikrofon hört zu, wenn du eine Ausgabe diktierst.
+        BGTaskSchedulerPermittedIdentifiers: [$(GROSCHEN_BUNDLE_ID).refresh, $(GROSCHEN_BUNDLE_ID).send]
+        UIBackgroundModes: [fetch, processing]
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
@@ -104,6 +108,31 @@ targets:
               AND $item.attachments.@count <= 20).@count >= 1
     entitlements:
       path: Share/Share.entitlements
+      properties:
+        com.apple.security.application-groups: [$(GROSCHEN_APP_GROUP)]
+  GroschenWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widget
+      - path: Quick
+      - path: Shared/Theme.swift
+      - path: Groschen/Resources/Assets.xcassets
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(GROSCHEN_BUNDLE_ID).widget
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Groschen
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        GroschenAppGroup: $(GROSCHEN_APP_GROUP)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Widget/Widget.entitlements
       properties:
         com.apple.security.application-groups: [$(GROSCHEN_APP_GROUP)]
   GroschenTests:

@@ -6,6 +6,7 @@ enum Route: Hashable {
     case trips
     case trip(String)
     case settings
+    case licences
 }
 
 /// The pages on top of the overview.
@@ -28,6 +29,7 @@ struct RootView: View {
                     case .trips: TripsScreen()
                     case .trip(let id): TripScreen(id: id)
                     case .settings: SettingsScreen()
+                    case .licences: LicencesScreen()
                     }
                 }
         }
@@ -36,7 +38,13 @@ struct RootView: View {
         .environment(capture)
         // above the bar with the search and the plus
         .overlay(alignment: .bottom) { ToastView().padding(.bottom, Metrics.control + 16) }
+        .onChange(of: QuickStart.shared.wanted, initial: true) { _, wanted in
+            guard let wanted else { return }
+            QuickStart.shared.wanted = nil
+            capture.start(wanted == .scan ? .photo : .dictation)
+        }
         .onAppear {
+            Questions.shared.open = { [navigator] in navigator.path = [$0] }
             capture.dictation.transcribe = { [core = store.core] in try await core.transcribe(wav: $0) }
             openForScreenshot()
         }
@@ -53,6 +61,7 @@ struct RootView: View {
         case "trips": navigator.path = [.trips]
         case "trip": navigator.path = [.trips, .trip(store.trips[0].id)]
         case "settings": navigator.path = [.settings]
+        case "licences": navigator.path = [.settings, .licences]
         default: break
         }
         guard let wanted = UserDefaults.standard.string(forKey: "open"), navigator.path.isEmpty else { return }

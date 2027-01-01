@@ -1,8 +1,16 @@
 import SwiftUI
+import UserNotifications
 
 @main
 struct GroschenApp: App {
-    @State private var session = Session()
+    @State private var session: Session
+
+    init() {
+        let session = Session()
+        _session = State(initialValue: session)
+        Background.register(session)
+        UNUserNotificationCenter.current().delegate = Questions.shared
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -37,9 +45,9 @@ private struct StartView: View {
         case .success(let store):
             StandingView()
                 .overlay { ShareCardForScreenshot() }
-                .environment(store)
                 .modifier(Connected(store: store))
                 .modifier(LockCover())
+                .environment(store)
                 .id(ObjectIdentifier(store))
         case .failure(let error):
             // never start empty over receipts that could not be read
@@ -77,7 +85,11 @@ private struct Connected: ViewModifier {
             }
             .onChange(of: phase, initial: true) { _, now in
                 store.core.setActive(active: now != .background)
-                if now == .active { store.takeIn() }
+                switch now {
+                case .active: store.takeIn()
+                case .background: Background.begin(store)
+                default: break
+                }
             }
             .onChange(of: session.link) { _, link in
                 // the connect page takes it itself
@@ -91,12 +103,22 @@ private struct Connected: ViewModifier {
     }
 }
 
-/// Launch argument `-share YES`: the card of the share extension, which has no window of its own to take a picture of.
+/// Launch arguments `-share YES` and `-widget YES`: the card of the share extension and the widget, which have no window of
+/// their own to take a picture of.
 private struct ShareCardForScreenshot: View {
     @State private var items: SharedItems?
 
     var body: some View {
         #if DEBUG
+        if UserDefaults.standard.bool(forKey: "widget") {
+            VStack(spacing: 24) {
+                ForEach([Snapshot(open: "508,50 €"), Snapshot(open: "1.508,50 €", questions: 2), Snapshot()], id: \.open) { snapshot in
+                    OpenSum(snapshot: snapshot).padding(16).frame(width: 170, height: 170).background(Color(uiColor: .systemBackground), in: .rect(cornerRadius: 28))
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(uiColor: .systemGray3))
+        }
         if UserDefaults.standard.bool(forKey: "share") {
             ShareCard(content: items.map { .ready($0) } ?? .loading) { _ in } cancel: {}
                 .task {

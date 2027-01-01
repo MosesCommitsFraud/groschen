@@ -57,6 +57,22 @@ final class Store {
         if now != home { home = now }
         revision += 1
         if !wasReady, home.standing == .ready { takeIn() }
+        guard !home.demo else { return }
+        Questions.shared.tell(self)
+        leaveSnapshot()
+    }
+
+    /// For the widget. Whoever locks the app does not want the sum on the home screen either.
+    func leaveSnapshot() {
+        let isHidden = home.standing != .ready || UserDefaults.standard.bool(forKey: AppLock.key)
+        Snapshot(open: isHidden ? "" : home.open, questions: isHidden ? 0 : home.questions.count).write()
+    }
+
+    /// Everything there is to do with the server, once.
+    func exchange() async {
+        if home.standing == .ready { await importer.run(self) }
+        try? await core.sync()
+        refresh()
     }
 
     /// Turns what waits in the inbox into receipts.

@@ -35,11 +35,16 @@ struct SettingsScreen: View {
                 } else {
                     ActionRow(title: "Verbindung trennen", isDangerous: true) { leaves = true }
                 }
-                Text("Version \(Bundle.main.version)")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 28)
+                NavigationLink(value: Route.licences) {
+                    Text("Version \(Bundle.main.version)  Lizenzen")
+                        .frame(minHeight: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 16)
             }
             .padding(.bottom, 24)
         }
