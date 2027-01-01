@@ -30,6 +30,10 @@ debug = "line-tables-only"
 opt-level = 2
 debug = false
 
+# reads thousands of made-up receipts in its tests
+[profile.dev.package.groschen-reading]
+opt-level = 1
+
 [profile.release]
 lto = "thin"
 codegen-units = 1
