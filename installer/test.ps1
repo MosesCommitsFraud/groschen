@@ -1,4 +1,4 @@
-# Installs, starts, updates and removes Groschen the way it happens on a computer. Only for a computer that is thrown
+﻿# Installs, starts, updates and removes Groschen the way it happens on a computer. Only for a computer that is thrown
 # away afterwards: it uses the real places. Expects the two installers from `build.ps1 -Older` in -Folder.
 param([Parameter(Mandatory)][string]$Folder)
 $ErrorActionPreference = "Stop"

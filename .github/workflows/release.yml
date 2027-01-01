@@ -89,3 +89,26 @@ jobs:
           # everything is uploaded before anybody can see it
           gh release create "v$VERSION" "Groschen-Setup-$VERSION.exe" --draft --prerelease --target "$GITHUB_SHA" --title "Groschen $VERSION" --notes "Installer für Windows 10 und 11."
           gh release edit "v$VERSION" --draft=false
+
+  update:
+    name: Update von der vorigen Version
+    needs: [build, publish]
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: before
+        shell: bash
+        run: |
+          set -euo pipefail
+          old=$(gh release list --limit 50 --json tagName,isDraft --jq '.[] | select(.isDraft | not) | .tagName' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | grep -B1 -Fx "v$VERSION" | grep -vFx "v$VERSION" || true)
+          if [ -z "$old" ]; then echo "::notice::Es gibt keine Version davor."; exit 0; fi
+          gh release download "$old" -p "Groschen-Setup-${old#v}.exe" -D before
+          echo "file=before/Groschen-Setup-${old#v}.exe" >> "$GITHUB_OUTPUT"
+          echo "sum=$(gh release view "v$VERSION" --json assets --jq ".assets[] | select(.name == \"Groschen-Setup-$VERSION.exe\") | .digest" | sed 's/^sha256://')" >> "$GITHUB_OUTPUT"
+      - if: steps.before.outputs.file
+        shell: powershell
+        run: ./installer/test-update.ps1 -Old "${{ steps.before.outputs.file }}" -Version $env:VERSION -Sha256 "${{ steps.before.outputs.sum }}"
