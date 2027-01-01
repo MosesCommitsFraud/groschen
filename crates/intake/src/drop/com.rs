@@ -267,6 +267,7 @@ mod tests {
     use crate::drop::tests::group;
     use std::mem::ManuallyDrop;
     use std::rc::Rc;
+    use std::sync::{Mutex, PoisonError};
     use windows::Win32::Foundation::{DV_E_FORMATETC, DV_E_LINDEX, E_NOTIMPL, HGLOBAL, OLE_E_ADVISENOTSUPPORTED};
     use windows::Win32::System::Com::StructuredStorage::CreateStreamOnHGlobal;
     use windows::Win32::System::Com::{IAdviseSink, IDataObject_Impl, IEnumFORMATETC, IEnumSTATDATA, STGMEDIUM_0};
@@ -354,6 +355,10 @@ mod tests {
 
     /// Drags `m` over a target and lets go: what the source is told, and what we hear.
     fn drag(m: Mail) -> (DROPEFFECT, Vec<Event>) {
+        // The helper that draws beside the pointer crashes when several threads use it at once. The app has one
+        // thread with a window, the tests have to take turns.
+        static TURN: Mutex<()> = Mutex::new(());
+        let _turn = TURN.lock().unwrap_or_else(PoisonError::into_inner);
         unsafe { OleInitialize(None).ok() };
         let heard = Rc::new(RefCell::new(vec![]));
         let h = heard.clone();

@@ -173,11 +173,23 @@ mod tests {
     #[cfg(any(target_os = "macos", windows))]
     #[test]
     fn the_text_of_a_receipt_is_recognised() {
+        #[cfg(windows)]
+        println!("Sprache: {:?}", system::language());
         let text = recognise(vec![groschen_samples::TAXI.picture.to_vec()], Duration::from_secs(300));
-        if cfg!(windows) && text.is_empty() {
-            return println!("Hier gibt es keine Texterkennung.");
-        }
+        println!("{text}");
         assert!(text.contains("23,50"), "{text}");
+    }
+
+    /// One after the other, each on its own thread, as receipts come in.
+    #[cfg(windows)]
+    #[test]
+    fn windows_is_asked_again_and_again() {
+        let mut tiff = Cursor::new(vec![]);
+        image::RgbImage::from_pixel(80, 60, image::Rgb([10, 200, 30])).write_to(&mut tiff, image::ImageFormat::Tiff).unwrap();
+        for _ in 0..5 {
+            assert!(system::to_jpeg(tiff.get_ref()).is_some());
+            assert!(system::recognise(groschen_samples::TAXI.picture).is_some_and(|w| !w.is_empty()));
+        }
     }
 
     #[test]

@@ -13,7 +13,7 @@ use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use groschen_export::{Kind as Form, Progress, Report, Selection};
-use groschen_model::overview::{self, Filter, day_of};
+use groschen_model::overview::{Filter, day_of};
 use groschen_model::{Receipt, Trip, format};
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -105,11 +105,9 @@ impl Desk {
         }
     }
 
-    fn write_export(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(e) = self.export.as_ref().filter(|e| matches!(e.stage, Stage::Asking)) else { return };
+    fn selection(&self, e: &Export, cx: &App) -> Selection {
         let s = &self.state;
-        let form = Form::ALL[e.form];
-        let selection = Selection {
+        Selection {
             receipts: e.receipts.iter().filter_map(|i| s.receipt(i)).cloned().collect(),
             trips: e.trips.iter().filter_map(|i| s.trip(i)).cloned().collect(),
             lists: s.lists.clone(),
@@ -119,7 +117,13 @@ impl Desk {
             title: e.title.read(cx).value().trim().into(),
             period: e.period.read(cx).value().trim().into(),
             company: s.company.clone(),
-        };
+        }
+    }
+
+    fn write_export(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(e) = self.export.as_ref().filter(|e| matches!(e.stage, Stage::Asking)) else { return };
+        let form = Form::ALL[e.form];
+        let selection = self.selection(e, cx);
         let (client, stop) = (self.client.clone(), e.stop.clone());
         let dir = self.prefs.export_dir.clone().filter(|d| d.is_dir()).or_else(dirs::document_dir).or_else(dirs::home_dir).unwrap_or_default();
         let asked = cx.prompt_for_new_path(&dir, Some(&groschen_export::file_name(form, &selection)));
@@ -182,14 +186,7 @@ impl Desk {
         let e = self.export.as_ref()?;
         let t = cx.look().clone();
         let wide = f32::from(window.viewport_size().width);
-        let receipts: Vec<&Receipt> = e.receipts.iter().filter_map(|i| self.state.receipt(i)).collect();
-        let sum = overview::sum(receipts.iter().copied());
         let n = |n: usize, one: &str, many: &str| if n == 1 { format!("1 {one}") } else { format!("{n} {many}") };
-        let mut what = n(receipts.len(), "Beleg", "Belege");
-        if !e.trips.is_empty() {
-            what += &format!(" und {}", n(e.trips.len(), "Reise", "Reisen"));
-        }
-        let open = receipts.iter().filter(|r| !r.status.is_closed()).count();
         let input = |id: &'static str, label: &'static str, s: &Entity<InputState>, cx: &App| {
             let on = s.read(cx).focus_handle(cx).is_focused(window);
             labelled(label, field_shell(id, on, false, cx).child(div().flex_1().min_w_0().child(input(s).appearance(false).px_0().body().aria_label(label))), cx)
@@ -199,6 +196,21 @@ impl Desk {
         let body = match &e.stage {
             Stage::Asking => {
                 let me = cx.entity();
+                let selection = self.selection(e, cx);
+                let open = selection.receipts.iter().filter(|r| !r.status.is_closed()).count();
+                // the same words and numbers as in the overview of the PDF
+                let sum = groschen_export::total(&selection);
+                let line = |what: String, cents| div().flex().items_baseline().child(div().flex_1().text_color(t.muted).child(what)).child(div().digits().child(format::money(cents, "EUR")));
+                let sums = div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.))
+                    .pt(px(6.))
+                    .pb(px(10.))
+                    .child(line(n(selection.receipts.len(), "Beleg", "Belege"), sum.receipts.euro))
+                    .when(sum.by_company != 0, |d| d.child(line("davon Firma bezahlt".into(), sum.by_company)))
+                    .when(!selection.trips.is_empty(), |d| d.child(line(format!("Pauschalen für {}", n(selection.trips.len(), "Reise", "Reisen")), sum.allowance)))
+                    .child(div().flex().items_baseline().strong().child(div().flex_1().child("Erstattung")).child(div().digits().child(format::money(sum.refund, "EUR"))));
                 let forms = segments("export-form", &if wide < 540. { ["PDF", "ZIP", "Excel"] } else { Form::ALL.map(Form::label) }, e.form, move |i, _, cx| me.update(cx, |this, cx| {
                     if let Some(e) = this.export.as_mut() {
                         e.form = i;
@@ -211,7 +223,7 @@ impl Desk {
                     .flex()
                     .flex_col()
                     .gap(px(6.))
-                    .child(div().flex().items_baseline().pb(px(8.)).child(div().flex_1().text_color(t.muted).child(what)).child(div().strong().digits().child(format::money(sum.euro, "EUR"))))
+                    .child(sums)
                     .child(labelled("Datei", div().flex().child(forms), cx))
                     .child(input("export-title", "Titel", &e.title, cx))
                     .child(input("export-period", "Zeitraum", &e.period, cx))

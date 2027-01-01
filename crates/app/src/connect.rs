@@ -36,6 +36,22 @@ impl Connect {
     }
 }
 
+/// What is gone for good when this device goes elsewhere.
+pub fn lost(n: usize) -> String {
+    match n {
+        1 => "Eine Änderung ist noch nicht übertragen und geht verloren.".into(),
+        n => format!("Änderungen an {n} Belegen oder Reisen sind noch nicht übertragen und gehen verloren."),
+    }
+}
+
+/// On a device that was removed: it can still send them when the same company lets it in again.
+fn waiting(n: usize) -> String {
+    match n {
+        1 => "Eine Änderung ist noch nicht übertragen. Mit einem Code derselben Firma wird sie gesendet.".into(),
+        n => format!("Änderungen an {n} Belegen oder Reisen sind noch nicht übertragen. Mit einem Code derselben Firma werden sie gesendet."),
+    }
+}
+
 impl Desk {
     /// A link somebody clicked.
     pub fn take_link(&mut self, link: &str, window: &mut Window, cx: &mut Context<Self>) {
@@ -57,9 +73,17 @@ impl Desk {
             self.connect.name.update(cx, |i, cx| i.focus(window, cx));
             return cx.notify();
         }
-        if std::mem::replace(&mut self.connect.busy, true) {
+        if self.connect.busy {
             return;
         }
+        match self.client.lost_with(&code) {
+            0 => self.join_now(code, name, window, cx),
+            n => self.confirm("Mit einem anderen Server verbinden?", lost(n), "Verbinden", move |this, w, cx| this.join_now(code.clone(), name.clone(), w, cx), window, cx),
+        }
+    }
+
+    fn join_now(&mut self, code: String, name: String, window: &mut Window, cx: &mut Context<Self>) {
+        self.connect.busy = true;
         cx.notify();
         let client = self.client.clone();
         cx.spawn_in(window, async move |this, cx| {
@@ -84,9 +108,9 @@ impl Desk {
                 column()
                     .child(div().title().child("Warten auf Freigabe"))
                     .child(div().text_color(t.muted).child(if self.state.company.is_empty() { "Ein Admin muss dich noch bestätigen.".to_string() } else { format!("Ein Admin von {} muss dich noch bestätigen.", self.state.company) }))
-                    .child(div().flex().child(button("other-code", Kind::Plain, cx).child("Anderer Code").on_click(cx.listener(|this, _, w, cx| this.leave(w, cx))))),
+                    .child(div().flex().child(button("other-code", Kind::Plain, cx).child("Anderer Code").on_click(cx.listener(|this, _, w, cx| this.other_code(w, cx))))),
             ),
-            Standing::Blocked => page.child(column().child(div().title().child("Zugang gesperrt")).child(div().text_color(t.muted).child("Ein Admin hat diesen Zugang gesperrt.")).child(div().flex().child(button("other-code", Kind::Plain, cx).child("Anderer Code").on_click(cx.listener(|this, _, w, cx| this.leave(w, cx)))))),
+            Standing::Blocked => page.child(column().child(div().title().child("Zugang gesperrt")).child(div().text_color(t.muted).child("Ein Admin hat diesen Zugang gesperrt.")).child(div().flex().child(button("other-code", Kind::Plain, cx).child("Anderer Code").on_click(cx.listener(|this, _, w, cx| this.other_code(w, cx)))))),
             _ => {
                 // one's own device knows the name already
                 let company = Client::look_at_code(&c.code.read(cx).value()).is_some_and(|i| i.company);
@@ -99,11 +123,20 @@ impl Desk {
                         .child(div().flex().items_center().gap(px(12.)).child(img("app/icon.svg").size(px(36.))).child(div().title().child("Mit der Firma verbinden")))
                         .child(field("code", "Code", &c.code))
                         .when(company, |d| d.child(field("name", "Name", &c.name)))
+                        .when(!self.state.unsent.is_empty(), |d| d.child(div().text_color(t.warn).child(waiting(self.state.unsent.len()))))
                         .when_some(c.problem.clone(), |d, p| d.child(div().text_color(t.danger).child(p)))
                         .child(div().flex().items_center().gap(px(10.)).child(disabled(button("join", Kind::Primary, cx).h(px(36.)).px(px(18.)).child("Verbinden").on_click(cx.listener(|this, _, w, cx| this.join(w, cx))), c.busy)).when(c.busy, |d| d.child(spinner(16., t.muted))))
                         .child(div().small().text_color(t.muted).child("Den Code gibt dir ein Admin. Mit einem eigenen zweiten Gerät zeigt ihn das erste in den Einstellungen.")),
                 )
             }
+        }
+    }
+
+    /// Another code means starting over, which also deletes what was not sent.
+    pub fn other_code(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match self.state.unsent.len() {
+            0 => self.leave(window, cx),
+            n => self.confirm("Einen anderen Code verwenden?", lost(n), "Löschen", |this, w, cx| this.leave(w, cx), window, cx),
         }
     }
 

@@ -50,6 +50,7 @@ impl Preview {
             "connect" => standing(Standing::New),
             "waiting" => standing(Standing::Waiting),
             "blocked" => standing(Standing::Blocked),
+            "removed" => Some(State { unsent: ["a", "b"].map(String::from).into(), ..Default::default() }),
             "empty" => Some(State { receipts: vec![], trips: vec![], ..(*d.state).clone() }),
             _ => None,
         };
