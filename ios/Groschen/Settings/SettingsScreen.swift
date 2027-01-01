@@ -136,26 +136,27 @@ private struct NewDeviceSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 22) {
-                if let code, let picture = QRCode.picture(code.link) {
-                    Image(uiImage: picture)
-                        .interpolation(.none)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(maxWidth: 240)
-                        .padding(18)
-                        .background(.white, in: .rect(cornerRadius: 28))
-                        .accessibilityLabel("QR-Code zum Verbinden")
-                    Text("Mit Groschen auf dem anderen Gerät scannen.").foregroundStyle(.secondary).multilineTextAlignment(.center)
-                    ShareLink(item: code.text) { Text("Code teilen").frame(minWidth: 44, minHeight: 44).contentShape(.rect) }.fontWeight(.medium)
-                } else if let problem {
-                    Text(problem).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                } else {
-                    ProgressView()
+            FullPage {
+                VStack(spacing: 22) {
+                    if let code, let picture = QRCode.picture(code.link) {
+                        Image(uiImage: picture)
+                            .interpolation(.none)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(maxWidth: 240)
+                            .padding(18)
+                            .background(.white, in: .rect(cornerRadius: 28))
+                            .accessibilityLabel("QR-Code zum Verbinden")
+                        Text("Mit Groschen auf dem anderen Gerät scannen.").foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        ShareLink(item: code.text) { Text("Code teilen").frame(minWidth: 44, minHeight: 44).contentShape(.rect) }.fontWeight(.medium)
+                    } else if let problem {
+                        Text(problem).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    } else {
+                        ProgressView()
+                    }
                 }
+                .padding(Metrics.margin)
             }
-            .padding(Metrics.margin)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .navigationTitle("Gerät verbinden")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

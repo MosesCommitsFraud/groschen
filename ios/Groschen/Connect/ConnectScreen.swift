@@ -12,31 +12,32 @@ struct ConnectScreen: View {
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Spacer()
-            Text("Groschen").font(.largeTitle.weight(.semibold))
-            Text("Zum Verbinden brauchst du den Code deiner Firma oder den von einem deiner anderen Geräte.")
-                .foregroundStyle(.secondary)
-                .padding(.top, 8)
-            // an admin has removed this iPhone before everything was sent, or something was shared before there was a server
-            if unsent > 0 {
-                Text("Noch nicht gesendet: \(entries(unsent)).\(store.home.unsent == 0 ? "" : " Verbinde dich wieder mit demselben Server, dann \(unsent == 1 ? "kommt er" : "kommen sie") an.")")
-                    .foregroundStyle(.attention)
-                    .padding(.top, 16)
-            }
-            Spacer()
-            Spacer()
-            VStack(spacing: 12) {
-                WideButton(title: "Code scannen", isMain: true) { scans = true }
-                WideButton(title: "Code einfügen") { take(UIPasteboard.general.string ?? "") }
-                Button { session.startPreview() } label: {
-                    Text("Ansehen ohne Server").fontWeight(.medium).padding(.horizontal, 16).frame(minHeight: 48).contentShape(.rect)
+        FullPage {
+            VStack(alignment: .leading, spacing: 0) {
+                Spacer()
+                Text("Groschen").font(.largeTitle.weight(.semibold))
+                Text("Zum Verbinden brauchst du den Code deiner Firma oder den von einem deiner anderen Geräte.")
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 8)
+                // an admin has removed this iPhone before everything was sent, or something was shared before there was a server
+                if unsent > 0 {
+                    Text("Noch nicht gesendet: \(entries(unsent)).\(store.home.unsent == 0 ? "" : " Verbinde dich wieder mit demselben Server, dann \(unsent == 1 ? "kommt er" : "kommen sie") an.")")
+                        .foregroundStyle(.attention)
+                        .padding(.top, 16)
+                }
+                Spacer()
+                Spacer()
+                VStack(spacing: 12) {
+                    WideButton(title: "Code scannen", isMain: true) { scans = true }
+                    WideButton(title: "Code einfügen") { take(UIPasteboard.general.string ?? "") }
+                    Button { session.startPreview() } label: {
+                        Text("Ansehen ohne Server").fontWeight(.medium).padding(.horizontal, 16).frame(minHeight: 48).contentShape(.rect)
+                    }
                 }
             }
+            .padding(.horizontal, Metrics.margin)
+            .padding(.bottom, 8)
         }
-        .padding(.horizontal, Metrics.margin)
-        .padding(.bottom, 8)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .fullScreenCover(isPresented: $scans) {
             CodeScanScreen { text in
                 scans = false
@@ -135,31 +136,33 @@ private struct JoinSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 0) {
-                if code.isCompany {
-                    TextField("Vor- und Nachname", text: $name)
-                        .font(.title3.weight(.medium))
-                        .textContentType(.name)
-                        .submitLabel(.join)
-                        .focused($isNaming)
-                        .onSubmit(begin)
-                        .padding(.vertical, 14)
-                    Hairline()
-                } else {
-                    Text("Danach siehst du hier dieselben Ausgaben wie auf deinem anderen Gerät.")
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 8)
+            FullPage {
+                VStack(alignment: .leading, spacing: 0) {
+                    if code.isCompany {
+                        TextField("Vor- und Nachname", text: $name)
+                            .font(.title3.weight(.medium))
+                            .textContentType(.name)
+                            .submitLabel(.join)
+                            .focused($isNaming)
+                            .onSubmit(begin)
+                            .padding(.vertical, 14)
+                        Hairline()
+                    } else {
+                        Text("Danach siehst du hier dieselben Ausgaben wie auf deinem anderen Gerät.")
+                            .foregroundStyle(.secondary)
+                            .padding(.top, 8)
+                    }
+                    if let problem {
+                        Text(problem).font(.subheadline).foregroundStyle(.attention).padding(.top, 12)
+                    }
+                    Spacer(minLength: 16)
+                    WideButton(title: "Verbinden", isMain: true, isBusy: isBusy, action: begin)
+                        .disabled(code.isCompany && name.isBlank)
+                        .opacity(code.isCompany && name.isBlank ? 0.4 : 1)
                 }
-                if let problem {
-                    Text(problem).font(.subheadline).foregroundStyle(.attention).padding(.top, 12)
-                }
-                Spacer(minLength: 16)
-                WideButton(title: "Verbinden", isMain: true, isBusy: isBusy, action: begin)
-                    .disabled(code.isCompany && name.isBlank)
-                    .opacity(code.isCompany && name.isBlank ? 0.4 : 1)
+                .padding(.horizontal, Metrics.margin)
+                .padding(.bottom, 12)
             }
-            .padding(.horizontal, Metrics.margin)
-            .padding(.bottom, 12)
             .navigationTitle(code.isCompany ? "Wie heißt du?" : "Dieses iPhone verbinden")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -208,26 +211,27 @@ struct WaitingScreen: View {
     @State private var asks = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Spacer()
-            Text(isBlocked ? "Kein Zugang" : "Gleich geht es los").font(.largeTitle.weight(.semibold))
-            Text(isBlocked ? "Dein Zugang ist gesperrt. Frag deinen Admin." : "Dein Admin muss dich noch freigeben. Danach geht es hier von selbst weiter.")
-                .foregroundStyle(.secondary)
-            if !isBlocked {
-                HStack(spacing: 10) {
-                    if store.home.online { ProgressView() }
-                    Text(store.home.online ? "Wartet auf Freigabe" : "Keine Verbindung").foregroundStyle(store.home.online ? AnyShapeStyle(.secondary) : AnyShapeStyle(.attention))
+        FullPage {
+            VStack(alignment: .leading, spacing: 8) {
+                Spacer()
+                Text(isBlocked ? "Kein Zugang" : "Gleich geht es los").font(.largeTitle.weight(.semibold))
+                Text(isBlocked ? "Dein Zugang ist gesperrt. Frag deinen Admin." : "Dein Admin muss dich noch freigeben. Danach geht es hier von selbst weiter.")
+                    .foregroundStyle(.secondary)
+                if !isBlocked {
+                    HStack(spacing: 10) {
+                        if store.home.online { ProgressView() }
+                        Text(store.home.online ? "Wartet auf Freigabe" : "Keine Verbindung").foregroundStyle(store.home.online ? AnyShapeStyle(.secondary) : AnyShapeStyle(.attention))
+                    }
+                    .font(.subheadline)
+                    .padding(.top, 14)
                 }
-                .font(.subheadline)
-                .padding(.top, 14)
+                Spacer()
+                Spacer()
+                WideButton(title: "Verbindung trennen") { asks = true }
             }
-            Spacer()
-            Spacer()
-            WideButton(title: "Verbindung trennen") { asks = true }
+            .padding(.horizontal, Metrics.margin)
+            .padding(.bottom, 8)
         }
-        .padding(.horizontal, Metrics.margin)
-        .padding(.bottom, 8)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .modifier(LeaveDialog(isPresented: $asks))
     }
 }
