@@ -104,7 +104,10 @@ final class ZoomScrollView: UIScrollView, UIScrollViewDelegate {
     }
 
     func viewForZooming(in scrollView: UIScrollView) -> UIView? { picture }
-    func scrollViewDidZoom(_ scrollView: UIScrollView) { centre() }
+    func scrollViewDidZoom(_ scrollView: UIScrollView) {
+        centre()
+        accessibilityValue = zoomScale > minimumZoomScale * 1.05 ? "Vergrößert" : nil
+    }
 
     @objc private func tappedTwice(_ tap: UITapGestureRecognizer) {
         guard zoomScale <= minimumZoomScale * 1.05 else { return setZoomScale(minimumZoomScale, animated: true) }

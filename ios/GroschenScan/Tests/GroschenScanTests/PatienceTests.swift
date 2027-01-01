@@ -33,3 +33,37 @@ import Testing
         #expect(page.text.isEmpty && page.codes.isEmpty && page.hasFailed)
     }
 }
+
+/// A call that never comes back keeps its thread. That must not be one of those everything else in the app runs on.
+@Suite struct StuckWorkTests {
+    @Test func stuckWorkLeavesTheRestRunning() async throws {
+        let release = DispatchSemaphore(value: 0)
+        let count = ProcessInfo.processInfo.activeProcessorCount * 2
+        defer { for _ in 0..<count { release.signal() } }
+        await withTaskGroup(of: Void.self) { group in
+            for _ in 0..<count {
+                group.addTask { _ = await Patience(limit: 0.3).wait { stuck(release) } }
+            }
+        }
+        let isAlive = await withCheckedContinuation { waiting in
+            let once = Answer(waiting)
+            Task.detached(priority: .userInitiated) { once.give(true) }
+            DispatchQueue.global().asyncAfter(deadline: .now() + 3) { once.give(false) }
+        }
+        #expect(isAlive)
+    }
+}
+
+private func stuck(_ s: DispatchSemaphore) { s.wait() }
+
+private final class Answer: @unchecked Sendable {
+    private let lock = NSLock()
+    private var waiting: CheckedContinuation<Bool, Never>?
+    init(_ w: CheckedContinuation<Bool, Never>) { waiting = w }
+    func give(_ value: Bool) {
+        lock.withLock {
+            waiting?.resume(returning: value)
+            waiting = nil
+        }
+    }
+}

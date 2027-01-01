@@ -82,6 +82,7 @@ private struct TripHead: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             InlineText(value: trip.draft.title, prompt: "Wohin oder wofür?", isEditable: !trip.closed, save: rename)
+                .accessibilityLabel("Titel")
                 .font(.title3.weight(.medium))
                 .foregroundStyle(trip.closed ? AnyShapeStyle(.primary) : AnyShapeStyle(.tint))
             Text(trip.refund)

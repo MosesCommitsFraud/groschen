@@ -16,8 +16,8 @@ settings:
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     TARGETED_DEVICE_FAMILY: "1"
     # The version follows Cargo.toml. The build number goes up by one with every merged state.
-    MARKETING_VERSION: "0.1.13"
-    CURRENT_PROJECT_VERSION: "4"
+    MARKETING_VERSION: "0.1.16"
+    CURRENT_PROJECT_VERSION: "5"
 packages:
   # the Rust core. The scheme below builds it; run ios/build-core.sh once before opening the project for the first time
   GroschenCore:
@@ -148,7 +148,31 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(GROSCHEN_BUNDLE_ID).tests
         GENERATE_INFOPLIST_FILE: YES
+  # goes through the app with a finger, see .github/workflows/iphone-bedienung.yml
+  GroschenUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: GroschenUITests
+    dependencies:
+      - target: Groschen
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(GROSCHEN_BUNDLE_ID).uitests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
 schemes:
+  Bedienung:
+    build:
+      targets:
+        Groschen: [test]
+        GroschenUITests: [test]
+    test:
+      config: Debug
+      targets: [GroschenUITests]
+      # the tests take their own pictures; a film of everything is too much for the machines of the CI
+      captureScreenshotsAutomatically: false
+      preferredScreenCaptureFormat: screenshots
   Groschen:
     build:
       targets:

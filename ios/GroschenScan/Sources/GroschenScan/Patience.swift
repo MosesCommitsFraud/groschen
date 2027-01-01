@@ -18,8 +18,8 @@ final class Patience: Sendable {
         guard lostUntil.withLock({ $0 < .now }) else { return nil }
         let answer: T? = await withCheckedContinuation { waiting in
             let once = Once(waiting)
-            let task = Task.detached(priority: .userInitiated) { once.answer(await work()) }
-            // not a task: those could all be stuck behind the work
+            let task = Task.detached(executorPreference: OwnThreads.shared, priority: .userInitiated) { once.answer(await work()) }
+            // not a task: those could all be stuck behind other work
             DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + limit) {
                 once.answer(nil)
                 task.cancel()
@@ -41,5 +41,17 @@ final class Patience: Sendable {
             }
             first?.resume(returning: value)
         }
+    }
+}
+
+/// Threads apart from the few that all async work of the app shares: a call that never comes back keeps its thread, and
+/// as many of them as there are cores would bring everything else to a stop.
+private final class OwnThreads: TaskExecutor {
+    static let shared = OwnThreads()
+    private let queue = DispatchQueue(label: "recognition", qos: .userInitiated, attributes: .concurrent)
+
+    func enqueue(_ job: consuming ExecutorJob) {
+        let job = UnownedJob(job)
+        queue.async { job.runSynchronously(on: self.asUnownedTaskExecutor()) }
     }
 }
