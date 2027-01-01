@@ -1,0 +1,277 @@
+//! The messages between device and server: CBOR, each with its length in front. Every request has its own stream.
+
+use groschen_model::{Access, FileRef, Lists, LogLine, Op, Outcome, Person, Rate, Receipt, Trip};
+use iroh::endpoint::{RecvStream, SendStream};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+
+pub const ALPN: &[u8] = b"groschen/1";
+/// Raised when the meaning of a message changes. New optional fields and requests do not need it.
+pub const VERSION: u16 = 1;
+
+/// A dictated recording: ten minutes of 16 kHz, 16 bit, mono.
+pub const MAX_AUDIO: usize = 20 * 1024 * 1024;
+/// Files travel in pieces of this size: nobody has to hold a whole file in memory, and a broken upload goes on where it was.
+pub const PIECE: usize = 1024 * 1024;
+/// Actions in one request.
+pub const MAX_OPS: usize = 50;
+/// Receipts in one answer; the device asks again while there are more.
+pub const MAX_CHANGES: usize = 200;
+const MAX_REQUEST: usize = MAX_AUDIO + 64 * 1024;
+const MAX_REPLY: usize = 64 * 1024 * 1024;
+
+/// How many pieces a file of this size has.
+pub fn pieces(size: u64) -> u32 {
+    size.div_ceil(PIECE as u64).max(1) as u32
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Envelope {
+    pub v: u16,
+    pub req: Request,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub enum Request {
+    /// Who this device is to the server. Answered for strangers, too.
+    Hello,
+    /// The company's code: a new person with their first device. Waits for an admin.
+    Join { code: String, name: String, device: NewDevice },
+    /// A code another device of the same person showed.
+    JoinOwn { code: String, device: NewDevice },
+    /// From here on the device has to be let in. A short-lived code for one more device of one's own.
+    NewCode,
+    /// One's own devices.
+    Devices,
+    /// Removes one of one's own devices, this one included.
+    RemoveDevice { device: String },
+    /// Everything that changed after a number. `epoch` is from the last answer, empty the first time.
+    /// `all`: the receipts of everybody; for admins on a computer only.
+    Pull { after: u64, epoch: String, all: bool },
+    /// In this order. Stops at the first one that misses files.
+    Do { ops: Vec<Op> },
+    /// Keeps the stream open and reports news.
+    Watch,
+    /// Which pieces of these files have to be sent.
+    Missing { files: Vec<(String, u64)> },
+    /// One piece of a file, `size` being that of the whole file. In any order, and twice does no harm.
+    PutPiece { file: String, size: u64, piece: u32, #[serde(with = "serde_bytes")] data: Vec<u8> },
+    /// Only of files that belong to a receipt this person may see.
+    GetPiece { file: String, piece: u32 },
+    /// The history of a receipt or trip.
+    Log { id: String },
+    /// Turns a recording (WAV) into text.
+    Transcribe { #[serde(with = "serde_bytes")] audio: Vec<u8>, language: Option<String> },
+    Admin(Admin),
+}
+
+/// Refused with [`ErrorCode::NotAllowed`] for everybody else.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum Admin {
+    /// All people with their devices.
+    People,
+    /// Lets a person in with the devices that are waiting.
+    Accept { person: String },
+    /// Turns away a person who is waiting.
+    Reject { person: String },
+    /// The person who is waiting is somebody known with a new device: gives the devices to them.
+    Assign { waiting: String, person: String },
+    SetPerson { person: String, name: Option<String>, cost_center: Option<String>, access: Option<Access> },
+    RemoveDevice { device: String },
+    PutLists { lists: Lists },
+    /// The company's code as [`crate::Ticket`] text.
+    CompanyCode,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NewDevice {
+    /// "iPhone von Anna", "BUERO-PC"
+    pub name: String,
+    pub kind: DeviceKind,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DeviceKind {
+    Phone,
+    Computer,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub enum Reply {
+    Done,
+    Me(Me),
+    /// A [`crate::Ticket`] as text.
+    Code { ticket: String, expires_in: u64 },
+    Devices(Vec<Device>),
+    Changes(Box<Changes>),
+    /// One for every action that was looked at; fewer than sent when one misses files.
+    Outcomes(Vec<Outcome>),
+    /// File and the pieces the server does not have.
+    Missing(Vec<(String, Vec<u32>)>),
+    /// `size` is that of the whole file.
+    Piece { size: u64, #[serde(with = "serde_bytes")] data: Vec<u8> },
+    Log(Vec<LogEntry>),
+    Text { text: String },
+    People(Vec<PersonDevices>),
+    Error { code: ErrorCode, text: String },
+}
+
+/// What the server makes of this device.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Me {
+    /// None: a stranger, or a device that was removed.
+    pub person: Option<Person>,
+    /// The company's name, if the admin has entered it.
+    pub company: String,
+    pub ai: bool,
+    pub dictation: bool,
+    /// Version of the server.
+    pub version: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Changes {
+    /// Ask for everything after this number next time.
+    pub upto: u64,
+    /// There is more; ask again at once.
+    pub more: bool,
+    /// What this device may see is not the same as before: forget everything, this is the beginning.
+    pub reset: bool,
+    pub epoch: String,
+    pub me: Me,
+    /// Whole receipts, deleted ones included.
+    pub receipts: Vec<Receipt>,
+    pub trips: Vec<Trip>,
+    /// For admins everybody, otherwise only oneself.
+    pub people: Vec<Person>,
+    /// When they have changed.
+    pub lists: Option<Lists>,
+    pub rates: Option<Vec<Rate>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Device {
+    pub id: String,
+    pub name: String,
+    pub kind: DeviceKind,
+    pub added: i64,
+    pub seen: i64,
+    /// The device that asks.
+    pub this: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PersonDevices {
+    pub person: Person,
+    pub devices: Vec<Device>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LogEntry {
+    pub at: i64,
+    /// Name of the person, or "KI".
+    pub who: String,
+    pub line: LogLine,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Event {
+    /// There are changes up to this number.
+    Changes(u64),
+    /// Somebody waits to be let in, or this device was let in or removed: say [`Request::Hello`] again.
+    People,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ErrorCode {
+    /// The server does not know this device (any more).
+    NotPaired,
+    /// An admin has not let the person in yet, or has blocked them.
+    NotLetIn,
+    /// Only for admins, or somebody else's. Says no more than that.
+    NotAllowed,
+    /// The code is wrong, used or out of date.
+    BadCode,
+    /// The other side speaks another version.
+    Version,
+    /// Too much, too large or too often.
+    Limit,
+    /// No AI is set up, or it failed; the text says why.
+    Ai,
+    /// The text says what was wrong with the request.
+    Invalid,
+    Internal,
+}
+
+impl Request {
+    /// For the server's log: never contents.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Hello => "hello",
+            Self::Join { .. } => "join",
+            Self::JoinOwn { .. } => "join-own",
+            Self::NewCode => "new-code",
+            Self::Devices => "devices",
+            Self::RemoveDevice { .. } => "remove-device",
+            Self::Pull { .. } => "pull",
+            Self::Do { .. } => "do",
+            Self::Watch => "watch",
+            Self::Missing { .. } => "missing",
+            Self::PutPiece { .. } => "put-piece",
+            Self::GetPiece { .. } => "get-piece",
+            Self::Log { .. } => "log",
+            Self::Transcribe { .. } => "transcribe",
+            Self::Admin(a) => match a {
+                Admin::People => "people",
+                Admin::Accept { .. } => "accept",
+                Admin::Reject { .. } => "reject",
+                Admin::Assign { .. } => "assign",
+                Admin::SetPerson { .. } => "set-person",
+                Admin::RemoveDevice { .. } => "remove-any-device",
+                Admin::PutLists { .. } => "put-lists",
+                Admin::CompanyCode => "company-code",
+            },
+        }
+    }
+}
+
+/// All files an action needs, with their sizes, for [`Request::Missing`].
+pub fn files_of(files: &[FileRef]) -> Vec<(String, u64)> {
+    files.iter().flat_map(|f| f.parts().map(|(id, size)| (id.to_string(), size)).collect::<Vec<_>>()).collect()
+}
+
+pub async fn send<T: Serialize>(s: &mut SendStream, msg: &T) -> std::io::Result<()> {
+    let mut buf = vec![0; 4];
+    ciborium::into_writer(msg, &mut buf).map_err(std::io::Error::other)?;
+    let len = (buf.len() - 4) as u32;
+    buf[..4].copy_from_slice(&len.to_be_bytes());
+    s.write_all(&buf).await.map_err(std::io::Error::other)
+}
+
+async fn receive<T: DeserializeOwned>(r: &mut RecvStream, max: usize) -> std::io::Result<T> {
+    let mut len = [0; 4];
+    r.read_exact(&mut len).await.map_err(std::io::Error::other)?;
+    let len = u32::from_be_bytes(len) as usize;
+    if len > max {
+        return Err(std::io::Error::other("message too large"));
+    }
+    // grows with what really arrives, not with what was announced
+    let mut buf = Vec::with_capacity(len.min(64 * 1024));
+    while buf.len() < len {
+        let Some(c) = r.read_chunk(len - buf.len()).await.map_err(std::io::Error::other)? else {
+            return Err(std::io::Error::other("message cut off"));
+        };
+        buf.extend_from_slice(&c);
+    }
+    ciborium::from_reader(&buf[..]).map_err(std::io::Error::other)
+}
+
+/// `known`: whether the sender has been let in. Strangers only get to send small messages.
+pub async fn receive_request(r: &mut RecvStream, known: bool) -> std::io::Result<Envelope> {
+    receive(r, if known { MAX_REQUEST } else { 4096 }).await
+}
+
+pub async fn receive_reply<T: DeserializeOwned>(r: &mut RecvStream) -> std::io::Result<T> {
+    receive(r, MAX_REPLY).await
+}

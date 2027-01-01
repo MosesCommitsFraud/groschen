@@ -1,0 +1,16 @@
+[package]
+name = "groschen-samples"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# Made-up receipts with the values that are really on them: for tests, for the preview without a server, for screenshots.
+# The pictures are drawn by examples/generate.rs and checked in.
+[dependencies]
+groschen-model.workspace = true
+chrono.workspace = true
+
+[dev-dependencies]
+resvg = { version = "0.49", default-features = false, features = ["text"] }
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+qrcode = { version = "0.14", default-features = false }

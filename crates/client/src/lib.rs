@@ -1,0 +1,588 @@
+//! The device's half of the app without any surface.
+//!
+//! [`Client::state`] is everything there is to draw. [`Client::act`] changes it at once and sends it to the server as
+//! soon as there is a way, exactly once. The observer says when to draw again. All functions can be called from any
+//! thread and any executor.
+
+mod demo;
+mod disk;
+mod sync;
+
+use disk::Disk;
+use groschen_link::proto::{Admin, Device, LogEntry, Me, NewDevice, PersonDevices};
+use groschen_link::{Address, Link, LinkError, Ticket, net};
+use groschen_model::rules::{self, Refusal};
+use groschen_model::{Access, Action, Actor, Change, FileRef, Lists, NewReceipt, Op, Page, Person, Rate, Receipt, Trip, file_id, new_id};
+use std::collections::{BTreeMap, BTreeSet};
+use std::future::Future;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
+use tokio::runtime::Runtime;
+
+pub use groschen_link as link;
+pub use groschen_model as model;
+
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
+pub enum ClientError {
+    /// No way to the server right now.
+    #[error("{0}")]
+    Offline(String),
+    #[error("{0}")]
+    Message(String),
+}
+
+impl From<LinkError> for ClientError {
+    fn from(e: LinkError) -> Self {
+        match e {
+            LinkError::Offline(t) => Self::Offline(t),
+            LinkError::Refused { text, .. } => Self::Message(text),
+        }
+    }
+}
+
+impl From<Refusal> for ClientError {
+    fn from(r: Refusal) -> Self {
+        Self::Message(r.0)
+    }
+}
+
+fn broken(e: impl std::fmt::Display) -> ClientError {
+    ClientError::Message(format!("Der Speicher dieses Geräts macht Probleme ({e})."))
+}
+
+/// Told after every change, whoever made it, from any thread: read [`Client::state`] again.
+pub trait Observer: Send + Sync {
+    fn changed(&self);
+}
+
+/// The system's store for keys.
+pub trait Secrets: Send + Sync {
+    fn read(&self, name: &str) -> Option<Vec<u8>>;
+    /// None deletes. False when it could not be stored.
+    fn write(&self, name: &str, value: Option<&[u8]>) -> bool;
+}
+
+const DEVICE_KEY: &str = "device-key";
+
+/// Where this device stands with its server.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Standing {
+    /// No server yet, or the device was removed.
+    #[default]
+    New,
+    /// An admin has to let the person in.
+    Waiting,
+    Blocked,
+    Ready,
+}
+
+/// Everything there is to draw.
+#[derive(Debug, Clone, Default)]
+pub struct State {
+    pub standing: Standing,
+    /// Whether the last exchange with the server worked.
+    pub online: bool,
+    /// An exchange is going on.
+    pub syncing: bool,
+    pub me: Person,
+    /// The company's name, if known.
+    pub company: String,
+    /// Whether the server has an AI and a speech model.
+    pub ai: bool,
+    pub dictation: bool,
+    /// With everything this device has changed and not sent yet, without deleted ones. In no particular order.
+    pub receipts: Vec<Receipt>,
+    pub trips: Vec<Trip>,
+    /// For admins everybody, otherwise only oneself.
+    pub people: Vec<Person>,
+    pub lists: Lists,
+    pub rates: Vec<Rate>,
+    /// Receipts and trips with changes the server does not have yet.
+    pub unsent: BTreeSet<String>,
+    /// What the server did not accept. The change is gone; the person should know.
+    pub failures: Vec<Failure>,
+    /// Shows the receipts of everybody, see [`Client::show_all`].
+    pub all: bool,
+}
+
+impl State {
+    pub fn receipt(&self, id: &str) -> Option<&Receipt> {
+        self.receipts.iter().find(|r| r.id == id)
+    }
+
+    pub fn trip(&self, id: &str) -> Option<&Trip> {
+        self.trips.iter().find(|t| t.id == id)
+    }
+
+    /// The name of a person; empty when it is not known.
+    pub fn person_name(&self, id: &str) -> &str {
+        self.people.iter().find(|p| p.id == id).map_or("", |p| &p.name)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Failure {
+    /// Of the action, for [`Client::dismiss`].
+    pub id: String,
+    /// The receipt or trip it was about.
+    pub target: String,
+    pub text: String,
+    pub at: i64,
+}
+
+/// What a code is good for, before it is used.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CodeInfo {
+    /// The company's code: ask for the person's name. Otherwise it is from another device of the same person.
+    pub company: bool,
+}
+
+/// A file to add.
+#[derive(Debug, Clone, Default)]
+pub struct NewFile {
+    pub name: String,
+    /// "image/jpeg"; empty = from the content and the name.
+    pub kind: String,
+    pub data: Vec<u8>,
+    /// JPEGs of the pages, for everything that is not a JPEG, PNG or WebP itself.
+    pub pages: Vec<Vec<u8>>,
+    /// What the device has recognised, pages separated by a form feed.
+    pub text: String,
+    /// Contents of QR codes.
+    pub codes: Vec<String>,
+}
+
+pub struct Config {
+    /// A folder of its own.
+    pub dir: PathBuf,
+    pub device: NewDevice,
+    pub secrets: Arc<dyn Secrets>,
+    pub observer: Arc<dyn Observer>,
+}
+
+/// The server's state as this device knows it, and what it wants to change.
+#[derive(Default)]
+struct Inner {
+    server: Option<Address>,
+    me: Me,
+    epoch: String,
+    upto: u64,
+    all: bool,
+    receipts: BTreeMap<String, Receipt>,
+    trips: BTreeMap<String, Trip>,
+    people: BTreeMap<String, Person>,
+    lists: Lists,
+    rates: Vec<Rate>,
+    /// In order. `true`: the server has it, and it goes with the next state from there.
+    ops: Vec<(Op, bool)>,
+    failures: Vec<Failure>,
+    online: bool,
+    syncing: bool,
+}
+
+pub struct Client {
+    config: Config,
+    inner: Mutex<Inner>,
+    disk: Mutex<Disk>,
+    shown: Mutex<Arc<State>>,
+    link: tokio::sync::Mutex<Option<Arc<Link>>>,
+    /// One exchange at a time.
+    round: tokio::sync::Mutex<()>,
+    wake: tokio::sync::Notify,
+    active: AtomicBool,
+    demo: bool,
+}
+
+pub(crate) fn runtime() -> &'static Runtime {
+    static RT: OnceLock<Runtime> = OnceLock::new();
+    RT.get_or_init(|| tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().expect("threads"))
+}
+
+fn now() -> i64 {
+    chrono::Utc::now().timestamp()
+}
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Runs on the client's own threads, so that the caller may wait for it in any executor.
+async fn here<T: Send + 'static>(f: impl Future<Output = Result<T, ClientError>> + Send + 'static) -> Result<T, ClientError> {
+    runtime().spawn(f).await.unwrap_or_else(|e| Err(ClientError::Message(format!("Interner Fehler ({e})."))))
+}
+
+impl Client {
+    /// Opens the copy on this device and starts exchanging with the server, if there is one.
+    pub fn open(config: Config) -> Result<Arc<Self>, ClientError> {
+        let disk = Disk::open(&config.dir).map_err(broken)?;
+        let inner = disk.load().map_err(broken)?;
+        let c = Self::with(config, disk, inner, false);
+        sync::start(&c);
+        Ok(c)
+    }
+
+    /// Sample receipts without a server, in a temporary folder. For screenshots and to try things out.
+    pub fn demo(config: Config, admin: bool) -> Result<Arc<Self>, ClientError> {
+        std::fs::remove_dir_all(&config.dir).ok();
+        let disk = Disk::open(&config.dir).map_err(broken)?;
+        let c = Self::with(config, disk, demo::inner(admin), true);
+        demo::files(&c);
+        Ok(c)
+    }
+
+    fn with(config: Config, disk: Disk, inner: Inner, demo: bool) -> Arc<Self> {
+        let c = Arc::new(Self {
+            config,
+            inner: Mutex::new(inner),
+            disk: Mutex::new(disk),
+            shown: Mutex::default(),
+            link: tokio::sync::Mutex::new(None),
+            round: tokio::sync::Mutex::new(()),
+            wake: tokio::sync::Notify::new(),
+            active: AtomicBool::new(true),
+            demo,
+        });
+        c.redraw();
+        c
+    }
+
+    pub fn state(&self) -> Arc<State> {
+        lock(&self.shown).clone()
+    }
+
+    pub fn is_demo(&self) -> bool {
+        self.demo
+    }
+
+    /// Works out anew what is shown and tells the observer.
+    fn redraw(&self) {
+        let s = shown(&lock(&self.inner));
+        *lock(&self.shown) = Arc::new(s);
+        self.config.observer.changed();
+    }
+
+    // ---- changing things
+
+    /// Does something to a receipt or trip. Visible at once; the server gets it as soon as there is a way.
+    pub fn act(&self, action: Action) -> Result<(), ClientError> {
+        let op = Op { id: new_id(), at: now(), action };
+        {
+            let mut i = lock(&self.inner);
+            // refused here already: no need to bother the server
+            let s = shown_all(&i);
+            try_out(&i, &s, &op)?;
+            if self.demo {
+                demo::act(&mut i, &op);
+            } else {
+                lock(&self.disk).add_op(&op).map_err(broken)?;
+                i.ops.push((op, false));
+            }
+        }
+        self.redraw();
+        self.wake.notify_one();
+        Ok(())
+    }
+
+    /// Stores files on this device and describes them for [`Action::Add`] and [`Action::AddFiles`].
+    pub fn take_files(&self, files: Vec<NewFile>) -> Result<Vec<FileRef>, ClientError> {
+        let disk = lock(&self.disk);
+        let mut out = vec![];
+        for f in files {
+            if f.data.is_empty() {
+                return Err(ClientError::Message(format!("„{}“ ist leer.", f.name)));
+            }
+            if f.data.len() as u64 > rules::MAX_FILE {
+                return Err(ClientError::Message(format!("„{}“ ist größer als 100 MB.", f.name)));
+            }
+            let kind = if f.kind.is_empty() { kind_of(&f.name, &f.data).into() } else { f.kind };
+            let store = |data: &[u8]| -> Result<String, ClientError> {
+                let id = file_id(data);
+                disk.put_file(&id, data).map_err(broken)?;
+                Ok(id)
+            };
+            let pages = f.pages.iter().map(|p| Ok(Page { id: store(p)?, size: p.len() as u64 })).collect::<Result<_, ClientError>>()?;
+            out.push(FileRef { id: store(&f.data)?, name: f.name, kind, size: f.data.len() as u64, pages, text: f.text, codes: f.codes });
+        }
+        Ok(out)
+    }
+
+    /// A new receipt from files, something said, or values entered by hand. Returns its id.
+    pub fn add(&self, files: Vec<NewFile>, spoken: &str, changes: Vec<Change>) -> Result<String, ClientError> {
+        let id = new_id();
+        let files = self.take_files(files)?;
+        self.act(Action::Add(NewReceipt { id: id.clone(), created: now(), files, spoken: spoken.into(), changes }))?;
+        Ok(id)
+    }
+
+    /// The person has seen why something was not accepted.
+    pub fn dismiss(&self, failure: &str) {
+        lock(&self.inner).failures.retain(|f| f.id != failure);
+        self.keep_failures();
+        self.redraw();
+    }
+
+    fn keep_failures(&self) {
+        let f = lock(&self.inner).failures.clone();
+        lock(&self.disk).set_json("failures", &f).ok();
+    }
+
+    // ---- files
+
+    /// Where a file lies on this device; None when it has to be fetched first.
+    pub fn file_here(&self, id: &str) -> Option<PathBuf> {
+        lock(&self.disk).file(id)
+    }
+
+    /// Fetches a file from the server if it is not here.
+    pub async fn file(self: &Arc<Self>, id: &str) -> Result<PathBuf, ClientError> {
+        if let Some(p) = self.file_here(id) {
+            return Ok(p);
+        }
+        let (c, id) = (self.clone(), id.to_string());
+        here(async move { sync::fetch(&c, &id).await }).await
+    }
+
+    // ---- the server
+
+    /// None: not one of Groschen's codes, or incomplete.
+    pub fn look_at_code(text: &str) -> Option<CodeInfo> {
+        Ticket::parse(text).map(|t| CodeInfo { company: t.company })
+    }
+
+    /// Connects with the server of a code. `name`: the person's, only for the company's code.
+    pub async fn join(self: &Arc<Self>, code: &str, name: &str) -> Result<(), ClientError> {
+        if self.demo {
+            return Ok(());
+        }
+        let ticket = Ticket::parse(code).ok_or(ClientError::Message("Dieser Code ist unvollständig oder nicht von Groschen.".into()))?;
+        let name = name.trim().to_string();
+        if ticket.company && name.is_empty() {
+            return Err(ClientError::Message("Bitte den Namen eingeben.".into()));
+        }
+        let c = self.clone();
+        here(async move { sync::join(&c, ticket, &name).await }).await
+    }
+
+    /// Takes this device off the server and deletes everything on it, unsent receipts included.
+    pub async fn leave(self: &Arc<Self>) -> Result<(), ClientError> {
+        let c = self.clone();
+        here(async move { sync::leave(&c).await }).await
+    }
+
+    /// Exchanges with the server once. Returns when it is done; for background time and pull to refresh.
+    pub async fn sync(self: &Arc<Self>) -> Result<(), ClientError> {
+        if self.demo {
+            return Ok(());
+        }
+        let c = self.clone();
+        here(async move { sync::round(&c).await }).await
+    }
+
+    /// The app went to the front or the back. In the back it does not keep a connection open.
+    pub fn set_active(&self, active: bool) {
+        self.active.store(active, Ordering::Relaxed);
+        self.wake.notify_one();
+    }
+
+    /// The device has another network than before.
+    pub fn network_changed(self: &Arc<Self>) {
+        let c = self.clone();
+        runtime().spawn(async move {
+            if let Some(l) = c.link.lock().await.clone() {
+                l.network_changed().await;
+            }
+            c.wake.notify_one();
+        });
+    }
+
+    /// For admins on a computer: the receipts of everybody instead of only one's own.
+    pub fn show_all(&self, all: bool) {
+        {
+            let mut i = lock(&self.inner);
+            if i.all == all {
+                return;
+            }
+            i.all = all;
+            lock(&self.disk).set_json("all", &all).ok();
+        }
+        self.redraw();
+        self.wake.notify_one();
+    }
+
+    async fn ask<T: Send + 'static, F>(self: &Arc<Self>, f: impl FnOnce(Arc<Link>) -> F + Send + 'static) -> Result<T, ClientError>
+    where
+        F: Future<Output = Result<T, LinkError>> + Send,
+    {
+        if self.demo {
+            return Err(ClientError::Offline("In der Vorschau gibt es keinen Server.".into()));
+        }
+        let c = self.clone();
+        here(async move {
+            let l = sync::link(&c).await?;
+            f(l).await.map_err(Into::into)
+        })
+        .await
+    }
+
+    /// Turns a recording (WAV, 16 kHz, mono) into text.
+    pub async fn transcribe(self: &Arc<Self>, wav: Vec<u8>) -> Result<String, ClientError> {
+        if self.demo {
+            return Ok("Taxi vom Bahnhof zum Kunden, 23 Euro 50, bar bezahlt".into());
+        }
+        self.ask(|l| async move { l.transcribe(wav, Some("de")).await }).await
+    }
+
+    /// The history of a receipt or trip, newest last.
+    pub async fn log(self: &Arc<Self>, id: &str) -> Result<Vec<LogEntry>, ClientError> {
+        if self.demo {
+            return Ok(demo::log());
+        }
+        let id = id.to_string();
+        self.ask(|l| async move { l.log(&id).await }).await
+    }
+
+    /// One's own devices.
+    pub async fn devices(self: &Arc<Self>) -> Result<Vec<Device>, ClientError> {
+        if self.demo {
+            return Ok(demo::devices());
+        }
+        self.ask(|l| async move { l.devices().await }).await
+    }
+
+    pub async fn remove_device(self: &Arc<Self>, id: &str) -> Result<(), ClientError> {
+        let id = id.to_string();
+        self.ask(|l| async move { l.remove_device(&id).await }).await
+    }
+
+    /// A code for one more device of one's own, and the seconds it is valid.
+    pub async fn new_code(self: &Arc<Self>) -> Result<(String, u64), ClientError> {
+        if self.demo {
+            return Ok((demo::ticket(false), 600));
+        }
+        self.ask(|l| async move { l.new_code().await }).await
+    }
+
+    /// All people with their devices, for admins.
+    pub async fn people(self: &Arc<Self>) -> Result<Vec<PersonDevices>, ClientError> {
+        if self.demo {
+            return Ok(demo::people(&self.state()));
+        }
+        self.ask(|l| async move { l.people().await }).await
+    }
+
+    /// Everything else only admins may do.
+    pub async fn admin(self: &Arc<Self>, a: Admin) -> Result<(), ClientError> {
+        self.ask(|l| async move { l.admin(a).await }).await?;
+        self.wake.notify_one();
+        Ok(())
+    }
+
+    /// The code to give to new colleagues.
+    pub async fn company_code(self: &Arc<Self>) -> Result<String, ClientError> {
+        if self.demo {
+            return Ok(demo::ticket(true));
+        }
+        self.ask(|l| async move { l.company_code().await }).await
+    }
+
+    fn secret(&self) -> Result<[u8; 32], ClientError> {
+        if let Some(k) = self.config.secrets.read(DEVICE_KEY).and_then(|k| k.try_into().ok()) {
+            return Ok(k);
+        }
+        let k = net::new_secret();
+        if !self.config.secrets.write(DEVICE_KEY, Some(&k)) {
+            return Err(ClientError::Message("Der Schlüssel dieses Geräts lässt sich nicht speichern.".into()));
+        }
+        Ok(k)
+    }
+}
+
+/// Receipts and trips with everything this device wants to change, deleted ones included.
+struct Shown {
+    receipts: BTreeMap<String, Receipt>,
+    trips: BTreeMap<String, Trip>,
+    unsent: BTreeSet<String>,
+}
+
+fn apply(i: &Inner, s: &mut Shown, op: &Op) -> Result<(), Refusal> {
+    let me = i.me.person.clone().unwrap_or_default();
+    let (actor, id) = (Actor { person: &me.id, admin: me.admin }, op.action.target());
+    if op.action.is_trip() {
+        let (t, _) = rules::apply_trip(&op.action, s.trips.get(id), actor, op.at, &me.cost_center)?;
+        s.trips.insert(t.id.clone(), t);
+    } else {
+        let (r, _) = rules::apply(&op.action, s.receipts.get(id), actor, op.at, &i.lists, &me.cost_center)?;
+        s.receipts.insert(r.id.clone(), r);
+    }
+    Ok(())
+}
+
+fn shown_all(i: &Inner) -> Shown {
+    let mut s = Shown { receipts: i.receipts.clone(), trips: i.trips.clone(), unsent: BTreeSet::new() };
+    for (op, sent) in &i.ops {
+        // what does not work any more will be refused by the server, which says so then
+        if apply(i, &mut s, op).is_ok() && !sent {
+            s.unsent.insert(op.action.target().into());
+        }
+    }
+    s
+}
+
+fn try_out(i: &Inner, s: &Shown, op: &Op) -> Result<(), Refusal> {
+    let id = op.action.target();
+    let mut one = Shown {
+        receipts: s.receipts.get(id).map(|r| (id.to_string(), r.clone())).into_iter().collect(),
+        trips: s.trips.get(id).map(|t| (id.to_string(), t.clone())).into_iter().collect(),
+        unsent: BTreeSet::new(),
+    };
+    apply(i, &mut one, op)
+}
+
+fn shown(i: &Inner) -> State {
+    let s = shown_all(i);
+    let me = i.me.person.clone();
+    State {
+        standing: match me.as_ref().map(|p| p.access) {
+            _ if i.server.is_none() => Standing::New,
+            None => Standing::New,
+            Some(Access::Waiting) => Standing::Waiting,
+            Some(Access::Blocked) => Standing::Blocked,
+            Some(Access::Active) => Standing::Ready,
+        },
+        online: i.online,
+        syncing: i.syncing,
+        company: i.me.company.clone(),
+        ai: i.me.ai,
+        dictation: i.me.dictation,
+        receipts: s.receipts.into_values().filter(|r| r.deleted.is_none()).collect(),
+        trips: s.trips.into_values().filter(|t| t.deleted.is_none()).collect(),
+        people: i.people.values().cloned().collect(),
+        lists: i.lists.clone(),
+        rates: i.rates.clone(),
+        unsent: s.unsent,
+        failures: i.failures.clone(),
+        all: i.all && me.as_ref().is_some_and(|p| p.admin),
+        me: me.unwrap_or_default(),
+    }
+}
+
+/// From the content, and where that does not say enough, from the name.
+pub fn kind_of(name: &str, data: &[u8]) -> &'static str {
+    let ends = |e: &[&str]| Path::new(name).extension().and_then(|x| x.to_str()).is_some_and(|x| e.contains(&x.to_ascii_lowercase().as_str()));
+    match data {
+        [0xff, 0xd8, 0xff, ..] => "image/jpeg",
+        [0x89, b'P', b'N', b'G', ..] => "image/png",
+        [b'R', b'I', b'F', b'F', _, _, _, _, b'W', b'E', b'B', b'P', ..] => "image/webp",
+        [b'%', b'P', b'D', b'F', ..] => "application/pdf",
+        [_, _, _, _, b'f', b't', b'y', b'p', b'h', b'e', ..] | [_, _, _, _, b'f', b't', b'y', b'p', b'm', b'i', b'f', ..] => "image/heic",
+        [b'I', b'I', 42, 0, ..] | [b'M', b'M', 0, 42, ..] => "image/tiff",
+        _ if ends(&["xml"]) || data.trim_ascii_start().starts_with(b"<?xml") || data.starts_with(b"\xef\xbb\xbf<?xml") => "text/xml",
+        _ => "application/octet-stream",
+    }
+}
+
+/// Whether a file can be a receipt at all; everything else is refused before it is added.
+pub fn is_receipt_file(kind: &str) -> bool {
+    kind.starts_with("image/") || matches!(kind, "application/pdf" | "text/xml")
+}
