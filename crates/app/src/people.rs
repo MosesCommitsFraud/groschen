@@ -375,7 +375,7 @@ impl Desk {
         let money = self.money_of(&id, cx).filter(|_| !p.devices.is_empty() || p.invited.is_none());
         let lock = withdraw.unwrap_or(lock);
         d.child(
-            div().id("person").flex_1().min_h_0().overflow_y_scroll().children(money.map(|m| m.child(rule(cx)))).child(fields).child(rule(cx)).child(devices).when(id != self.state.me.id, |d| d.child(rule(cx)).child(div().flex().px(px(EDGE - 12.)).py(px(10.)).child(lock))),
+            div().id("person").flex_1().min_h_0().overflow_y_scroll().when_some(money, |d, m| d.child(m).child(rule(cx))).child(fields).child(rule(cx)).child(devices).when(id != self.state.me.id, |d| d.child(rule(cx)).child(div().flex().px(px(EDGE - 12.)).py(px(10.)).child(lock))),
         )
     }
 }

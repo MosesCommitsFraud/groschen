@@ -133,3 +133,17 @@ fn a_new_trip() {
     assert!(t.rate_name == "Frankreich" && t.days[0].place == "Frankreich" && !t.closed);
     assert!(core.places()[0].name == "Deutschland" && core.choices().trips.iter().any(|c| c.id == d.id));
 }
+
+#[test]
+fn a_payout_is_news_and_says_what_it_was_for() {
+    let (_dir, core) = open();
+    let paid = core.overview(Query { status: Some(Status::Refunded), ..Default::default() }).months[0].rows[0].clone();
+    let home = core.home();
+    assert_eq!(home.check_number, "", "nobody waits here");
+    let news = home.news.expect("everything is known");
+    assert_eq!(news.len(), 1);
+    assert_eq!((news[0].key.as_str(), news[0].text.as_str()), (format!("beleg/{}", paid.id).as_str(), paid.title.as_str()));
+    assert_eq!((news[0].title.as_str(), news[0].short.as_str()), ("43,45\u{a0}€ ausgezahlt", "Ausgezahlt"));
+    let r = core.receipt(&paid.id).unwrap();
+    assert!(r.paid.starts_with("18. Januar") && r.reason.is_empty() && r.closed);
+}

@@ -1,9 +1,9 @@
 //! What the app draws.
 
-use crate::edit::payment_id;
+use crate::{edit::payment_id, trips};
 use groschen_client::State;
 use groschen_client::model::overview::{self, Filter, GroupBy, Sum};
-use groschen_client::model::{HintKind, Item, Receipt, format};
+use groschen_client::model::{HintKind, Item, Paid, Receipt, format, payout};
 
 pub type Field = groschen_client::model::Field;
 pub type Payment = groschen_client::model::Payment;
@@ -87,6 +87,21 @@ pub struct Home {
     pub to_fill: Vec<String>,
     /// What the person still gets back, of everything.
     pub open: String,
+    /// Six digits by which an admin recognises this device while it waits to be let in; otherwise empty.
+    pub check_number: String,
+    /// What an admin has decided. None while this device may not know everything the server does.
+    pub news: Option<Vec<News>>,
+}
+
+/// Something was paid, or will not be.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct News {
+    /// "beleg/…", "reise/…", or "auszahlung/…" for several at once.
+    pub key: String,
+    pub title: String,
+    pub text: String,
+    /// Says nothing about what it was.
+    pub short: String,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
@@ -218,6 +233,10 @@ pub struct ReceiptInfo {
     pub problem: String,
     pub question: String,
     pub answer: String,
+    /// Why it was rejected.
+    pub reason: String,
+    /// "18. Januar"; empty while nothing was paid for it.
+    pub paid: String,
     pub spoken: String,
     /// "EUR"
     pub currency: String,
@@ -251,7 +270,42 @@ fn own(s: &State) -> impl Iterator<Item = &Receipt> {
     s.receipts.iter().filter(|r| r.person == s.me.id)
 }
 
-pub fn home(s: &State, demo: bool) -> Home {
+/// "18. Januar"
+pub(crate) fn paid_day(paid: &Option<Paid>) -> String {
+    let day = paid.as_ref().and_then(|p| chrono::DateTime::from_timestamp(p.at, 0)).map(|t| t.with_timezone(&chrono::Local).date_naive());
+    day.map(|d| format::day(d, today())).and_then(|d| d.split_once(", ").map(|(_, d)| d.to_string())).unwrap_or_default()
+}
+
+fn news(s: &State) -> Option<Vec<News>> {
+    // the people come with everything else from the server
+    if s.standing != Standing::Ready || s.syncing || !s.online || s.people.is_empty() {
+        return None;
+    }
+    let own_trips = || s.trips.iter().filter(|t| t.person == s.me.id);
+    let name = |id: &str| s.receipt(id).map(title).or_else(|| s.trip(id).map(trips::title)).unwrap_or_default();
+    let mut out: Vec<News> = payout::payouts(own(s), own_trips())
+        .iter()
+        .map(|p| {
+            let (key, text) = match (&p.receipts[..], &p.trips[..]) {
+                ([(id, _)], []) => (format!("beleg/{id}"), name(id)),
+                ([], [(id, _)]) => (format!("reise/{id}"), name(id)),
+                (r, t) => {
+                    let count = |n: usize, one: &str, many: &str| if n == 0 { None } else { Some(format!("{n} {}", if n == 1 { one } else { many })) };
+                    let parts: Vec<_> = count(r.len(), "Beleg", "Belege").into_iter().chain(count(t.len(), "Reise", "Reisen")).collect();
+                    (format!("auszahlung/{}", p.id), parts.join(", "))
+                }
+            };
+            News { key, title: format!("{} ausgezahlt", format::money(p.total(), "EUR")), text, short: "Ausgezahlt".into() }
+        })
+        .collect();
+    let rejected = |key: String, what: String, reason: &str| News { key, title: format!("Abgelehnt: {what}"), text: reason.into(), short: "Abgelehnt".into() };
+    out.extend(own(s).filter(|r| r.status == Status::Rejected).map(|r| rejected(format!("beleg/{}", r.id), title(r), &r.reason)));
+    out.extend(own_trips().filter(|t| t.status == Status::Rejected).map(|t| rejected(format!("reise/{}", t.id), trips::title(t), &t.reason)));
+    Some(out)
+}
+
+/// `check_number`: of this device, see [`groschen_client::Client::check_number`].
+pub fn home(s: &State, demo: bool, check_number: String) -> Home {
     let title = |id: &str| s.receipt(id).map(|r| r.title()).or(s.trip(id).map(|t| t.title.as_str())).unwrap_or("").to_string();
     let mut questions: Vec<_> = own(s).filter(|r| r.status == Status::Question).map(|r| r.id.clone()).collect();
     questions.sort();
@@ -271,6 +325,8 @@ pub fn home(s: &State, demo: bool) -> Home {
         questions,
         to_fill: to_fill.into_iter().map(|r| r.id.clone()).collect(),
         open: format::money(overview::sum(own(s)).open, "EUR"),
+        check_number: if s.standing == Standing::Waiting { check_number } else { String::new() },
+        news: news(s),
     }
 }
 
@@ -373,6 +429,8 @@ pub fn receipt(s: &State, r: &Receipt) -> ReceiptInfo {
         problem: r.reading.problem.clone(),
         question: r.question.clone(),
         answer: r.answer.clone(),
+        reason: if r.status == Status::Rejected { r.reason.clone() } else { String::new() },
+        paid: paid_day(&r.paid),
         spoken: r.spoken.clone(),
         currency: c.into(),
         foreign: r.is_foreign(),

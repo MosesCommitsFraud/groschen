@@ -773,10 +773,13 @@ impl Desk {
         let label = |s: String| div().flex_1().min_w_0().truncate().child(s);
         let number = |n: usize, color: Hsla| div().small().digits().font_weight(FontWeight::NORMAL).text_color(color).child(n.to_string());
 
-        let counts = self.place_counts();
+        let mut counts = self.place_counts();
         for (i, place) in Place::STATES.into_iter().enumerate() {
             // whoever pays wants to see people and sums here instead of single receipts
             let pays = place == Place::Refund && admin && self.state.all;
+            if pays {
+                counts[i] = self.dues().len();
+            }
             let on = if pays { self.page == Page::Payouts } else { listed && self.list.place == place };
             if on {
                 chosen = Some(y);
