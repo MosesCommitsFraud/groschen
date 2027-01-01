@@ -13,6 +13,10 @@ COPY crates/samples crates/samples
 # The app is not needed here; the versions of the rest stay as in Cargo.lock.
 RUN cargo build --release -p groschen-server && mkdir /data
 
+# Only with --target worst, for CI: reads the files that need the most memory.
+FROM build AS worst
+RUN cargo build --release -p groschen-server -p groschen-reading --example worst
+
 FROM gcr.io/distroless/cc-debian12:nonroot
 COPY --from=build /src/target/release/groschen-server /usr/local/bin/groschen-server
 COPY --from=build --chown=nonroot:nonroot /data /data

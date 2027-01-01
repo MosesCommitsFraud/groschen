@@ -128,7 +128,7 @@ pub struct HistoryLine {
 
 #[derive(uniffi::Object)]
 pub struct Core {
-    client: Arc<Client>,
+    pub(crate) client: Arc<Client>,
 }
 
 fn config(folder: String, device: String, observer: Arc<dyn Observer>, secrets: Arc<dyn Secrets>) -> Config {
@@ -301,7 +301,13 @@ impl Core {
     }
 
     pub async fn devices(&self) -> Result<Vec<DeviceInfo>, CoreError> {
-        Ok(self.client.devices().await?.into_iter().map(|d| DeviceInfo { id: d.id, name: d.name, is_phone: d.kind == DeviceKind::Phone, seen: d.seen, this: d.this }).collect())
+        // the made-up ones are those of a computer
+        let demo = self.client.is_demo();
+        let info = |d: groschen_client::link::proto::Device| {
+            let is_phone = d.kind == DeviceKind::Phone;
+            DeviceInfo { id: d.id, name: d.name, is_phone, seen: d.seen, this: if demo { is_phone } else { d.this } }
+        };
+        Ok(self.client.devices().await?.into_iter().map(info).collect())
     }
 
     pub async fn remove_device(&self, id: String) -> Result<(), CoreError> {

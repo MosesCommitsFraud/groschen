@@ -7,6 +7,8 @@ import Observation
 @Observable
 final class Store {
     @ObservationIgnored let core: Core
+    @ObservationIgnored let inbox: Inbox
+    let importer = Importer()
     private(set) var home: Home
     /// Goes up with every change; views that read from the core depend on it.
     private(set) var revision = 0
@@ -16,8 +18,8 @@ final class Store {
 
     @ObservationIgnored private var listening: Task<Void, Never>?
 
-    private init(core: Core, changes: Changes) {
-        self.core = core
+    private init(core: Core, changes: Changes, inbox: Inbox) {
+        (self.core, self.inbox) = (core, inbox)
         home = core.home()
         listening = Task { [weak self] in
             for await _ in changes.stream {
@@ -40,20 +42,44 @@ final class Store {
         var place = folder
         try place.setResourceValues(values)
         let changes = Changes()
-        return Store(core: try Core.open(folder: folder.path(percentEncoded: false), device: deviceName, observer: changes, secrets: Keychain()), changes: changes)
+        return Store(core: try Core.open(folder: folder.path(percentEncoded: false), device: deviceName, observer: changes, secrets: Keychain()), changes: changes, inbox: .shared)
     }
 
     /// Made-up receipts, gone with the next start.
     static func demo() throws -> Store {
         let changes = Changes()
         let folder = URL.temporaryDirectory.appending(path: "Vorschau")
-        return Store(core: try Core.demo(folder: folder.path(percentEncoded: false), observer: changes, secrets: NoSecrets()), changes: changes)
+        return Store(core: try Core.demo(folder: folder.path(percentEncoded: false), observer: changes, secrets: NoSecrets()), changes: changes, inbox: Inbox(folder: .temporaryDirectory.appending(path: "Vorschau-Eingang")))
     }
 
     private func refresh() {
-        let now = core.home()
+        let now = core.home(), wasReady = home.standing == .ready
         if now != home { home = now }
         revision += 1
+        if !wasReady, home.standing == .ready { takeIn() }
+        guard !home.demo else { return }
+        Questions.shared.tell(self)
+        leaveSnapshot()
+    }
+
+    /// For the widget. Whoever locks the app does not want the sum on the home screen either.
+    func leaveSnapshot() {
+        let isHidden = home.standing != .ready || UserDefaults.standard.bool(forKey: AppLock.key)
+        Snapshot(open: isHidden ? "" : home.open, questions: isHidden ? 0 : home.questions.count).write()
+    }
+
+    /// Everything there is to do with the server, once.
+    func exchange() async {
+        if home.standing == .ready { await importer.run(self) }
+        try? await core.sync()
+        refresh()
+    }
+
+    /// Turns what waits in the inbox into receipts.
+    func takeIn() {
+        // without a server nobody would read them; they wait
+        guard home.demo || home.standing == .ready else { return }
+        Task { await importer.run(self) }
     }
 
     func overview(_ query: Query) -> Overview {
@@ -64,6 +90,16 @@ final class Store {
     func receipt(_ id: String) -> ReceiptInfo? {
         _ = revision
         return core.receipt(id: id)
+    }
+
+    var trips: [TripRow] {
+        _ = revision
+        return core.trips()
+    }
+
+    func trip(_ id: String) -> TripInfo? {
+        _ = revision
+        return core.trip(id: id)
     }
 
     var choices: Choices {
@@ -84,6 +120,13 @@ final class Store {
         }
     }
 
+    /// An expense without a receipt. Returns its id.
+    func add(what: String, amount: String, day: Date) -> String? {
+        let id = core.newId()
+        let values = [FieldText(field: .what, text: what), FieldText(field: .gross, text: amount), FieldText(field: .date, text: day.isoDay)]
+        return attempt { try core.add(id: id, created: Int64(Date.now.timeIntervalSince1970), files: [], spoken: "", values: values) } ? id : nil
+    }
+
     func delete(_ receipt: String) -> Bool {
         attempt { try core.delete(receipt: receipt) } && {
             toast = Toast(text: "Beleg gelöscht") { [weak self] in
@@ -91,6 +134,19 @@ final class Store {
             }
             return true
         }()
+    }
+
+    func delete(trip id: String) -> Bool {
+        guard let draft = trip(id)?.draft, attempt({ try core.deleteTrip(trip: id) }) else { return false }
+        toast = Toast(text: "Reise gelöscht") { [weak self] in
+            self?.attempt { try self?.core.putTrip(draft: draft) }
+        }
+        return true
+    }
+
+    /// Off the server, and everything here is deleted.
+    func leave() async {
+        do { try await core.leave() } catch { failure = message(of: error) }
     }
 
     /// For pull to refresh. Being offline is shown in the list and needs no alert.

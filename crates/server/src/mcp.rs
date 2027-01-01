@@ -48,6 +48,10 @@ impl State {
         self.0.store(r as u8, Ordering::Relaxed);
     }
 
+    pub fn is(&self, r: Running) -> bool {
+        self.0.load(Ordering::Relaxed) == r as u8
+    }
+
     /// For the page and for people.
     fn words(&self) -> (&'static str, &'static str) {
         match self.0.load(Ordering::Relaxed) {
