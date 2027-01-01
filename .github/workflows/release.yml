@@ -1,7 +1,7 @@
 # Builds the Windows installer, tries it on a fresh computer and publishes it as a preview release, from which the
 # installed apps update themselves. By hand ("Run workflow" on main); pull requests that touch the installer only
 # build and try it.
-name: Veröffentlichen
+name: Release
 
 on:
   workflow_dispatch:
@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   build:
-    name: Installer bauen
+    name: Build installer
     runs-on: windows-latest
     timeout-minutes: 90
     outputs:
@@ -29,7 +29,7 @@ jobs:
         run: |
           v=$(sed -n 's/^version = "\([0-9.]*\)"$/\1/p' Cargo.toml | head -1)
           echo "version=$v" | tee -a "$GITHUB_OUTPUT"
-      - name: Die Version gibt es noch nicht
+      - name: The version does not exist yet
         if: github.event_name == 'workflow_dispatch'
         shell: bash
         env:
@@ -55,7 +55,7 @@ jobs:
           retention-days: 14
 
   try:
-    name: Installieren, aktualisieren, entfernen
+    name: Install, update, uninstall
     needs: build
     runs-on: windows-latest
     timeout-minutes: 15
@@ -69,7 +69,7 @@ jobs:
         run: ./installer/test.ps1 -Folder installer/out
 
   publish:
-    name: Veröffentlichen
+    name: Publish
     needs: [build, try]
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
@@ -87,11 +87,11 @@ jobs:
       - run: |
           set -euo pipefail
           # everything is uploaded before anybody can see it
-          gh release create "v$VERSION" "Groschen-Setup-$VERSION.exe" --draft --prerelease --target "$GITHUB_SHA" --title "Groschen $VERSION" --notes "Installer für Windows 10 und 11."
+          gh release create "v$VERSION" "Groschen-Setup-$VERSION.exe" --draft --prerelease --target "$GITHUB_SHA" --title "Groschen $VERSION" --notes "Installer for Windows 10 and 11."
           gh release edit "v$VERSION" --draft=false
 
   update:
-    name: Update von der vorigen Version
+    name: Update from the previous version
     needs: [build, publish]
     runs-on: windows-latest
     timeout-minutes: 20

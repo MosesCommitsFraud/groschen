@@ -26,14 +26,14 @@ jobs:
       - run: cargo test --workspace --exclude groschen --locked
 
   rules:
-    name: Regeln für das Repo
+    name: Repo rules
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - name: Keine Zugänge, keine privaten Adressen
+      - name: No credentials, no private addresses
         run: |
           ! grep -rnEI --exclude-dir=.git "\b(10|192\.168|172\.(1[6-9]|2[0-9]|3[01]))\.[0-9]+\.[0-9]+\.[0-9]+|-----BEGIN [A-Z ]*PRIVATE|\bsk-[A-Za-z0-9_-]{20,}|\bgh[pousr]_[A-Za-z0-9]{20,}|GR1-[0-9A-Z]{40,}" . | grep -v "crates/link/src/ai.rs"
-      - name: Keine Lucide-Icons
+      - name: No Lucide icons
         run: |
           ! grep -rniI --include=*.rs --include=*.swift --include=*.html --include=Cargo.toml "lucide" crates ios plugins 2>/dev/null

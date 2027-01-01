@@ -1,0 +1,256 @@
+# Plan
+
+[English](PLAN.md)
+
+Stand: 01.01.2027. Alle Meilensteine sind gebaut, Server und Windows-Installer als Vorabversion veröffentlicht. Getestet ist alles nur mit erfundenen Belegen und nachgebauter KI, auf keinem echten iPhone und keinem Windows-PC mit Bildschirm. Was dafür noch fehlt, steht unter [Offen](#offen). Dieses Dokument gilt für alles, was gebaut wird, und wird bei jeder Änderung nachgezogen. Kurzfassung der Arbeitsregeln: [`CLAUDE.md`](../CLAUDE.md).
+
+## Ziel
+
+Foto machen oder Datei teilen, fertig. Die KI auf dem eigenen Server liest aus, was es ist, wer es ausgegeben hat, wofür und wie viel. Mitarbeiter sehen ihre Spesen, Admins sehen alle, prüfen sie und stellen sie zusammen.
+
+- iPhone-App (SwiftUI, kein iPad, kein Android), Desktop-App (GPUI), Server als Container.
+- **Windows zuerst.** Die Desktop-App muss dort vollständig funktionieren, der Mac kommt danach.
+- Oberfläche nur auf Deutsch. Alles andere im Repo ist englisch, siehe [Sprache](#sprache).
+
+**Zurückgestellt:** DATEV. Steuer wird trotzdem je Satz gespeichert, damit es später ohne Umbau geht.
+
+**Später, nicht Teil dieses Plans:** Reisen und Übernachtungssätze im Outlook-Kalender, Kunden aus dem ERP über MCP, Kilometergeld, Abgleich mit der Firmenkreditkarte.
+
+## Entscheidungen
+
+| Thema | Entscheidung |
+|---|---|
+| Vertrauen | Der Server darf Belege lesen, weil KI und Admins sie sehen müssen. Die Übertragung ist verschlüsselt |
+| Datenhaltung | Der Server hat den gültigen Stand, Geräte haben eine Kopie und einen Postausgang |
+| Originale | Unveränderliche Dateien, benannt nach SHA-256. SQLite enthält nur die Daten dazu. Nie geprüfte, gelöschte Belege verschwinden nach 30 Tagen |
+| KI | Jedes Modell mit OpenAI-kompatibler Schnittstelle. Leere Einstellung = das Modell, das gerade läuft. Nie ein bestimmtes Modell voraussetzen |
+| Zugang von unterwegs | Gerät → iroh → Server → KI. Die Geräte sprechen nie direkt mit der KI. Ausgehend, verschlüsselt, direkt oder über ein Relay. Kein VPN, kein offener Port |
+| Anmeldung | Kein Konto, kein Passwort. Das gekoppelte Gerät ist die Anmeldung |
+| Gemeinsamer Code | Ein Kern in Rust für Server, Desktop und iPhone |
+| Aufbewahrung | 8 Jahre ab Ende des Jahres, in dem der Beleg entstand oder zuletzt geprüft wurde, je nachdem, was später ist |
+
+## Anmeldung und Rechte
+
+Der Schlüssel eines Geräts liegt im Schlüsselspeicher des Systems.
+
+1. Neue Person gibt Firmencode und Namen ein.
+2. Ein Admin bestätigt sie einmal, in der Desktop-App oder auf der Verwaltungsseite. Vorher sieht und sendet das Gerät nichts.
+3. Weitere eigene Geräte koppelt die Person mit einem QR-Code von einem bestätigten Gerät.
+4. Gerät verloren: Admin sperrt es und ordnet das neue derselben Person zu.
+
+| | Mitarbeiter | Admin |
+|---|---|---|
+| Eigene Belege erfassen, ansehen, ändern | ja, ändern bis „geprüft“ | ja |
+| Belege anderer ansehen und herunterladen | nein | ja, nur in der Desktop-App |
+| Prüfen, Rückfrage, Erstatten, Zusammenstellen | nein | ja |
+| Personen bestätigen, Geräte sperren | nein | ja |
+
+Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte vergibt nur die Verwaltungsseite. Der Admin-Bereich fragt zusätzlich nach Windows Hello oder Touch ID, sofern eingerichtet.
+
+## Beleg
+
+**Felder:** was, wer, Anlass, Händler, Datum, Brutto, Netto und Steuer je Satz, Währung, Zahlart, Kategorie, Reise, Kunde oder Projekt, Kostenstelle. Die KI schlägt alles vor, alles ist änderbar. Kategorien und Kostenstellen kommen aus Listen, die der Admin pflegt. Die Kostenstelle ist pro Person vorbelegt.
+
+**Status:** `wird gelesen → offen → geprüft → erstattet`, dazu `Rückfrage` mit Text.
+
+- **Bilder:** Das Handy erkennt den Text zusätzlich selbst und schickt ihn mit. So funktioniert es auch mit Modellen, die keine Bilder lesen.
+- **PDFs:** Zuerst der enthaltene Text. Vorschaubilder erzeugt das Gerät, damit der Server klein bleibt.
+- **E-Rechnungen** (ZUGFeRD, XRechnung): XML direkt lesen, ohne KI.
+- **Gegenprüfung:** Hat nur die KI den Betrag gesehen, also ohne erkannten Text und Kassencode, ist er immer markiert. Dazu Summen, Steuersätze, Datum, doppelte Belege und der TSE-QR-Code deutscher Kassenbons. Unsichere Werte sind markiert, nie still geraten.
+- **KI nicht erreichbar:** Der Beleg bleibt gespeichert und wird später gelesen. Von Hand ausfüllen geht immer; mit Betrag, Datum und Bezeichnung gilt er als offen, und was eingetragen ist, überschreibt die KI nie.
+- **Gar keine KI eingerichtet:** Groschen funktioniert trotzdem. Ein neuer Beleg ist sofort offen und trägt „Ausfüllen“, bis Betrag und Datum da sind. Das Original bleibt am Beleg und steht beim Eintragen neben oder über den Feldern, mit dem Betrag als erstem Feld. Danach geht es zum nächsten unausgefüllten Beleg. E-Rechnungen und Kassencodes werden weiter ausgelesen, doppelte Belege weiter erkannt. Nirgends steht „Wird gelesen“ oder „Neu lesen“.
+- **Diktat:** füllt Felder oder legt einen Beleg ohne Foto an.
+- **Protokoll:** Jede Änderung mit Person, Zeit und altem Wert.
+
+## Oberfläche
+
+### iPhone
+
+- Startet in der **Übersicht** mit Summe und Liste der eigenen Spesen, nie in der Kamera.
+- **Plus-Knopf:** Foto, Datei, Diktat.
+- **Teilen-Erweiterung:** Bilder, PDFs und XML aus Mail, Dateien und anderen Apps landen direkt in Groschen.
+
+### Desktop
+
+- Links eine Leiste, die zu den Belegen führt: nach dem, was zu tun ist (Du bist dran, Zu prüfen, Zu erstatten, Erstattet), nach Reise und, für Admins, nach Person. Die Überschriften „Reisen“ und „Personen“ öffnen deren Seiten, Listen und Meine/Alle stehen im Menü unter dem Firmennamen, unten die Einstellungen. Im schmalen Fenster wird daraus ein Menü in der Titelleiste.
+- Die Belege sind eine Tabelle, sortierbar über die Spaltenköpfe. Ein Beleg öffnet sich als Blatt von rechts mit Bild und Feldern nebeneinander, die Liste bleibt dahinter. Mit der Tastatur bedienbar.
+- „Neuer Beleg“ fragt, woher er kommt: Datei, von Hand oder Diktat.
+- Dateien hineinziehen, auch Anhänge aus Outlook.
+- Summen nach Zeitraum, Kategorie, Reise, Projekt und Kostenstelle.
+- Diktat wie auf dem iPhone.
+
+### Admin
+
+- Derselbe Aufbau mit allen Personen, kein eigenes Programm.
+- Beleg ansehen, prüfen, rückfragen, Original herunterladen.
+- Zusammenstellung auf einen Blick: wer, was, wofür, wie viel. Als PDF mit Summen und Belegen, als ZIP der Originale und als Excel.
+
+### Gestaltung
+
+- Ruhig, modern, einheitlich. Ein gemeinsamer Satz Farben, Abstände und Schriftgrößen für alle Apps, hell und dunkel.
+- **Text nur, wo er gebraucht wird:** keine Untertitel, die den Titel wiederholen, keine Erklärtexte. Leere Zustände: ein Satz, eine Aktion.
+- **Phosphor-Icons, nie Lucide.** Keine Funkel-Symbole für KI.
+- Beträge mit Tabellenziffern, rechtsbündig.
+- Änderbare Werte sehen antippbar aus. Knöpfe stehen in einer Flucht.
+- **Schrift:** Familjen Grotesk (OFL), liegt in `crates/app/assets/fonts/`.
+- **Farbe:** Minze `#35D98F` ist die Farbe der App. Am Desktop steht sie nur für die eine wichtige Aktion, die Auswahl und Erledigtes, Bernstein für alles, was auf jemanden wartet, alles andere ist neutral. Am iPhone ist auch „Du bist dran“ Minze.
+- Desktop: ruhiges Arbeitsfenster. Leiste und Kopf liegen auf dem Fenstergrund, der Inhalt in einer Fläche mit feinem Rand. Tabellenzeilen mit Haarlinien und dem Zeichen der Kategorie davor, der Stand als kleine Marke in Großbuchstaben. Felder stehen als Zeilen in Karten (Name links, Wert rechts), ein leerer Wert heißt „Leer“, was fehlt oder unsicher ist, hat eine bernsteinfarbene Zeile. Die Hauptaktion steht rechts.
+- Bewegung nur, wo sie etwas erklärt: Das Blatt gleitet herein, die Auswahl in der Leiste wandert mit. Wer im System weniger Bewegung eingestellt hat, sieht keine.
+- iPhone: Glas nur für Bedienelemente, Überschriften ohne Blase, Filter ohne Symbole, kein Logo über der Liste.
+- Diktat schreibt live ins Feld und lässt es danach offen.
+- Nichts, was nach Baukasten oder KI-generiert aussieht: keine Zierverläufe, kein Glanz, keine Illustrationen.
+
+### Icon
+
+Die **Münzreihe**: drei Münzen hintereinander, flach, ohne Verlauf und Schatten.
+
+| Datei | Wofür |
+|---|---|
+| `assets/icon.svg` | Windows, Mac, GitHub |
+| `assets/icon-ios.svg` | iPhone, ohne runde Ecken, die schneidet iOS selbst |
+| `assets/icon-klein.svg` | bis 32 Pixel, etwa Taskleiste: nur zwei Münzen, damit die Zwischenräume offen bleiben |
+
+Grund Minze `#35D98F`, Münzen `#101213`. Die Minze ist auch die Farbe der Apps. Form und Farben nicht ohne Rückfrage ändern.
+
+## Server und Verwaltungsseite
+
+Der Server lässt sich als Agent Plugin installieren und bringt eine Seite nach dem Standard MCP Apps mit: Status und KI, Personen, Geräte, Codes, Admin-Rechte, Listen, Spesensätze, Speicher. Belege selbst zeigt sie nicht.
+
+- Kommt mit 512 MB Arbeitsspeicher, einem Prozessorkern und schreibgeschütztem Container aus.
+- Daten liegen in einem benannten Volume, weil Plugin-Plattformen oft keine Ordner des Hosts zulassen.
+- Ein zweiter Speicherort lässt sich eintragen (S3-kompatibel oder WebDAV, etwa ein NAS). Dorthin wird jede Nacht gesichert. Nach dem Zurückspielen schicken die Geräte nach, was seitdem dazukam.
+- Buchungsbelege müssen 8 Jahre aufbewahrt werden. Das Löschen ist bis dahin gesperrt.
+
+## Reisen und Spesensätze
+
+Reise mit Beginn, Ende und Ort. Sätze haben einen Gültigkeitszeitraum und sind änderbar.
+
+| Inland 2027 | |
+|---|---|
+| An- und Abreisetag, ab 8 Stunden | 14 € |
+| Voller Tag | 28 € |
+| Übernachtung ohne Beleg | 20 € |
+| Kürzung bei gestelltem Frühstück | 5,60 € |
+| Kürzung bei gestelltem Mittag- oder Abendessen | je 11,20 € |
+
+Auslandssätze aus dem BMF-Schreiben vom 22.12.2026.
+
+## Meilensteine
+
+Der Reihe nach. Jeder endet lauffähig, mit Tests, neuer Version und aktualisiertem Plan.
+
+### 1. Gerüst
+
+- [x] Workspace, Bauprofile und CI für Windows, Server und iPhone
+- [x] Server mit Datenbank, Kopplung, Personen, Geräten und Rollen
+- [x] Verbindung über iroh, auch aus einem fremden Netz (geprüft nur über das Relay, ohne direkten Weg)
+- [x] Verwaltungsseite und Image
+- [x] Leere Apps für Windows und iPhone, die sich koppeln lassen, mit gemeinsamen Farben und Icon
+
+*Fertig, wenn Tests belegen, dass niemand fremde Belege abrufen kann und ein unbestätigtes oder gesperrtes Gerät nichts bekommt.*
+
+### 2. Belege rein
+
+- [x] Ablage der Originale mit Prüfwert
+- [x] Postausgang auf iPhone und Desktop
+- [x] iPhone: Foto mit mehreren Seiten, Datei, Teilen-Erweiterung
+- [x] Windows: Hineinziehen aus Explorer und Outlook (Outlook nur mit nachgebauten Daten geprüft)
+
+*Fertig, wenn offline erfasste Belege genau einmal ankommen, auch nach einem Abbruch.*
+
+### 3. Auslesen
+
+- [x] Warteschlange und KI-Aufruf mit Bild, mit Rückfall auf reinen Text
+- [x] Texterkennung auf dem iPhone, Text aus PDFs, E-Rechnungen
+- [x] Gegenprüfung mit Markierung unsicherer Werte, TSE-QR-Code, doppelte Belege
+
+*Fertig, wenn erzeugte Testbelege stimmen und kein falscher Betrag ohne Markierung durchgeht.*
+
+### 4. Übersicht und Bearbeiten
+
+- [x] Liste, Belegbild und Felder auf Windows, Übersicht und Beleg auf dem iPhone
+- [x] Summen und Filter
+- [x] Diktat auf beiden
+
+*Fertig, wenn Tests und Bildschirmfotos auf Windows und iPhone stimmen, hell und dunkel.*
+
+### 5. Admin
+
+- [x] Alle Personen, Prüfen, Rückfrage, Erstatten
+- [x] Herunterladen und Zusammenstellen als PDF, ZIP und Excel
+- [x] Protokoll, Aufbewahrung, nächtliche Sicherung
+
+*Fertig, wenn eine Sicherung zurückgespielt wurde.*
+
+### 6. Reisen
+
+- [x] Reisen anlegen, Belege zuordnen
+- [x] Sätze im In- und Ausland, Kürzungen, Abrechnung
+
+*Fertig, wenn von Hand gerechnete Beispiele übereinstimmen.*
+
+### 7. Verteilung
+
+- [x] Windows-Installer mit Updates, Server-Image
+- [x] Mac-App: `scripts/mac-app.sh` baut App und Disk-Image für Apple-Chips. Nur für den eigenen Mac signiert, ohne Updates und nicht veröffentlicht
+- [x] Kurzanleitung für Server und Apps
+- [x] TestFlight vorbereitet, aber nicht hochgeladen: [`TESTFLIGHT.de.md`](TESTFLIGHT.de.md)
+
+*Fertig, wenn Installation und Update auf einem frischen Windows durchlaufen.*
+
+## Arbeitsweise
+
+### Git
+
+- Ein Branch mit Worktree pro Thema, Pull Request nach `main`, selbst mergen, sobald die CI grün ist. Danach Branch und Worktree löschen. Regelmäßig pushen.
+- Commits mit der noreply-Adresse, ohne Claude als Co-Autor und ohne „Generated with“.
+- Mit jedem neuen Stand die Version erhöhen. Auf dem iPhone steigt die Build-Nummer jedes Mal um genau eins.
+
+### Sprache
+
+- Die Oberfläche der Apps bleibt deutsch.
+- Alles, was im Repo und auf GitHub steht, ist englisch: Commits, Titel und Beschreibungen von Pull Requests, Namen von Branches, Kommentare im Code, Namen in der CI, Versionshinweise.
+- Jedes Dokument gibt es zweimal: `NAME.md` auf Englisch und `NAME.de.md` auf Deutsch. Wer eines ändert, ändert im selben Pull Request beide. Weichen sie voneinander ab, gilt die englische Fassung.
+- `CLAUDE.md` gibt es nur auf Englisch.
+- Ältere deutsche Commits auf `main` bleiben vorerst, wie sie sind, siehe [Offen](#offen).
+
+### Öffentliches Repo
+
+- Keine echten Belege, Firmennamen, Postadressen oder Zugänge. Keine Namen anderer eigener Projekte, auch nicht in Commits und Pull Requests. Übernommener Code wird vollständig umbenannt.
+- Lokales liegt in `*.local.md`, `.env*` und `testbelege/`. Diese Dateien sind von Git ausgenommen.
+
+### Ohne Rückfrage erlaubt
+
+Pushen, Pull Requests öffnen und mergen, GitHub-Seite pflegen, Server-Image und Windows-Installer als Vorabversion veröffentlichen, Build-Ordner dieses Projekts leeren. Entscheidungen innerhalb dieses Plans selbst treffen und hier eintragen.
+
+### Nicht erlaubt
+
+TestFlight und App Store, kostenpflichtige Dienste, Änderungen an anderen Projekten, Umschreiben der Git-Historie auf `main`. Hängt ein Schritt an einer Person, kommt er unter „Offen“ und es geht mit dem nächsten weiter.
+
+### Prüfen
+
+- Windows wird über GitHub Actions gebaut und getestet. Jeder Pull Request an der Desktop-App legt Bildschirmfotos ab, die vor dem Mergen angesehen werden.
+- iPhone: Die CI baut die App und lässt ihre Tests im Simulator laufen, in einem Pull Request nur, wenn die Änderung die App erreichen kann (`ios/affected.py`). Die Bedienung mit dem Finger läuft auf dem eigenen Mac: `ios/walk.py "iPhone 18 Pro" <Ordner>`, mit `--dark` dunkel. Nach jeder Änderung an der Oberfläche laufen lassen und die Bilder ansehen. Auf den Rechnern von GitHub (`iphone-walk.yml`) kam sie nie durch, sie sind dafür zu klein.
+- `crates/whole` prüft die ganze Strecke: Beleg ohne Netz erfassen, lesen, prüfen, exportieren, erstatten.
+- Was die CI nicht zeigen kann (Windows Hello, Ziehen aus Outlook, Mikrofon), kommt als kurze Liste in `docs/WINDOWS-TEST.md` und `docs/WINDOWS-TEST.de.md`.
+- Getestet wird mit erzeugten Belegen und einer nachgebauten KI. Der Rechner, auf dem entwickelt wird, erreicht die echte KI nicht, und das soll er auch nicht: Den Zugang zur KI hat allein der Server. Er bekommt ihn in den Einstellungen des Plugins, die Geräte koppeln sich mit dem Code von der Verwaltungsseite. Mit echter KI wird deshalb erst nach der Installation geprüft, das Werkzeug `groschen_status` sagt, ob sie antwortet.
+
+### Speicherplatz
+
+- Alle Worktrees bauen in denselben `target`-Ordner. Dev-Profil mit `debug = "line-tables-only"`, Abhängigkeiten ohne Debug-Infos.
+- Vor jedem Meilenstein und nach großen Builds prüfen. Über 10 GB in `target` oder unter 20 GB frei: `cargo clean`.
+
+## Offen
+
+Nichts davon hält den Start auf.
+
+- [ ] Plugin auf der eigenen Plattform installieren, in seinen Einstellungen die Adresse der KI eintragen und mit dem Code von der Verwaltungsseite ein Gerät koppeln: [Kurzanleitung](GUIDE.de.md). Dann einige echte Belege aufnehmen. Mit einem echten Modell ist das Auslesen bisher nie gelaufen, und die Verwaltungsseite ist nur in einer nachgebauten Umgebung getestet.
+- [x] Das Server-Image auf GitHub ist öffentlich abrufbar.
+- [ ] `docs/WINDOWS-TEST.de.md` auf einem echten Windows-PC durchgehen.
+- [ ] `ios/Config/Local.xcconfig` mit Team und Bundle-ID anlegen, die App mit `ios/install.sh` auf das eigene iPhone bringen und die Liste in `docs/TESTFLIGHT.de.md` durchgehen. TestFlight kommt zuletzt, hochgeladen wird nur von Hand.
+- [x] Bedienung der iPhone-App im Simulator auf dem eigenen Mac ausprobieren.
+- [ ] Entscheiden, ob Installer und Mac-App signiert werden sollen. Das kostet jährlich; ohne warnt Windows bei der Installation.
+- [ ] Eine Musterabrechnung mit Reise von einer Steuerfachkraft ansehen lassen, und die Excel-Datei einmal in echtem Excel öffnen.
+- [ ] Ziel für die nächtliche Sicherung auf der Verwaltungsseite eintragen. Bis dahin wird nichts gesichert.
+- [ ] Entscheiden, ob die deutschen Commit-Texte auf `main` nachträglich ins Englische umgeschrieben werden. Das schreibt die Historie um, ändert alle Commit-IDs und braucht einen erzwungenen Push; offene Branches müssten danach umgezogen werden.
+- [ ] Entscheiden, ob Sicherungen verschlüsselt werden sollen. Zurzeit liegen sie lesbar am Ziel, samt dem Schlüssel des Servers. Verschlüsselt bräuchte es ein Kennwort, ohne das sich nichts zurückspielen lässt.

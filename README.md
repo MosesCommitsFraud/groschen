@@ -2,42 +2,44 @@
 
 # Groschen
 
-Spesen per Foto. Beleg aufnehmen oder Datei teilen, die eigene KI liest ihn aus, die Buchhaltung sieht alles auf einen Blick.
+[Deutsch](README.de.md)
 
-![Groschen unter Windows: ein geöffneter Beleg mit Bild und Feldern, dahinter die Liste](docs/bilder/windows.png)
+Expenses by photo. Take a picture of a receipt or share a file, your own AI reads it, and accounting sees everything at a glance.
 
-> **Vorabversion.** Mit erfundenen Belegen getestet, im Alltag noch nicht. Der Stand steht im [Plan](docs/PLAN.md).
+![Groschen on Windows: an open receipt with image and fields, the list behind it](docs/bilder/windows.png)
 
-## Installieren
+> **Pre-release.** Tested with made-up receipts, not yet in daily use. The current state is in the [plan](docs/PLAN.md). The apps themselves are in German only.
 
-1. **Server:** dieses Repository in einer Plattform für Agent Plugins als Quelle eintragen und „Groschen“ installieren, oder den Container mit Docker Compose starten. Dort wird die eigene KI eingetragen.
-2. **Code:** Die Verwaltungsseite des Plugins zeigt den Firmencode.
-3. **Apps:** den [Installer für Windows](https://github.com/MosesCommitsFraud/groschen/releases) laden, die iPhone-App mit `ios/install.sh` aufs eigene Gerät bringen, Code eingeben.
+## Installing
 
-Die einzelnen Schritte stehen in der [Kurzanleitung](docs/ANLEITUNG.md).
+1. **Server:** add this repository as a source in a platform for Agent Plugins and install “Groschen”, or start the container with Docker Compose. This is where you enter your own AI.
+2. **Code:** the plugin's admin page shows the company code.
+3. **Apps:** download the [installer for Windows](https://github.com/MosesCommitsFraud/groschen/releases), put the iPhone app on your own device with `ios/install.sh`, enter the code.
 
-## Was es kann
+The individual steps are in the [guide](docs/GUIDE.md).
 
-- **iPhone:** Übersicht der eigenen Spesen. Neue Belege per Foto, Datei, Diktat oder über „Teilen“ aus Mail und anderen Apps.
-- **Windows und Mac:** PDFs und Bilder hineinziehen, bearbeiten, zusammenrechnen. Windows hat Vorrang.
-- **Admins:** Belege aller Personen ansehen, prüfen, herunterladen und zusammenstellen.
-- **Server:** ein Container auf dem eigenen Rechner, mit eigener Verwaltungsseite.
+## What it does
 
-Kein Konto und kein Passwort: Geräte werden per Code gekoppelt. Belege liegen auf dem eigenen Server, der auch unterwegs ohne VPN und offenen Port erreichbar ist, und jedes Modell mit OpenAI-kompatibler Schnittstelle kann sie lesen.
+- **iPhone:** an overview of your own expenses. New receipts by photo, file, dictation or through “Share” from Mail and other apps.
+- **Windows and Mac:** drag in PDFs and images, edit them, add them up. Windows comes first.
+- **Admins:** view, check, download and compile everyone's receipts.
+- **Server:** one container on your own machine, with its own admin page.
 
-## Aufbau
+No account and no password: devices are paired with a code. Receipts stay on your own server, which can be reached from anywhere without a VPN or an open port, and any model with an OpenAI-compatible API can read them.
+
+## How it fits together
 
 ```mermaid
 flowchart LR
-  I[iPhone] <-->|iroh, verschlüsselt| S[Groschen-Server]
-  D[Windows und Mac] <-->|iroh, verschlüsselt| S
-  V[Verwaltungsseite] --> S
-  S --> K[Eigene KI]
-  S --> B[(Belege)]
+  I[iPhone] <-->|iroh, encrypted| S[Groschen server]
+  D[Windows and Mac] <-->|iroh, encrypted| S
+  V[Admin page] --> S
+  S --> K[Your own AI]
+  S --> B[(Receipts)]
 ```
 
-Apps und Server teilen sich einen Kern in Rust. Die Desktop-App nutzt [GPUI](https://www.gpui.rs), die iPhone-App SwiftUI.
+Apps and server share one core written in Rust. The desktop app uses [GPUI](https://www.gpui.rs), the iPhone app SwiftUI.
 
-## Lizenz
+## License
 
 [MIT](LICENSE) © Moritz Schäfer
