@@ -103,13 +103,23 @@ fn tax_on(net: Cents, rate: u32) -> Cents {
 
 /// Completes what is missing from the rest, and sets right what models like to mix up.
 fn complete(parts: &[Part], gross: Cents, tip: Cents) -> Taxes {
+    let out = fill(parts, gross, tip);
+    if out.fits {
+        return out;
+    }
+    // the column with the gross amounts taken for the net ones
+    let parts: Vec<Part> = parts.iter().map(|p| Part { net: p.net.zip(p.tax).map(|(n, t)| n - t).or(p.net), ..*p }).collect();
+    Some(fill(&parts, gross, tip)).filter(|o| o.fits).unwrap_or(out)
+}
+
+fn fill(parts: &[Part], gross: Cents, tip: Cents) -> Taxes {
     if parts.is_empty() {
         return Taxes { fits: true, ..Default::default() };
     }
     let goal = gross - tip;
     let mut list: Vec<(Part, u32)> = vec![];
     for p in parts {
-        let mut p = *p;
+        let p = *p;
         let rate = match (p.rate, p.net, p.tax) {
             (Some(r), ..) => r,
             (None, Some(n), Some(t)) => match crate::xml::rate_of(n, t) {
@@ -118,13 +128,6 @@ fn complete(parts: &[Part], gross: Cents, tip: Cents) -> Taxes {
             },
             _ => continue,
         };
-        if let (Some(n), Some(t)) = (p.net, p.tax) {
-            // the column with the gross amounts taken for the net ones
-            let net = n - t;
-            if (tax_on(n, rate) - t).abs() > slack(n) && (tax_on(net, rate) - t).abs() <= slack(net) {
-                p.net = Some(net);
-            }
-        }
         if list.iter().any(|(q, r)| *r == rate && *q == p) {
             continue;
         }
@@ -180,7 +183,7 @@ fn support(all: &[Amount], gross: Cents, tip: Cents, taxes: &Taxes, currency: &s
     let change: Vec<Cents> = all.iter().filter(|a| a.role == Role::Change && a.cents > 0).map(|a| a.cents).collect();
     let is_total = |v: Cents| all.iter().any(|a| a.cents == v && a.role == Role::Total);
     let given = |v: Cents| change.iter().any(|c| v > *c && has(v - c)) || !is_total(v) && all.iter().any(|a| a.cents == v && a.role == Role::Given);
-    let mut totals: Vec<Cents> = all.iter().filter(|a| matches!(a.role, Role::Total | Role::Paid) && a.cents != 0 && !given(a.cents)).map(|a| a.cents).collect();
+    let mut totals: Vec<Cents> = all.iter().filter(|a| matches!(a.role, Role::Total | Role::Paid) && a.cents.signum() == gross.signum() && !given(a.cents)).map(|a| a.cents).collect();
     totals.sort();
     totals.dedup();
     let show = |v: &[Cents]| v.iter().map(|v| format::amount(*v, currency)).collect::<Vec<_>>().join(", ");
@@ -188,6 +191,9 @@ fn support(all: &[Amount], gross: Cents, tip: Cents, taxes: &Taxes, currency: &s
     if !has(gross) {
         let may = if totals.is_empty() { String::new() } else { format!(" Als Summe steht dort: {}.", show(&totals)) };
         return Err((NOT_THERE, format!("Der Endbetrag {g} kommt im Text des Belegs nicht vor.{may}")));
+    }
+    if gross < 0 && has(-gross) {
+        return Err((NOT_TOTAL, format!("Ob {g} eine Gutschrift ist oder ein bezahlter Betrag, ist nicht klar.")));
     }
     if given(gross) {
         return Err((NOT_TOTAL, format!("{g} ist das gegebene Geld, nicht der Endbetrag.")));
@@ -722,4 +728,56 @@ pub fn dictated(a: &Answer, receipt: &Receipt, ctx: &Context) -> Judged {
     euro(&mut j, receipt, ctx);
     j.wrong.retain(|(f, _)| !by_person(receipt, *f));
     j
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use groschen_model::format::parse_amount;
+
+    /// Papers as they are really printed: what was paid is believed, everything else on them is not.
+    #[test]
+    fn totals_of_all_kinds() {
+        for (paper, paid, tip) in [
+            ("Vollmilch 1,19 B\nKaffee 5,99 B\nZahnbürste 2,49 A\nSUMME EUR 9,67\nGeg. EC-Karte EUR 9,67\nSteuer % Netto + Steuer = Brutto\nA= 19,0% 2,09 0,40 2,49\nB= 7,0% 6,71 0,47 7,18\nGesamtbetrag 8,80 0,87 9,67", "9,67", ""),
+            ("Zu zahlen 12,40\nGegeben BAR 20,00\nZurück 7,60\nMwSt 19% 1,98", "12,40", ""),
+            ("2x Flat White 7.80\nSubtotal 7.80\nVAT 20% 1.30\nTotal 7.80\nVisa 7.80", "7,80", ""),
+            ("Zimmer 2 Nächte 180,00\nCity Tax 9,00\nGesamt EUR 189,00\n7% MwSt 11,78 Netto 168,22\nMastercard -189,00\nSaldo 0,00", "189,00", ""),
+            ("Rechnungsbetrag netto 100,00 EUR\nzzgl. 19% USt 19,00 EUR\nRechnungsbetrag brutto 119,00 EUR\nBitte zahlen Sie 119,00 EUR bis 01.02.2027", "119,00", ""),
+            ("Speisen 42,00\nGetränke 18,00\nRechnung 60,00\nTrinkgeld 6,00\nGesamt 66,00\nKartenzahlung 66,00 EUR", "66,00", "6,00"),
+            ("Parkgebühr EUR 4,50\nBezahlt EUR 4,50", "4,50", ""),
+            ("Fahrpreis\n14,90 €\nbezahlt mit Kreditkarte", "14,90", ""),
+            ("Mitgliedsbeitrag 29,00\nGesamt 29,00\ndavon 19% MwSt. 4,63", "29,00", ""),
+        ] {
+            let all = text::amounts(paper, "EUR");
+            let v = |t: &str| parse_amount(t, "EUR").unwrap_or(0);
+            let none = Taxes { fits: true, ..Default::default() };
+            assert_eq!(support(&all, v(paid), v(tip), &none, "EUR"), Ok(()), "{paper}\n{all:?}");
+            for a in &all {
+                if a.cents != v(paid) {
+                    assert!(support(&all, a.cents, 0, &none, "EUR").is_err(), "{} of\n{paper}\n{all:?}", a.cents);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn taxes_are_completed_but_not_invented() {
+        let p = |rate, net, tax| Part { rate, net, tax };
+        let t = |parts: &[Part], gross, tip| {
+            let t = complete(parts, gross, tip);
+            (t.list.iter().map(|t| (t.rate, t.net, t.tax)).collect::<Vec<_>>(), t.fits)
+        };
+        // the gross column taken for the net one
+        assert_eq!(t(&[p(Some(1900), Some(360), Some(57)), p(Some(700), Some(560), Some(37))], 920, 0), (vec![(1900, 303, 57), (700, 523, 37)], true));
+        assert_eq!(t(&[p(Some(810), None, Some(261))], 3480, 0), (vec![(810, 3219, 261)], true));
+        assert_eq!(t(&[p(Some(1900), None, None)], 11900, 0), (vec![(1900, 10000, 1900)], true));
+        assert_eq!(t(&[p(None, Some(10000), Some(1900))], 11900, 0), (vec![(1900, 10000, 1900)], true));
+        assert_eq!(t(&[p(Some(1900), Some(10000), None), p(Some(700), None, Some(70))], 12970, 0), (vec![(1900, 10000, 1900), (700, 1000, 70)], true));
+        // does not add up, or is not what the rate says
+        assert!(!t(&[p(Some(1900), Some(10000), Some(1900))], 12900, 0).1);
+        assert!(!t(&[p(Some(700), Some(10000), Some(1900))], 11900, 0).1);
+        assert!(!t(&[p(Some(1900), None, None), p(Some(700), None, None)], 11900, 0).1);
+        assert!(t(&[p(Some(1900), Some(10000), Some(1900))], 12900, 1000).1);
+    }
 }
