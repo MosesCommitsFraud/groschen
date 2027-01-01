@@ -1,7 +1,7 @@
 //! New receipts: from files chosen, dragged or pasted, and by hand. Nothing is asked: every file is a receipt of its
 //! own, unless it is dropped onto an open one.
 
-use crate::desk::{Desk, Room, room};
+use crate::desk::{Desk, Room};
 use crate::popup::Choice;
 use crate::theme::{BAR, EDGE, Look as _, TITLE_BAR, Type as _, alpha};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -178,7 +178,7 @@ impl Desk {
 
     /// Where files would go when they are let go of at `x`.
     fn place_at(&self, x: f32, window: &Window) -> Hover {
-        let receipt = self.open_receipt().filter(|r| self.may_edit(r)).filter(|_| room(window.viewport_size().width.into()) == Room::One || x > self.list_width(window));
+        let receipt = self.open_receipt().filter(|r| self.may_edit(r)).filter(|_| self.room(window) == Room::One || x - self.side(window) > self.list_width(window));
         Hover { receipt: receipt.map(|r| r.id.clone()) }
     }
 
@@ -236,12 +236,12 @@ impl Desk {
             return None;
         }
         let t = cx.look().clone();
-        let one = room(window.viewport_size().width.into()) == Room::One;
+        let (one, side) = (self.room(window) == Room::One, self.side(window));
         let (left, text) = if h.receipt.is_some() { (if one { 0. } else { self.list_width(window) }, "Zu diesem Beleg hinzufügen") } else { (0., if self.list.rows.is_empty() { "Beleg hinzufügen" } else { "Neuer Beleg" }) };
         let width = (h.receipt.is_none() && self.open.is_some() && !one).then(|| self.list_width(window));
         Some(
             deferred(
-                div().absolute().top(px(TITLE_BAR)).bottom_0().left(px(left)).map(|d| match width {
+                div().absolute().top(px(if side > 0. { 0. } else { TITLE_BAR })).bottom_0().left(px(side + left)).map(|d| match width {
                     Some(w) => d.w(px(w)),
                     None => d.right_0(),
                 })

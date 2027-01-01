@@ -1,7 +1,7 @@
 //! For admins: the categories, cost centres and projects everybody chooses from. What is no longer offered stays where
 //! it was used.
 
-use crate::desk::{Desk, Room, room};
+use crate::desk::{Desk, Room};
 use crate::theme::{BAR, EDGE, Look as _, Type as _};
 use crate::ui::*;
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -177,7 +177,7 @@ impl Desk {
 
     pub fn render_lists(&self, window: &Window, cx: &mut Context<Self>) -> Div {
         let t = cx.look().clone();
-        let one = room(window.viewport_size().width.into()) == Room::One;
+        let one = self.room(window) == Room::One;
         let which = self.lists.which;
         let side = div()
             .flex()

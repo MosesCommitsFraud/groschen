@@ -2,7 +2,7 @@
 
 use crate::desk::Desk;
 use crate::people::device_row;
-use crate::theme::{Choice, EDGE, Look as _, Type as _};
+use crate::theme::{CONTROL, Choice, EDGE, Look as _, Type as _};
 use crate::trips::labelled;
 use crate::ui::*;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -83,7 +83,7 @@ impl Desk {
         let t = cx.look().clone();
         let (me, now) = (cx.entity(), self.now());
         let section = || div().flex().flex_col().gap(px(4.)).px(px(EDGE)).py(px(16.)).w_full().max_w(px(600.));
-        let text = |s: String| div().min_h(px(30.)).flex().items_center().px(px(10.)).child(s);
+        let text = |s: String| div().min_h(px(CONTROL)).flex().items_center().px(px(8.)).child(s);
         let theme = THEMES.iter().position(|c| *c == self.prefs.theme).unwrap_or(0);
         let themes = segments("theme", &["Wie das System", "Hell", "Dunkel"], theme, move |i, w, cx| me.update(cx, |this, cx| {
             this.prefs.theme = THEMES[i];
@@ -96,7 +96,7 @@ impl Desk {
             .child(labelled("Server", text(if self.state.online { "Verbunden" } else { "Nicht erreichbar" }.into()), cx))
             .child(labelled("Darstellung", div().flex().child(themes), cx))
             .when(self.state.me.admin, |d| {
-                let tick = div().id("confirm-all").flex().min_h(px(30.)).px(px(9.)).gap(px(8.)).items_center().rounded(px(6.)).border_1().border_color(transparent_black()).cursor_pointer().tab_index(0).focus_visible(|s| s.border_color(t.accent));
+                let tick = div().id("confirm-all").flex().min_h(px(CONTROL)).px(px(7.)).gap(px(8.)).items_center().rounded(px(6.)).border_1().border_color(transparent_black()).cursor_pointer().tab_index(0).focus_visible(|s| s.border_color(t.accent));
                 d.child(labelled("Alle Belege", tick.child(checkbox(self.prefs.confirm_all, cx)).child(if cfg!(target_os = "macos") { "Nur nach Touch ID zeigen" } else { "Nur nach Windows Hello zeigen" }).on_click(cx.listener(|this, _, w, cx| this.toggle_confirm(w, cx))), cx))
             });
         let add = button("add-device", Kind::Quiet, cx).mr(px(-7.)).px(px(7.)).child(icon("plus").size(px(14.))).child("Hinzufügen").on_click(cx.listener(|this, _, w, cx| this.add_device(w, cx)));
