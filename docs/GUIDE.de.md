@@ -57,7 +57,7 @@ Zurückspielen: siehe [Beschreibung des Plugins](../plugins/groschen/README.de.m
 
 ## Windows
 
-1. `Groschen-Setup-….exe` von der [Seite mit den Versionen](https://github.com/MosesCommitsFraud/groschen/releases) laden und starten.
+1. `Groschen-Setup-….exe` aus dem [neuesten Release](https://github.com/MosesCommitsFraud/groschen/releases/latest) laden und starten.
 2. Der Installer ist nicht signiert. Windows warnt deshalb: „Weitere Informationen“, dann „Trotzdem ausführen“.
 3. Es öffnet sich das Fenster „Groschen Setup“. Es zeigt den Ordner, in den installiert wird, „Ändern“ wählt einen anderen. Wer keine Verknüpfung auf dem Desktop will, nimmt den Haken heraus. Dann „Installieren“.
 4. Am Ende „Öffnen“.

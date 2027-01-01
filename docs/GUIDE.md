@@ -59,7 +59,7 @@ Restoring: see the [plugin's description](../plugins/groschen/README.md#restorin
 
 ## Windows
 
-1. Download `Groschen-Setup-….exe` from the [releases page](https://github.com/MosesCommitsFraud/groschen/releases) and run it.
+1. Download `Groschen-Setup-….exe` from the [latest release](https://github.com/MosesCommitsFraud/groschen/releases/latest) and run it.
 2. The installer is not signed, so Windows warns: “More info”, then “Run anyway”.
 3. The window “Groschen Setup” opens. It shows the folder it installs into; “Ändern” picks another one. If you do not want a shortcut on the desktop, clear the tick. Then “Installieren”.
 4. At the end, “Öffnen”.
