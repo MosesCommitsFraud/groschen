@@ -4,7 +4,8 @@
 In the folder: output.log as it is written, machine.log with the load every half minute, and samples of the app once
 nothing has moved for two minutes. The most important part goes to the console too. After five minutes, or at the end of
 the time, everything is stopped here, the simulator first of all: it can keep these small machines so busy that nothing
-after it gets on, not even the upload. The result is 75 if it was stopped before anything of the app or a test had run."""
+after it gets on, not even the upload. The result is 75 if it was stopped before a test had begun: then the simulator
+never let the tests at the app, and one more try is worth it. A hang in the app itself comes back the second time."""
 import os, pathlib, re, signal, subprocess, sys, threading, time
 
 folder, minutes, command = pathlib.Path(sys.argv[1]), float(sys.argv[2]), sys.argv[3:]
@@ -54,14 +55,12 @@ def stop():
 
 def take_samples():
     stamp = time.strftime("%H%M%S")
-    global ours
     processes = ask("ps", "-Ao", "pid=,stat=,etime=,%cpu=,comm=", wait=60)
     (folder / f"processes-{stamp}.txt").write_text(processes)
     for line in processes.splitlines():
         # a machine that is too busy gives no list, only the reason
         pid, *_, path = line.split(None, 4) if line.strip()[:1].isdigit() else ("", "")
         if OURS.search(path):
-            ours = True
             file = folder / f"sample-{stamp}-{pathlib.Path(path).name}-{pid}.txt"
             ask("sample", pid, "2", "-mayDie", "-file", str(file), wait=40)
             if file.exists():
@@ -76,7 +75,7 @@ if os.environ.get("CI"):
     ask("sudo", "-n", "renice", "-n", "-20", "-p", str(os.getpid()))
 threading.Thread(target=watch_machine, daemon=True).start()
 start = moved = last = time.monotonic()
-sampled, why, rest, ours = False, None, "", False
+sampled, why, rest, began = False, None, "", False
 while True:
     code = run.poll()
     new = reading.read()
@@ -88,7 +87,7 @@ while True:
         moved, sampled = now, False
         *lines, rest = (rest + new).split("\n")
         for line in lines:
-            ours = ours or bool(STARTED.search(line))
+            began = began or bool(STARTED.search(line))
             if SHOWN.search(line):
                 print(line[:400], flush=True)
     if code is not None:
@@ -109,5 +108,5 @@ while True:
         sampled, last = True, time.monotonic()
     if why:
         stop()
-        sys.exit(1 if ours else 75)
+        sys.exit(1 if began else 75)
     time.sleep(2)

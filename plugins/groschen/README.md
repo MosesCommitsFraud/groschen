@@ -6,7 +6,7 @@ Die Verwaltung öffnet sich mit dem Werkzeug `groschen_admin`. Dort steht der Fi
 
 | Einstellung | Bedeutung |
 |---|---|
-| `AI_BASE_URL` | OpenAI-kompatibler Server, z. B. `http://ki-server.example:8000/v1`. Leer = nur E-Rechnungen werden gelesen |
+| `AI_BASE_URL` | OpenAI-kompatibler Server, z. B. `http://ki-server.example:8000/v1`. Leer = es geht ohne KI: Belege werden von Hand ausgefüllt, E-Rechnungen trotzdem gelesen |
 | `AI_MODEL` | Modell, das Bilder versteht. Leer = das erste, das der Server nennt |
 | `AI_API_KEY` | Nur wenn der Server einen verlangt |
 | `AI_SCHEMA_IN_PROMPT` | `on`, wenn der Server `response_format` ignoriert |

@@ -8,20 +8,30 @@ struct InlineText: View {
     let prompt: String
     let isEditable: Bool
     var alignment = TextAlignment.leading
+    /// Turns true when it is to be filled in now.
+    var isNext = false
     /// Returns whether it was accepted.
     let save: (String) -> Bool
     @State private var draft = ""
     @FocusState private var isEditing: Bool
 
     var body: some View {
-        TextField(prompt, text: $draft, axis: .vertical)
-            .lineLimit(1...5)
-            // an empty field that may grow reports its upper edge
-            .alignmentGuide(.firstTextBaseline) { [isEmpty = draft.isEmpty] in isEmpty ? UIFont.preferredFont(forTextStyle: .body).ascender : $0[.firstTextBaseline] }
-            .multilineTextAlignment(size.isAccessibilitySize ? .leading : alignment)
-            .focused($isEditing)
-            .disabled(!isEditable)
-            .submitLabel(.done)
+        let side = size.isAccessibilitySize ? TextAlignment.leading : alignment
+        // A field that grows may report a height of several lines too many as soon as the keyboard has moved the page.
+        // So a text that is not seen gives the height, and the field lies on it.
+        Text(draft.isEmpty ? prompt : draft)
+            .lineLimit(5)
+            .multilineTextAlignment(side)
+            .frame(maxWidth: .infinity, alignment: side == .trailing ? .trailing : .leading)
+            .hidden()
+            .overlay(alignment: .top) {
+                TextField(prompt, text: $draft, axis: .vertical)
+                    .lineLimit(1...5)
+                    .multilineTextAlignment(side)
+                    .focused($isEditing)
+                    .disabled(!isEditable)
+                    .submitLabel(.done)
+            }
             .onChange(of: draft) { _, now in
                 // in a field that grows, return would make a new line
                 guard isEditing, now.contains("\n") else { return }
@@ -29,6 +39,7 @@ struct InlineText: View {
                 isEditing = false
             }
             .onChange(of: value, initial: true) { _, now in if !isEditing { draft = now } }
+            .onChange(of: isNext, initial: true) { _, now in if now { isEditing = true } }
             .onChange(of: isEditing) { _, now in if !now { commit() } }
             .onDisappear(perform: commit)
     }
@@ -46,6 +57,10 @@ struct InlineAmount: View {
     var prompt = "Betrag"
     let isEditable: Bool
     var alignment = TextAlignment.leading
+    /// Turns true when it is to be filled in now.
+    var isNext = false
+    /// Leads to the next field; nil = there is none.
+    var goOn: (() -> Void)?
     let save: (String) -> Bool
     @State private var draft = ""
     @FocusState private var isEditing: Bool
@@ -59,6 +74,7 @@ struct InlineAmount: View {
             .disabled(!isEditable)
             .fixedSize(horizontal: alignment == .leading, vertical: false)
             .onChange(of: text, initial: true) { _, now in if !isEditing { draft = now } }
+            .onChange(of: isNext, initial: true) { _, now in if now { isEditing = true } }
             .onChange(of: isEditing) { _, now in
                 if now { draft = raw } else { commit() }
             }
@@ -68,7 +84,12 @@ struct InlineAmount: View {
                     // the number pad has no key for this
                     ToolbarItemGroup(placement: .keyboard) {
                         Spacer()
-                        Button("Fertig") { isEditing = false }.fontWeight(.semibold)
+                        // not in the size of the amount, which it would take over
+                        Button(goOn == nil ? "Fertig" : "Weiter") {
+                            isEditing = false
+                            goOn?()
+                        }
+                        .font(.body.weight(.semibold))
                     }
                 }
             }
@@ -92,8 +113,7 @@ struct Doubt: View {
                 Text(field.doubt).foregroundStyle(.attention)
                 if !receipt.closed {
                     Button("Stimmt") { store.attempt { try store.core.confirm(receipt: receipt.id, field: field.field) } }
-                        .buttonStyle(.borderless)
-                        .fontWeight(.semibold)
+                        .buttonStyle(.word)
                         .accessibilityLabel("\(field.label) stimmt")
                 }
             }
@@ -163,6 +183,7 @@ struct Tappable<Label: View>: View {
 
 /// A value from a list. The arrows say that there is one.
 struct ChoiceLabel: View {
+    @Environment(\.dynamicTypeSize) private var size
     let text: String
     let isEditable: Bool
 
@@ -170,7 +191,7 @@ struct ChoiceLabel: View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
             Text(text.isEmpty ? (isEditable ? "Wählen" : "–") : text)
                 .foregroundStyle(text.isEmpty ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.foreground))
-                .multilineTextAlignment(.trailing)
+                .multilineTextAlignment(size.isAccessibilitySize ? .leading : .trailing)
             if isEditable {
                 Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
             }
@@ -325,6 +346,7 @@ struct AmountRow: View {
 /// The date opens a calendar below itself.
 struct DateRow: View {
     @Environment(Store.self) private var store
+    @Environment(\.dynamicTypeSize) private var size
     let receipt: ReceiptInfo
     let field: FieldInfo
     @State private var isOpen = Launch.opens("date")
@@ -336,14 +358,21 @@ struct DateRow: View {
             isOpen = false
             store.attempt { try store.core.edit(receipt: receipt.id, values: [FieldText(field: .date, text: new.isoDay)]) }
         }
+        let sides = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 20))
         VStack(spacing: 0) {
             FieldRow(receipt: receipt, field: field) {
-                Tappable(isEnabled: !receipt.closed) { isOpen.toggle() } label: {
-                    Text(field.text.isEmpty ? (receipt.closed ? "–" : "Ergänzen") : field.text)
-                        .foregroundStyle(field.text.isEmpty ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.foreground))
+                sides {
+                    if field.text.isEmpty, !receipt.closed {
+                        // mostly right, and the calendar takes no tap on the day it already stands on
+                        Button("Heute") { day.wrappedValue = .now }.buttonStyle(.word)
+                    }
+                    Tappable(isEnabled: !receipt.closed) { isOpen.toggle() } label: {
+                        Text(field.text.isEmpty ? (receipt.closed ? "–" : "Anderer Tag") : field.text)
+                            .foregroundStyle(field.text.isEmpty ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.foreground))
+                    }
+                    .accessibilityLabel(field.label)
+                    .accessibilityValue(field.text)
                 }
-                .accessibilityLabel(field.label)
-                .accessibilityValue(field.text)
             }
             if isOpen {
                 DatePicker(field.label, selection: day, in: ...max(Date.now.addingTimeInterval(86_400), day.wrappedValue), displayedComponents: .date)

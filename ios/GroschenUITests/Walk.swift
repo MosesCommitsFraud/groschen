@@ -18,7 +18,6 @@ class Walk: XCTestCase {
 
     override func tearDown() async throws {
         if let run = testRun, run.failureCount > 0 { note("tree-\(title).txt", app.debugDescription) }
-        XCUIDevice.shared.appearance = .light
     }
 
     /// The app as it is after installing it, in German.
@@ -28,8 +27,8 @@ class Walk: XCTestCase {
         app.launch()
     }
 
-    func startPreview(largest: Bool = false) {
-        launch(largest: largest)
+    func startPreview(_ arguments: [String] = [], largest: Bool = false) {
+        launch(arguments, largest: largest)
         tap(app.buttons["Ansehen ohne Server"])
         XCTAssert(app.navigationBars["Ausgaben"].waitForExistence(timeout: 20), "the overview is not there")
     }
@@ -48,6 +47,14 @@ class Walk: XCTestCase {
     }
 
     func value(_ e: XCUIElement) -> String { e.value as? String ?? "" }
+
+    /// A field that grows with its text must not stay larger than the text.
+    func isOneLine(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
+        let types = [XCUIElement.ElementType.textField, .textView].map { $0.rawValue }
+        let e = app.descendants(matching: .any).matching(NSPredicate(format: "elementType IN %@ AND value == %@", types, text)).firstMatch
+        guard e.exists else { return XCTFail("no field with \(text)", file: file, line: line) }
+        XCTAssertLessThan(e.frame.height, 40, "\(text) takes more than a line", file: file, line: line)
+    }
 
     // ---- touching
 

@@ -32,11 +32,7 @@ pub struct Ai(pub Option<AiServer>);
 impl Reader for Ai {
     fn read<'a>(&'a self, receipt: &'a Receipt, files: &'a dyn Files, context: &'a Context) -> Answer<'a> {
         Box::pin(async move {
-            groschen_reading::read(receipt, files, context, self.0.as_ref()).await.map_err(|e| match e {
-                // nobody is coming whom it could wait for: it is filled in by hand
-                Problem::Later(t) if self.0.is_none() => Problem::Never(t),
-                e => e,
-            })
+            groschen_reading::read(receipt, files, context, self.0.as_ref()).await
         })
     }
 }

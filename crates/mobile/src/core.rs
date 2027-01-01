@@ -145,10 +145,10 @@ impl Core {
         Ok(Arc::new(Self { client: Client::open(config(folder, device, observer, secrets))? }))
     }
 
-    /// Made-up receipts without a server. The folder is emptied first.
+    /// Made-up receipts without a server, which has an AI or not. The folder is emptied first.
     #[uniffi::constructor]
-    pub fn demo(folder: String, observer: Arc<dyn Observer>, secrets: Arc<dyn Secrets>) -> Result<Arc<Self>, CoreError> {
-        Ok(Arc::new(Self { client: Client::demo(config(folder, "iPhone".into(), observer, secrets), false)? }))
+    pub fn demo(folder: String, ai: bool, observer: Arc<dyn Observer>, secrets: Arc<dyn Secrets>) -> Result<Arc<Self>, CoreError> {
+        Ok(Arc::new(Self { client: Client::demo(config(folder, "iPhone".into(), observer, secrets), false, ai)? }))
     }
 
     // ---- what is shown

@@ -1,5 +1,5 @@
 # Goes through the preview of the iPhone app with a finger and keeps the pictures. Only by hand: the machines of the CI have
-# so far been too slow for it, it has never got through there. On a Mac with more memory the scheme "Bedienung" does the same.
+# so far been too slow for it, it has never got through there. On a Mac with more memory ios/walk.py does the same.
 name: iPhone-Bedienung
 
 on:

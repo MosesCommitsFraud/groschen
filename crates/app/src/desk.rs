@@ -736,12 +736,19 @@ impl Desk {
             })
     }
 
-    /// What an admin does with a receipt.
+    /// What is done with a receipt once it is filled in.
     fn fields_foot(&self, r: &Receipt, cx: &mut Context<Self>) -> Option<Div> {
-        if !self.state.me.admin {
-            return None;
-        }
         let t = cx.look().clone();
+        let d = div().flex().h(px(BAR)).flex_shrink_0().items_center().gap(px(8.)).px(px(EDGE)).border_t_1().border_color(t.line);
+        if !self.state.me.admin {
+            // one after the other
+            let next = self.next_to_fill().filter(|_| r.status == Status::Open && !r.is_to_fill())?;
+            return Some(d.child(button("next-to-fill", Kind::Primary, cx).child("Nächster Beleg").on_click(cx.listener(move |this, _, w, cx| {
+                this.reveal(&next);
+                this.open(Some(next.clone()), w, cx);
+                this.start_filling(w, cx);
+            }))));
+        }
         let set = |id: &'static str, kind: Kind, text: &'static str, to: Status, cx: &mut Context<Self>| {
             let receipt = r.id.clone();
             button(id, kind, cx).child(text).on_click(cx.listener(move |this, _, w, cx| {
@@ -753,7 +760,6 @@ impl Desk {
                 }
             }))
         };
-        let d = div().flex().h(px(BAR)).flex_shrink_0().items_center().gap(px(8.)).px(px(EDGE)).border_t_1().border_color(t.line);
         Some(match r.status {
             Status::Checked => d.child(set("refund", Kind::Primary, "Erstattet", Status::Refunded, cx)).child(set("reopen", Kind::Plain, "Wieder öffnen", Status::Open, cx)),
             Status::Refunded => d.child(set("reopen", Kind::Plain, "Wieder öffnen", Status::Open, cx)),

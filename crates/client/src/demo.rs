@@ -4,6 +4,7 @@ use crate::{Client, Inner, State, apply, lock, shown_all};
 use chrono::NaiveDate;
 use groschen_link::proto::{Device, DeviceKind, LogEntry, Me, PersonDevices};
 use groschen_link::{Address, Reach, Ticket, net};
+use groschen_model::format::money;
 use groschen_model::receipt::{Hint, HintKind, Reading};
 use groschen_model::{Access, CostCenter, Day, Field, FileRef, Item, Lists, LogLine, Mark, Op, Payment, Person, Receipt, Source, Status, Trip, file_id};
 use groschen_samples as samples;
@@ -29,7 +30,7 @@ fn person(id: &str, name: &str, admin: bool, cost_center: &str) -> Person {
     Person { id: id.into(), name: name.into(), access: Access::Active, admin, cost_center: cost_center.into(), created: at(4, 9), rev: 1 }
 }
 
-pub fn inner(admin: bool) -> Inner {
+pub fn inner(admin: bool, ai: bool) -> Inner {
     let lists = Lists {
         cost_centers: [("k1", "1000", "Vertrieb"), ("k2", "2000", "Entwicklung")].map(|(id, number, name)| CostCenter { id: id.into(), number: number.into(), name: name.into(), retired: false }).into(),
         projects: ["Messe Musterstadt", "Nordwerk"].map(|n| Item { id: n.into(), name: n.into(), retired: false }).into(),
@@ -38,7 +39,7 @@ pub fn inner(admin: bool) -> Inner {
     let anna = person(ANNA, "Anna Beispiel", admin, "k1");
     let mut i = Inner {
         server: Some(server()),
-        me: Me { person: Some(anna.clone()), company: "Musterfirma".into(), ai: true, dictation: true, version: env!("CARGO_PKG_VERSION").into() },
+        me: Me { person: Some(anna.clone()), company: "Musterfirma".into(), ai, dictation: ai, version: env!("CARGO_PKG_VERSION").into() },
         online: true,
         lists,
         rates: groschen_model::rates::preset(),
@@ -152,9 +153,22 @@ pub fn act(i: &mut Inner, op: &Op) {
     }
 }
 
-pub fn log() -> Vec<LogEntry> {
-    let line = |at, who: &str, what: &str, old: &str, new: &str| LogEntry { at, who: who.into(), line: LogLine { what: what.into(), old: old.into(), new: new.into() } };
-    vec![line(at(13, 21), "Anna Beispiel", "Beleg", "", "angelegt"), line(at(13, 21), "KI", "Betrag", "", "105,00\u{a0}€"), line(at(14, 9), "Anna Beispiel", "Anlass", "", "Abendessen nach der Messe")]
+/// What would have been noted about a receipt or trip, as far as it can be told from what it says now.
+pub fn log(s: &State, id: &str) -> Vec<LogEntry> {
+    let line = |at, who: &str, what: &str, new: String| LogEntry { at, who: who.into(), line: LogLine { what: what.into(), old: String::new(), new } };
+    if let Some(t) = s.trip(id) {
+        return vec![line(t.created, s.person_name(&t.person), "Reise", "angelegt".into())];
+    }
+    let Some(r) = s.receipt(id) else { return vec![] };
+    let mut l = vec![line(r.created, s.person_name(&r.person), "Beleg", "angelegt".into())];
+    let who = |f| if r.marks.get(&f).is_some_and(|m| m.source == Source::Person) { s.person_name(&r.person) } else { "KI" };
+    if !r.fields.merchant.is_empty() {
+        l.push(line(r.created, who(Field::Merchant), "Händler", r.fields.merchant.clone()));
+    }
+    if let Some(g) = r.fields.gross {
+        l.push(line(r.created, who(Field::Gross), "Betrag", money(g, &r.fields.currency)));
+    }
+    l
 }
 
 pub fn devices() -> Vec<Device> {
@@ -191,7 +205,7 @@ mod tests {
     #[test]
     fn the_preview_can_be_used() {
         let dir = std::env::temp_dir().join(format!("groschen-demo-{}", groschen_model::new_id()));
-        let c = Client::demo(Config { dir: dir.clone(), device: NewDevice { name: "PC".into(), kind: DeviceKind::Computer }, secrets: Arc::new(Nobody), observer: Arc::new(Nobody) }, true).unwrap();
+        let c = Client::demo(Config { dir: dir.clone(), device: NewDevice { name: "PC".into(), kind: DeviceKind::Computer }, secrets: Arc::new(Nobody), observer: Arc::new(Nobody) }, true, true).unwrap();
         let s = c.state();
         assert!(s.receipts.len() == 10 && s.people.len() == 3 && s.all);
         for p in &s.people {

@@ -25,7 +25,7 @@ struct RootView: View {
             OverviewScreen()
                 .navigationDestination(for: Route.self) { route in
                     switch route {
-                    case .receipt(let id): ReceiptScreen(id: id)
+                    case .receipt(let id): ReceiptScreen(id: id).id(id)
                     case .trips: TripsScreen()
                     case .trip(let id): TripScreen(id: id)
                     case .settings: SettingsScreen()

@@ -82,6 +82,8 @@ pub struct Home {
     pub failures: Vec<FailureInfo>,
     /// Ids of the receipts an admin has a question about.
     pub questions: Vec<String>,
+    /// Ids of the receipts somebody has to fill in, newest first.
+    pub to_fill: Vec<String>,
     /// What the person still gets back, of everything.
     pub open: String,
 }
@@ -139,6 +141,8 @@ pub struct Month {
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct ReceiptRow {
     pub id: String,
+    /// The amount or the day is missing and somebody has to enter it.
+    pub to_fill: bool,
     pub title: String,
     /// Empty when the title says it already.
     pub merchant: String,
@@ -200,6 +204,8 @@ pub struct TaxInfo {
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct ReceiptInfo {
     pub id: String,
+    /// The amount or the day is missing and somebody has to enter it.
+    pub to_fill: bool,
     pub title: String,
     /// Checked or refunded: the person can no longer change it.
     pub closed: bool,
@@ -246,6 +252,8 @@ pub fn home(s: &State, demo: bool) -> Home {
     let title = |id: &str| s.receipt(id).map(|r| r.title()).or(s.trip(id).map(|t| t.title.as_str())).unwrap_or("").to_string();
     let mut questions: Vec<_> = own(s).filter(|r| r.status == Status::Question).map(|r| r.id.clone()).collect();
     questions.sort();
+    let mut to_fill: Vec<_> = own(s).filter(|r| r.is_to_fill()).collect();
+    to_fill.sort_by_key(|r| (std::cmp::Reverse(r.created), &r.id));
     Home {
         standing: s.standing,
         online: s.online,
@@ -258,6 +266,7 @@ pub fn home(s: &State, demo: bool) -> Home {
         unsent: s.unsent.len() as u32,
         failures: s.failures.iter().map(|f| FailureInfo { id: f.id.clone(), title: title(&f.target), text: f.text.clone() }).collect(),
         questions,
+        to_fill: to_fill.into_iter().map(|r| r.id.clone()).collect(),
         open: format::money(overview::sum(own(s)).open, "EUR"),
     }
 }
@@ -302,6 +311,7 @@ pub(crate) fn row(s: &State, r: &Receipt) -> ReceiptRow {
     let amount = r.fields.gross.map(|g| format::money(g, r.currency())).unwrap_or_default();
     ReceiptRow {
         id: r.id.clone(),
+        to_fill: r.is_to_fill(),
         title: title(r),
         merchant: if r.fields.what.is_empty() { String::new() } else { r.fields.merchant.clone() },
         day: short_day(overview::day_of(r)),
@@ -350,6 +360,7 @@ pub fn receipt(s: &State, r: &Receipt) -> ReceiptInfo {
     let c = r.currency();
     ReceiptInfo {
         id: r.id.clone(),
+        to_fill: r.is_to_fill(),
         title: title(r),
         closed: r.status.is_closed(),
         status: r.status,

@@ -24,45 +24,44 @@ enum CaptureKind: CaseIterable, Identifiable {
     }
 }
 
-/// Search and plus, in one line over the list. The plus grows into its menu.
-struct CaptureBar: View {
-    @Environment(Capture.self) private var capture
+/// The search at the bottom of the list, with room for the plus beside it.
+struct SearchBar: View {
     @Binding var search: String
     @FocusState private var searching: Bool
+
+    var body: some View {
+        SearchField(text: $search, isFocused: $searching)
+            .padding(.leading, Metrics.margin)
+            .padding(.trailing, Metrics.margin + Metrics.control + 10)
+            .padding(.bottom, 4)
+    }
+}
+
+/// The plus beside the search; it grows into its menu. It lies over the whole page and not in the bar with the search:
+/// what reaches out of a bar can be seen but not touched.
+struct CaptureMenu: View {
+    @Environment(Capture.self) private var capture
     @State private var open = false
 
     var body: some View {
-        HStack(spacing: 10) {
-            SearchField(text: $search, isFocused: $searching)
-            // the menu hangs on this corner and may be larger than the bar
-            Color.clear
-                .frame(width: Metrics.control, height: Metrics.control)
-                .overlay(alignment: .bottomTrailing) { PlusMenu(open: $open) { capture.start($0) } }
-        }
-        .padding(.horizontal, Metrics.margin)
-        .padding(.bottom, 4)
-        .background {
-            MenuCurtain(open: $open)
+        ZStack(alignment: .bottomTrailing) {
+            if open {
+                // anything beside the open menu closes it and does nothing else
+                Color.black.opacity(0.001)
+                    .ignoresSafeArea()
+                    .onTapGesture { open = false }
+                    .accessibilityHidden(true)
+            }
+            PlusMenu(open: $open) { capture.start($0) }
+                .padding(.horizontal, Metrics.margin)
+                .padding(.bottom, 4)
         }
         .animation(.bouncy(duration: 0.4, extraBounce: 0.05), value: open)
+        .onDisappear { open = false }
         .onAppear {
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "plus") { open = true }
             #endif
-        }
-    }
-}
-
-/// Anything beside the open menu closes it.
-private struct MenuCurtain: View {
-    @Binding var open: Bool
-
-    var body: some View {
-        if open {
-            Color.black.opacity(0.001)
-                .frame(width: 2000, height: 4000)
-                .onTapGesture { open = false }
-                .accessibilityHidden(true)
         }
     }
 }
@@ -136,6 +135,7 @@ private struct PlusMenu: View {
                 .labelStyle(.iconOnly)
                 .font(.title2.weight(.medium))
                 .foregroundStyle(.onAccent)
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge) // the circle does not grow with it
                 .frame(width: Metrics.control, height: Metrics.control)
                 .contentShape(.circle)
                 .buttonStyle(.plain)

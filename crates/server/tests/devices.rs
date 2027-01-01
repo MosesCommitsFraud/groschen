@@ -196,12 +196,22 @@ async fn without_an_ai_the_reason_is_shown() {
     let st = a.until(|s| s.receipts[0].status == Status::Open).await;
     assert_eq!((st.receipts[0].reading.problem.as_str(), st.receipts[0].fields.gross), ("", Some(2350)));
 
-    // none set up at all: open at once
+    // none set up at all: nothing to wait for, and nothing went wrong
     let s = TestServer::new().await;
     let a = s.app("Anna", false).await;
     a.client.add(vec![NewFile { name: "taxi.jpg".into(), data: groschen_samples::TAXI.picture.to_vec(), ..Default::default() }], "", vec![]).unwrap();
     let st = a.until(|s| s.receipts[0].status == Status::Open).await;
-    assert_eq!(st.receipts[0].reading.problem, "Es ist keine KI eingerichtet.");
+    assert_eq!((st.receipts[0].reading.problem.as_str(), st.receipts[0].is_to_fill(), st.ai), ("", true, false));
+    until(async || s.store.queued().unwrap() == 0).await;
+    let id = st.receipts[0].id.clone();
+    let day = chrono::NaiveDate::from_ymd_opt(2027, 1, 14);
+    a.client.act(Action::Edit { receipt: id.clone(), changes: vec![Change::Gross(Some(2350)), Change::Date(day), Change::What("Taxi".into())] }).unwrap();
+    a.until(|s| s.unsent.is_empty()).await;
+    let r = s.store.receipt(&id).unwrap().unwrap();
+    assert_eq!((r.status, r.fields.gross, r.files.len(), r.is_to_fill()), (Status::Open, Some(2350), 1, false));
+    // the same picture again is noticed without an AI, too
+    let again = a.client.add(vec![NewFile { name: "taxi.jpg".into(), data: groschen_samples::TAXI.picture.to_vec(), ..Default::default() }], "", vec![]).unwrap();
+    a.until(|s| s.receipt(&again).is_some_and(|r| r.hints.iter().any(|h| h.kind == groschen_model::HintKind::Duplicate))).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -55,7 +55,8 @@ Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte ver
 - **PDFs:** Zuerst der enthaltene Text. Vorschaubilder erzeugt das Gerät, damit der Server klein bleibt.
 - **E-Rechnungen** (ZUGFeRD, XRechnung): XML direkt lesen, ohne KI.
 - **Gegenprüfung:** Hat nur die KI den Betrag gesehen, also ohne erkannten Text und Kassencode, ist er immer markiert. Dazu Summen, Steuersätze, Datum, doppelte Belege und der TSE-QR-Code deutscher Kassenbons. Unsichere Werte sind markiert, nie still geraten.
-- **KI nicht erreichbar:** Der Beleg bleibt gespeichert und wird später gelesen. Von Hand ausfüllen geht immer.
+- **KI nicht erreichbar:** Der Beleg bleibt gespeichert und wird später gelesen. Von Hand ausfüllen geht immer; mit Betrag, Datum und Bezeichnung gilt er als offen, und was eingetragen ist, überschreibt die KI nie.
+- **Gar keine KI eingerichtet:** Groschen funktioniert trotzdem. Ein neuer Beleg ist sofort offen und trägt „Ausfüllen“, bis Betrag und Datum da sind. Das Original bleibt am Beleg und steht beim Eintragen neben oder über den Feldern, mit dem Betrag als erstem Feld. Danach geht es zum nächsten unausgefüllten Beleg. E-Rechnungen und Kassencodes werden weiter ausgelesen, doppelte Belege weiter erkannt. Nirgends steht „Wird gelesen“ oder „Neu lesen“.
 - **Diktat:** füllt Felder oder legt einen Beleg ohne Foto an.
 - **Protokoll:** Jede Änderung mit Person, Zeit und altem Wert.
 
@@ -213,7 +214,7 @@ TestFlight und App Store, kostenpflichtige Dienste, Änderungen an anderen Proje
 ### Prüfen
 
 - Windows wird über GitHub Actions gebaut und getestet. Jeder Pull Request an der Desktop-App legt Bildschirmfotos ab, die vor dem Mergen angesehen werden.
-- iPhone: Die CI baut die App und lässt ihre Tests im Simulator laufen. Die Bedienung mit dem Finger (`iphone-bedienung.yml`) startet nur von Hand und lief bisher nie durch: Die Rechner von GitHub sind dafür zu klein.
+- iPhone: Die CI baut die App und lässt ihre Tests im Simulator laufen. Die Bedienung mit dem Finger läuft auf dem eigenen Mac: `ios/walk.py "iPhone 18 Pro" <Ordner>`, mit `--dark` dunkel. Nach jeder Änderung an der Oberfläche laufen lassen und die Bilder ansehen. Auf den Rechnern von GitHub (`iphone-bedienung.yml`) kam sie nie durch, sie sind dafür zu klein.
 - `crates/whole` prüft die ganze Strecke: Beleg ohne Netz erfassen, lesen, prüfen, exportieren, erstatten.
 - Was die CI nicht zeigen kann (Windows Hello, Ziehen aus Outlook, Mikrofon), kommt als kurze Liste in `docs/WINDOWS-TEST.md`.
 - Getestet wird mit erzeugten Belegen und einer nachgebauten KI. Mit echter KI nur, wenn ein Zugang in `.env.local` steht.
@@ -232,7 +233,7 @@ Nichts davon hält den Start auf.
 - [x] Das Server-Image auf GitHub ist öffentlich abrufbar.
 - [ ] `docs/WINDOWS-TEST.md` auf einem echten Windows-PC durchgehen.
 - [ ] `ios/Config/Local.xcconfig` mit Team und Bundle-ID anlegen und die Liste in `docs/TESTFLIGHT.md` auf einem echten iPhone durchgehen. Hochladen nur von Hand.
-- [ ] Entscheiden, wo die Bedienung der iPhone-App ausprobiert wird: im Simulator auf dem eigenen Mac (`ios/GroschenUITests`, Schema `Bedienung`) oder auf einem größeren Rechner bei GitHub, der Geld kostet.
+- [x] Bedienung der iPhone-App im Simulator auf dem eigenen Mac ausprobieren.
 - [ ] Entscheiden, ob Installer und Mac-App signiert werden sollen. Das kostet jährlich; ohne warnt Windows bei der Installation.
 - [ ] Eine Musterabrechnung mit Reise von einer Steuerfachkraft ansehen lassen, und die Excel-Datei einmal in echtem Excel öffnen.
 - [ ] Plugin auf der eigenen Plattform installieren und die Verwaltungsseite einmal öffnen. Getestet ist sie bisher nur in einer nachgebauten Umgebung.

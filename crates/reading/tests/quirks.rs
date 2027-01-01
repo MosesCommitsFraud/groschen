@@ -3,7 +3,7 @@
 mod common;
 
 use common::*;
-use groschen_model::{Field, Hint, HintKind, Payment, Receipt, Source, new_id, people::MEAL as BUSINESS_MEAL};
+use groschen_model::{Field, Hint, HintKind, Lists, Payment, Receipt, Source, Status, new_id, rules::take, people::MEAL as BUSINESS_MEAL};
 use groschen_reading::{Problem, read};
 use groschen_samples::{BAKERY, HOTEL, MEAL, OFFICE, TAXI, truth};
 use serde_json::json;
@@ -71,7 +71,9 @@ async fn nobody_there_or_only_nonsense() {
         let e = run(&r, &disk, &ctx(), &fake).await.map(|_| ()).unwrap_err();
         assert_eq!(matches!(e, Problem::Later(_)), later, "{say} {e:?}");
     }
-    assert!(matches!(read(&r, &disk, &ctx(), None).await, Err(Problem::Later(_))));
+    // without an AI a person fills it in
+    let found = read(&r, &disk, &ctx(), None).await.unwrap();
+    assert_eq!((found.values.len(), found.hints.len()), (0, 0));
     // an answer without a single value is not silently accepted
     let fake = Fake::new(|a| {
         let mut v = good("taxi");
@@ -180,6 +182,18 @@ async fn only_said() {
         let (done, _) = run(&r, &Disk::default(), &ctx(), &fake).await.unwrap();
         assert!(!doubt(&done, field).is_empty(), "{key}");
         assert_eq!(fake.tasks().len(), 2);
+    }
+}
+
+/// Without an AI the words themselves are all there is.
+#[tokio::test]
+async fn only_said_and_nobody_to_ask() {
+    let heard = |t: &str| Receipt { id: new_id(), person: new_id(), created: 1_800_000_000, spoken: t.into(), ..Default::default() };
+    for (said, gross) in [("Taxi vom Bahnhof, 23 Euro 50, gestern", Some(2350)), ("Kaffee 3 Euro und Kuchen 4 Euro", None), ("Parken am Flughafen", None)] {
+        let r = heard(said);
+        let found = read(&r, &Disk::default(), &ctx(), None).await.unwrap();
+        let (r, _) = take(&r, &found, 1_800_000_100, &Lists::preset());
+        assert_eq!((r.status, r.fields.what.as_str(), r.fields.gross, r.reading.problem.as_str()), (Status::Open, said, gross, ""));
     }
 }
 

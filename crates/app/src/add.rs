@@ -8,7 +8,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use groschen_client::NewFile;
 use groschen_intake::{Incoming, prepare};
-use groschen_model::{Action, Change};
+use groschen_model::{Action, Change, Field};
 
 /// Files are held over the window.
 #[derive(Clone, Debug, PartialEq)]
@@ -68,7 +68,7 @@ impl Desk {
         self.preparing += files.len();
         cx.notify();
         cx.spawn_in(window, async move |this, cx| {
-            let (mut wrong, mut last, mut more) = (vec![], None, vec![]);
+            let (mut wrong, mut new, mut more) = (vec![], Vec::<String>::new(), vec![]);
             for f in files {
                 // one after the other: recognising text needs all there is anyway
                 let ready = cx.background_spawn(async move { prepare(f) }).await;
@@ -77,7 +77,7 @@ impl Desk {
                     match ready {
                         Ok(f) if receipt.is_some() => more.push(f),
                         Ok(f) => match this.client.add(vec![f], "", vec![]) {
-                            Ok(id) => last = Some(id),
+                            Ok(id) => new.push(id),
                             Err(e) => wrong.push(e.to_string()),
                         },
                         Err(e) => wrong.push(e),
@@ -94,8 +94,14 @@ impl Desk {
                 {
                     wrong.push(e);
                 }
-                if let Some(id) = last {
+                // what nobody else reads is filled in one after the other
+                let to_fill = new.iter().find(|id| this.state.receipt(id).is_some_and(|r| r.is_to_fill())).cloned();
+                let fills = to_fill.is_some();
+                if let Some(id) = to_fill.or(new.pop()) {
                     this.show_new(id, w, cx);
+                }
+                if fills {
+                    this.start_filling(w, cx);
                 }
                 match &wrong[..] {
                     [] => {}
@@ -130,6 +136,18 @@ impl Desk {
         }
         self.open(Some(id.clone()), window, cx);
         self.reveal(&id);
+    }
+
+    /// The amount first: it is what one looks for on the picture beside it.
+    pub fn start_filling(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.form.inputs[&Field::Gross].clone().update(cx, |i, cx| i.focus(window, cx));
+    }
+
+    /// The next receipt that somebody has to fill in, in the order of the list.
+    pub fn next_to_fill(&self) -> Option<String> {
+        let (all, open) = (self.listed(), self.open.clone());
+        let at = all.iter().position(|id| Some(id) == open.as_ref()).map_or(0, |n| n + 1);
+        all[at..].iter().chain(&all[..at]).find(|id| Some(*id) != open.as_ref() && self.state.receipt(id).is_some_and(|r| r.is_to_fill() && self.may_edit(r))).cloned()
     }
 
     /// Files or a picture from the clipboard. False when there is only text.

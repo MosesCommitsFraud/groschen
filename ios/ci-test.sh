@@ -13,14 +13,22 @@ line=$(grep -m1 -E "iPhone (SE|[0-9]+e) " <<< "$phones" || head -1 <<< "$phones"
 device=$(grep -oE "[0-9A-F]{8}-[0-9A-F-]{27}" <<< "$line")
 echo "taken: $line"
 
+# What a fresh simulator does for itself after it has started. On three cores it can go on for a quarter of an hour, and
+# meanwhile the tests are not even begun. None of it is needed to start the app: it is held, not ended, so nothing
+# starts it again.
+IDLE='routined|passd|fitcored|geod|amsengagementd|healthd|mediaanalysisd|photoanalysisd|suggestd|spotlightknowledged'
+calm() {
+  pkill -STOP -f "simruntime/.*/($IDLE)( |\$)"
+}
 start() {
   ./watched.py "$1/start" 7 xcrun simctl bootstatus "$device" -b || return
   for _ in {1..30}; do
+    calm
     load=$(sysctl -n vm.loadavg | awk '{print int($2)}')
     [ "$load" -lt 6 ] && break
     sleep 10
   done
-  echo "load when the tests begin: $load"
+  echo "load when the tests begin: $load, held: $(pgrep -f "simruntime/.*/($IDLE)( |\$)" | wc -l | tr -d ' ') processes of the simulator"
 }
 run() {
   start "$1" || return
@@ -30,10 +38,10 @@ run() {
 
 run "$1" "$2" "$3"
 code=$?
-# 75: it stood still before anything of ours had run. Whatever fails or hangs in the app or in a test stays a failure.
+# 75: it was stopped before a test had begun. Whatever fails or hangs in a test stays a failure, and so does what happens twice.
 if [ $code = 75 ]; then
-  echo "::warning::The simulator never got to the app, once more with a fresh one"
-  xcrun simctl erase "$device"
+  # not a fresh one: its first start is what takes so long
+  echo "::warning::The simulator never got to the app, once more"
   run "$1/second" "$2" "$3"
   code=$?
 fi

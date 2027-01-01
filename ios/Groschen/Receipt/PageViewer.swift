@@ -30,16 +30,39 @@ struct PageViewer: View {
     }
 }
 
+/// The pages above the fields, so that one can read off what is to be entered.
+struct PagesPane: View {
+    let pages: [String]
+
+    var body: some View {
+        // the pages take their size from the room there is and must not give it one
+        GeometryReader { room in
+            ScrollView(.horizontal) {
+                HStack(spacing: 0) {
+                    ForEach(pages, id: \.self) { ZoomablePage(id: $0, isLegible: true).frame(width: room.size.width, height: room.size.height) }
+                }
+                .scrollTargetLayout()
+            }
+            .scrollTargetBehavior(.paging)
+            .scrollDisabled(pages.count == 1)
+        }
+        .background(Color.fill)
+        .clipped()
+        .overlay(alignment: .bottom) { Hairline() }
+    }
+}
+
 private struct ZoomablePage: View {
     @Environment(Store.self) private var store
     let id: String
+    var isLegible = false
     @State private var image: CGImage?
     @State private var problem: String?
 
     var body: some View {
         ZStack {
             if let image {
-                ZoomView(image: image)
+                ZoomView(image: image, isLegible: isLegible)
             } else if let problem {
                 Text(problem).foregroundStyle(.secondary).padding(40)
             } else {
@@ -56,18 +79,21 @@ private struct ZoomablePage: View {
 struct ZoomView: UIViewRepresentable {
     let image: CGImage
     var margin: CGFloat = 0
+    /// Begins with the full width instead of the whole picture, and stays where it is when its room changes.
+    var isLegible = false
 
-    func makeUIView(context: Context) -> ZoomScrollView { ZoomScrollView(image: image, margin: margin) }
+    func makeUIView(context: Context) -> ZoomScrollView { ZoomScrollView(image: image, margin: margin, isLegible: isLegible) }
     func updateUIView(_ view: ZoomScrollView, context: Context) {}
 }
 
 final class ZoomScrollView: UIScrollView, UIScrollViewDelegate {
     private let picture: UIImageView
     private let margin: CGFloat
+    private let isLegible: Bool
     private var fitted = CGSize.zero
 
-    init(image: CGImage, margin: CGFloat) {
-        self.margin = margin
+    init(image: CGImage, margin: CGFloat, isLegible: Bool) {
+        (self.margin, self.isLegible) = (margin, isLegible)
         picture = UIImageView(image: UIImage(cgImage: image))
         super.init(frame: .zero)
         delegate = self
@@ -88,12 +114,23 @@ final class ZoomScrollView: UIScrollView, UIScrollViewDelegate {
     override func layoutSubviews() {
         super.layoutSubviews()
         if bounds.size != fitted, bounds.width > 0, let size = picture.image?.size {
+            let before = fitted
             fitted = bounds.size
             let room = bounds.inset(by: safeAreaInsets).insetBy(dx: margin, dy: margin).size
             minimumZoomScale = min(room.width / size.width, room.height / size.height)
             // a long receipt is only legible at the full width or more
             maximumZoomScale = max(minimumZoomScale * 6, bounds.width / size.width * 3)
-            zoomScale = minimumZoomScale
+            if !isLegible {
+                zoomScale = minimumZoomScale
+            } else if before == .zero {
+                zoomScale = max(minimumZoomScale, bounds.width / size.width)
+                contentOffset = .zero
+            } else {
+                // the keyboard came or went: the same place stays in the middle
+                zoomScale = max(minimumZoomScale, zoomScale)
+                let last = max(0, contentSize.height - bounds.height)
+                contentOffset.y = min(last, max(0, contentOffset.y + (before.height - bounds.height) / 2))
+            }
         }
         centre()
     }

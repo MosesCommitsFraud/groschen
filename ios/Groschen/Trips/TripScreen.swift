@@ -116,9 +116,10 @@ private struct SumRow: View {
     var isResult = false
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 16) {
-            Text(label).foregroundStyle(isResult ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
-            Spacer(minLength: 0)
+        Beside {
+            Text(label)
+                .foregroundStyle(isResult ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+                .frame(maxWidth: .infinity, alignment: .leading)
             Text(value).monospacedDigit()
         }
         .fontWeight(isResult ? .semibold : .regular)

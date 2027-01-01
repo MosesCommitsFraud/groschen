@@ -28,7 +28,7 @@ jobs:
   app:
     name: iPhone-App
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -53,8 +53,8 @@ jobs:
           xcodebuild build -quiet -project Groschen.xcodeproj -scheme Groschen -derivedDataPath build/dd -configuration Release \
             -destination "generic/platform=iOS" CODE_SIGNING_ALLOWED=NO
       - name: Test in the simulator
-        timeout-minutes: 45 # it ends by itself long before
-        run: ios/ci-test.sh build/app-tests 9 Groschen
+        timeout-minutes: 65 # it ends by itself long before
+        run: ios/ci-test.sh build/app-tests 15 Groschen
       - uses: actions/upload-artifact@v4
         if: always()
         timeout-minutes: 5

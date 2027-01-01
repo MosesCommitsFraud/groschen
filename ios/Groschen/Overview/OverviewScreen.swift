@@ -42,7 +42,10 @@ struct OverviewScreen: View {
             }
         }
         .safeAreaBar(edge: .bottom) {
-            if capture.dictation.isActive { DictationBar(dictation: capture.dictation) } else { CaptureBar(search: $filters.search) }
+            if capture.dictation.isActive { DictationBar(dictation: capture.dictation) } else { SearchBar(search: $filters.search) }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if !capture.dictation.isActive { CaptureMenu() }
         }
     }
 }
@@ -120,8 +123,7 @@ private struct FailureRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Button("Verstanden") { store.core.dismiss(failure: failure.id) }
-                .buttonStyle(.borderless)
-                .fontWeight(.medium)
+                .buttonStyle(.word)
         }
         .font(.subheadline)
         .padding(14)
@@ -136,9 +138,8 @@ private struct MonthRows: View {
 
     var body: some View {
         Section {
-            HStack(alignment: .firstTextBaseline) {
-                Text(month.name)
-                Spacer()
+            Beside {
+                Text(month.name).frame(maxWidth: .infinity, alignment: .leading)
                 Text(month.total.euro).monospacedDigit()
             }
             .font(.headline)
@@ -169,6 +170,7 @@ struct ReceiptRowView: View {
 
     /// What is worth knowing besides the amount; an open receipt needs no word.
     private var state: (String, Color)? {
+        if row.toFill, row.status == .open { return ("Ausfüllen", .attention) }
         if row.unsent { return ("Nicht gesendet", .secondary) }
         return switch row.status {
         case .question: ("Rückfrage", .attention)

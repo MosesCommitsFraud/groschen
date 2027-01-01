@@ -60,7 +60,8 @@ final class PreviewTests: Walk {
 
         tap(plus)
         tap(app.buttons["Ohne Beleg"])
-        type("Parkuhr", into: field("Was war es?"))
+        type("Parkuhr\n", into: field("Was war es?"))
+        XCTAssert(app.keys["5"].waitForExistence(timeout: 5), "return does not lead to the amount")
         type("4,50", into: field("0,00 €"))
         snap("ohne-beleg")
         audit("Ohne Beleg")
@@ -97,7 +98,8 @@ final class PreviewTests: Walk {
         XCTAssert(thing("Seite des Belegs").waitForExistence(timeout: 15))
         snap("scan-seiten")
         audit("Scan, Seiten")
-        tap(app.buttons["Fertig"])
+        // the camera beneath has one too
+        tap(app.navigationBars.buttons["Fertig"])
         XCTAssert(app.navigationBars["Ausgaben"].waitForExistence(timeout: 30))
         snap("scan-uebernommen")
     }
@@ -151,9 +153,78 @@ final class PreviewTests: Walk {
         audit("Rückfrage")
         type("Anna Beispiel und zwei Gäste", into: field("Antwort"))
         snap("antwort")
+        isOneLine("Abendessen")
+        isOneLine("Gasthaus Zur Linde")
         tap(app.buttons["Antworten"])
         wait("it is answered") { !self.app.buttons["Antworten"].exists && self.thing(with: "zwei Gäste").exists }
         snap("beantwortet")
+        isOneLine("Abendessen")
+        isOneLine("Gasthaus Zur Linde")
+    }
+
+    /// A server without an AI: the picture is there, and somebody enters what it says.
+    func testFill() {
+        startPreview(["-noAI", "YES", "-samples", "taxi"])
+        XCTAssert(row("Neuer Beleg").waitForExistence(timeout: 5))
+        snap("liste")
+        XCTAssert(row("Neuer Beleg").label.contains("Ausfüllen"))
+
+        // a new one opens by itself
+        tap(app.buttons["Neue Ausgabe"])
+        tap(app.buttons["Foto"])
+        tap(app.buttons["Aufnehmen"])
+        XCTAssert(app.buttons.matching(NSPredicate(format: "label ENDSWITH 'ansehen'")).firstMatch.waitForExistence(timeout: 30))
+        tap(app.buttons["Fertig"])
+        let amount = field("Betrag")
+        XCTAssert(amount.waitForExistence(timeout: 40))
+        XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        XCTAssert(thing("Seite des Belegs").isHittable, "the picture is hidden")
+        snap("betrag")
+        app.typeText("23,50")
+        tap(app.buttons["Weiter"])
+        app.typeText("Taxi zum Kunden")
+        snap("was")
+        app.typeText("\n")
+        wait("the keyboard is gone") { !self.app.keyboards.firstMatch.exists }
+        snap("ohne-tastatur")
+        audit("Ausfüllen")
+        XCTAssertFalse(app.buttons["Nächster Beleg"].exists, "the date is missing")
+        tap(app.buttons["Heute"])
+        snap("fertig")
+
+        // then the one that was there before
+        tap(app.buttons["Nächster Beleg"])
+        XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertNotEqual(value(field("Betrag")), "23,50 €")
+        snap("naechster")
+        app.typeText("4")
+        tap(app.buttons["Weiter"])
+        app.typeText("Parken\n")
+        tap(app.buttons["Heute"])
+        tap(app.buttons["Fertig"])
+        XCTAssert(app.navigationBars["Ausgaben"].waitForExistence(timeout: 10))
+        XCTAssert(row("Taxi zum Kunden").exists)
+        XCTAssertFalse(thing(with: "Ausfüllen").exists)
+        snap("alles-ausgefuellt")
+    }
+
+    /// The same in the largest type: picture and amount have to fit above the keyboard.
+    func testFillLargest() {
+        startPreview(["-noAI", "YES"], largest: true)
+        tap(row("Neuer Beleg"))
+        XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        XCTAssert(field("Betrag").isHittable, "the amount is hidden")
+        snap("betrag")
+        app.typeText("4")
+        tap(app.buttons["Weiter"])
+        app.typeText("Parken\n")
+        snap("was")
+        // half a page moves by less than a whole one
+        for _ in 0..<8 where !app.buttons["Heute"].isHittable { drag(0.85, 0.72) }
+        snap("datum")
+        tap(app.buttons["Heute"])
+        XCTAssert(app.buttons["Fertig"].waitForExistence(timeout: 5))
+        snap("fertig")
     }
 
     func testPicture() {
@@ -228,7 +299,8 @@ final class PreviewTests: Walk {
     }
 
     func testConnect() {
-        startPreview()
+        // what a test puts there itself does not arrive
+        startPreview(["-clipboard", "GR1-KAPUTT"])
         tap(app.buttons["Einstellungen"])
         XCTAssert(thing("BUERO-PC").waitForExistence(timeout: 10))
         snap("einstellungen")
@@ -243,7 +315,6 @@ final class PreviewTests: Walk {
         snap("verbinden")
         audit("Verbinden")
 
-        UIPasteboard.general.string = "GR1-KAPUTT"
         tap(app.buttons["Code einfügen"])
         answerSystem(["Einsetzen erlauben", "Allow Paste"])
         let alert = app.alerts.firstMatch
@@ -285,9 +356,9 @@ final class PreviewTests: Walk {
         snap("nichts-verloren")
     }
 
-    /// The same way with the largest type and in the dark: everything has to be there and can be reached.
+    /// The same way with the largest type: everything has to be there and can be reached. Best run in the dark:
+    /// `ios/walk.py … --dark`.
     func testLargest() {
-        XCUIDevice.shared.appearance = .dark
         startPreview(largest: true)
         snap("uebersicht")
         audit("Übersicht")
@@ -311,6 +382,8 @@ final class PreviewTests: Walk {
         XCTAssert(app.buttons["Anlegen"].isHittable)
         tap(app.buttons["Abbrechen"])
 
+        // further down than one page
+        reach(row("Abendessen"))
         tap(row("Abendessen"))
         snap("beleg-oben")
         audit("Beleg")

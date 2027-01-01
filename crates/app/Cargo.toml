@@ -35,6 +35,7 @@ qrcode = { version = "0.14", default-features = false }
 
 [dev-dependencies]
 gpui-kit = { version = "=1.0.0", default-features = false, features = ["gpui-pre", "component", "x11", "web-threads", "test-support"] }
+groschen-samples.workspace = true
 resvg = { version = "0.49", default-features = false }
 
 [target.'cfg(windows)'.dependencies]
