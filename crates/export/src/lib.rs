@@ -9,6 +9,7 @@ mod pdf;
 mod sheet;
 mod zip;
 
+pub use book::PersonSum;
 pub use names::file_name;
 
 use groschen_model::{Lists, Person, Rate, Receipt, Trip};
@@ -97,6 +98,11 @@ pub enum ExportError {
 
 /// Asked before every receipt; false stops the export.
 pub type OnProgress<'a> = &'a mut dyn FnMut(Progress) -> bool;
+
+/// The sums of everything together, as they stand in the overview. To show before anything is written.
+pub fn total(selection: &Selection) -> PersonSum {
+    book::Book::new(selection).total()
+}
 
 /// Writes to `out` from its present position, which has to be the beginning.
 pub fn export<W: Write + Seek + Send>(kind: Kind, selection: &Selection, files: &dyn Files, out: &mut W, progress: OnProgress) -> Result<Report, ExportError> {

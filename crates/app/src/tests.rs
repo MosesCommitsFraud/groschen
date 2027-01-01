@@ -6,8 +6,9 @@ use crate::theme::{Choice, Tokens, install};
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{AnyWindowHandle, AppContext as _, Entity, TestAppContext, WindowAppearance, WindowBounds, WindowOptions, bounds, point, px, size};
 use groschen_client::link::proto::{DeviceKind, NewDevice};
-use groschen_client::{Client, Config, Observer};
-use groschen_model::{Field, Status};
+use groschen_client::{Client, Config, Observer, Standing, State};
+use groschen_model::rules::{Found, take};
+use groschen_model::{Change, Field, Mark, Source, Status};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -296,4 +297,49 @@ async fn what_is_typed_becomes_a_receipt(cx: &mut TestAppContext) {
     assert!(a.read(cx, |d| d.compose.is_some()));
     a.keys(cx, &["=Parken 4 Euro", &main("enter")]);
     assert!(a.read(cx, |d| d.compose.is_none() && d.state.receipts.len() == n + 1 && d.open_receipt().unwrap().spoken == "Parken 4 Euro"));
+}
+
+#[gpui_kit::test]
+async fn another_code_does_not_silently_delete_what_was_not_sent(cx: &mut TestAppContext) {
+    let a = open(cx, false).await;
+    let blocked = State { standing: Standing::Blocked, unsent: ["x".to_string()].into(), ..Default::default() };
+    a.desk.update(cx, |d, _| (d.state, d.posed) = (Arc::new(blocked), true));
+    cx.update_window(a.window, |_, w, cx| a.desk.update(cx, |d, cx| d.other_code(w, cx))).unwrap();
+    assert!(a.read(cx, |d| d.dialog.is_some()));
+    a.keys(cx, &["escape"]);
+    assert!(a.read(cx, |d| d.dialog.is_none() && d.state.unsent.len() == 1));
+}
+
+/// The result of reading arrives while somebody is at it.
+#[gpui_kit::test]
+async fn what_is_typed_while_a_receipt_is_read_stays(cx: &mut TestAppContext) {
+    let a = open(cx, false).await;
+    cx.update_window(a.window, |_, w, _| w.activate_window()).unwrap();
+    let id = a.read(cx, |d| d.state.receipts.iter().find(|r| r.status == Status::Reading).unwrap().id.clone());
+    cx.update_window(a.window, |_, w, cx| {
+        a.desk.update(cx, |d, cx| {
+            d.open(Some(id.clone()), w, cx);
+            w.focus(&d.list_focus, cx);
+        })
+    })
+    .unwrap();
+    // the amount is taken over, past the currency the description is still being typed
+    a.keys(cx, &["enter", "=4,2", "tab", "tab", "=Kaff"]);
+    let read = |v: Change| (v, Mark { source: Source::Ai, ..Default::default() });
+    let found = Found { values: vec![read(Change::Gross(Some(999))), read(Change::What("Tee".into())), read(Change::Merchant("Backstube".into()))], ..Default::default() };
+    cx.update_window(a.window, |_, w, cx| {
+        a.desk.update(cx, |d, cx| {
+            let mut s = (*d.state).clone();
+            let r = s.receipts.iter_mut().find(|r| r.id == id).unwrap();
+            *r = take(r, &found, 9, &s.lists).0;
+            (d.state, d.posed) = (Arc::new(s), true);
+            d.fill_form(w, cx);
+        })
+    })
+    .unwrap();
+    let text = |cx: &mut TestAppContext, f: Field| cx.update(|cx| a.desk.read(cx).form.inputs[&f].read(cx).value().to_string());
+    assert_eq!([Field::Gross, Field::What, Field::Merchant].map(|f| text(cx, f)), ["4,20", "Kaff", "Backstube"]);
+    a.keys(cx, &["=ee", "tab"]);
+    let r = a.read(cx, |d| d.client.state().receipt(&id).unwrap().clone());
+    assert_eq!((r.fields.gross, r.fields.what.as_str(), r.marks[&Field::What].source), (Some(420), "Kaffee", Source::Person));
 }
