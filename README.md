@@ -4,7 +4,7 @@
 
 Spesen per Foto. Beleg aufnehmen oder Datei teilen, die eigene KI liest ihn aus, die Buchhaltung sieht alles auf einen Blick.
 
-> **In Entwicklung.** Es gibt noch nichts zu installieren. Was entsteht und in welcher Reihenfolge, steht im [Konzept](docs/KONZEPT.md).
+> **In Entwicklung.** Es gibt noch nichts zu installieren. Was entsteht und in welcher Reihenfolge, steht im [Plan](docs/PLAN.md).
 
 ## Was es wird
 
