@@ -32,7 +32,7 @@ Interne Tester (bis 100, im Team) brauchen keine Prüfung durch Apple, externe s
 
 ## Vorher auf einem echten iPhone ausprobieren
 
-Der Simulator hat weder Kamera noch Mikrofon.
+`ios/install.sh` bringt die App ohne TestFlight auf ein angeschlossenes iPhone. Der Simulator hat weder Kamera noch Mikrofon.
 
 - [ ] Kassenbon, A4-Rechnung und ein Beleg, der länger als das Bild ist: wird er gefunden, löst es von selbst aus, ist der Text scharf?
 - [ ] Wenig Licht (Lampe geht an), glänzendes Papier (Hinweis), dunkler und heller Tisch

@@ -15,7 +15,7 @@ Die Verwaltung öffnet sich mit dem Werkzeug `groschen_admin`. Dort steht der Fi
 | `AI_CA_CERT` | Zertifikat der eigenen ausstellenden Stelle als PEM-Text, für KI und Sicherung |
 | `DICTATION_BASE_URL` | Sprachmodell (`/v1/audio/transcriptions`). Leer = kein Diktat |
 | `DICTATION_MODEL`, `DICTATION_API_KEY` | Wie bei der KI |
-| `RELAY_URL` | Eigenes Relay. Leer = öffentliche iroh-Relays, `off` = nur im selben Netz |
+| `RELAY_URL` | Eigenes Relay. Leer = öffentliche iroh-Relays, `off` = nur im selben Netz, der Container braucht dann das Netz des Hosts (`--network host`) |
 | `READING_AT_ONCE` | So viele Belege werden gleichzeitig gelesen. Leer = 1 |
 | `EXCHANGE_RATES` | `off` = keine Wechselkurse der Europäischen Zentralbank abrufen |
 | `GROSCHEN_ADMIN_TOOLS` | `off` blendet die Verwaltung aus |
@@ -24,10 +24,10 @@ Die Verwaltung öffnet sich mit dem Werkzeug `groschen_admin`. Dort steht der Fi
 
 ## Sicherung zurückspielen
 
-Der Server darf dabei nicht laufen, und die `BACKUP_`-Einstellungen müssen gesetzt sein:
+Der Server darf dabei nicht laufen, und die `BACKUP_`-Einstellungen müssen in der Shell gesetzt sein, die den Befehl startet. Das Volume heißt beim Plugin `groschen`, mit Compose `<Ordner>_data`:
 
 ```
-docker run --rm -v groschen:/data -e BACKUP_KIND -e BACKUP_URL -e BACKUP_USER -e BACKUP_SECRET ghcr.io/mosescommitsfraud/groschen:<version> restore
+docker run --rm -v groschen:/data -e BACKUP_KIND -e BACKUP_URL -e BACKUP_USER -e BACKUP_SECRET -e BACKUP_BUCKET -e BACKUP_REGION -e BACKUP_FOLDER -e AI_CA_CERT ghcr.io/mosescommitsfraud/groschen:<version> restore
 ```
 
 Ohne Datum kommt der neueste Stand zurück. Liegen schon Daten da, legt `--replace` sie beiseite. Die Geräte verbinden sich danach von selbst wieder.

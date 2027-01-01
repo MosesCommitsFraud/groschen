@@ -32,7 +32,7 @@ Internal testers (up to 100, within the team) need no review by Apple, external 
 
 ## Try on a real iPhone first
 
-The simulator has neither a camera nor a microphone.
+`ios/install.sh` puts the app on a connected iPhone without TestFlight. The simulator has neither a camera nor a microphone.
 
 - [ ] Till receipt, A4 invoice and a receipt longer than the picture: is it found, does it trigger by itself, is the text sharp?
 - [ ] Low light (the lamp comes on), glossy paper (hint), dark and light table

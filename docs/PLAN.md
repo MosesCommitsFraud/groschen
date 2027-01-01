@@ -229,7 +229,7 @@ TestFlight and App Store, paid services, changes to other projects, rewriting th
 - iPhone: The CI builds the app and runs its tests in the simulator. Operating it with a finger runs on your own Mac: `ios/walk.py "iPhone 18 Pro" <folder>`, dark with `--dark`. Run it after every change to the interface and look at the pictures. On GitHub's machines (`iphone-bedienung.yml`) it never got through, they are too small for it.
 - `crates/whole` checks the whole path: capture a receipt without a network, read, check, export, reimburse.
 - What the CI cannot show (Windows Hello, dragging from Outlook, microphone) goes as a short list into `docs/WINDOWS-TEST.md` and `docs/WINDOWS-TEST.de.md`.
-- Testing uses generated receipts and a mock AI. With a real AI only if credentials are in `.env.local`.
+- Testing uses generated receipts and a mock AI. The machine used for development cannot reach the real AI, and it is not supposed to: only the server has access to the AI. It gets that access in the settings of the plugin, the devices are paired with the code from the admin page. So a real AI is only tested after installation; the tool `groschen_status` says whether it answers.
 
 ### Disk space
 
@@ -240,15 +240,13 @@ TestFlight and App Store, paid services, changes to other projects, rewriting th
 
 None of this holds up the start.
 
-- [ ] Enter credentials for the AI in `.env.local` (`AI_BASE_URL`, `AI_API_KEY`). Without them, reading has never run with a real model.
-- [ ] Put a few real receipts into `testbelege/` and try them with `cargo run -p groschen-reading --example try -- <file>`.
+- [ ] Install the plugin on your own platform, enter the address of the AI in its settings and pair a device with the code from the admin page: [guide](GUIDE.md). Then capture a few real receipts. Reading has never run with a real model so far, and the admin page has only been tested in a mock environment.
 - [x] The server image on GitHub is publicly available.
 - [ ] Go through `docs/WINDOWS-TEST.md` on a real Windows PC.
-- [ ] Create `ios/Config/Local.xcconfig` with team and bundle ID and go through the list in `docs/TESTFLIGHT.md` on a real iPhone. Upload by hand only.
+- [ ] Create `ios/Config/Local.xcconfig` with team and bundle ID, put the app on your own iPhone with `ios/install.sh` and go through the list in `docs/TESTFLIGHT.md`. TestFlight comes last, uploading is done by hand only.
 - [x] Try operating the iPhone app in the simulator on your own Mac.
 - [ ] Decide whether installer and Mac app should be signed. That costs money every year; without it Windows warns during installation.
 - [ ] Have a tax professional look at a sample statement with a trip, and open the Excel file once in real Excel.
-- [ ] Install the plugin on your own platform and open the admin page once. So far it has only been tested in a mock environment.
 - [ ] Enter a target for the nightly backup on the admin page. Until then nothing is backed up.
 - [ ] Decide whether the desktop app should ship a typeface of its own (such as Inter, freely licensed). At the moment it uses the system one, Segoe UI Variable on Windows.
 - [ ] Decide whether the German commit messages on `main` are rewritten in English after the fact. That rewrites history, changes every commit ID and needs a forced push; open branches would have to be moved afterwards.

@@ -13,7 +13,7 @@ The app is in German. Its labels are quoted here as they appear on screen.
 - [ ] A link `groschen:GR1-…` opens the app with the code.
 
 ## Window
-- [ ] The window can be dragged by the bars at the top: above the sidebar, next to the file name, next to the receipt's status. A double click there maximizes. “Mehr” sits to the left of the window buttons and stays reachable, the cross that closes the receipt is at the left end of the bar.
+- [ ] The window can be dragged by the bars at the top: above the sidebar, next to the file name, next to the receipt's status. Nothing further down drags it: in a narrow window only the bar with the page menu does. A double click there maximizes. “Mehr” sits to the left of the window buttons and stays reachable, the cross that closes the receipt is at the left end of the bar.
 - [ ] Hovering over “Maximize” shows the snap layouts (Windows 11), Win+arrow keys and dragging to the edge work.
 - [ ] Two screens with different scaling: type stays sharp when the window is moved.
 - [ ] Switch Windows between light and dark, the app follows at once.

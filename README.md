@@ -8,7 +8,15 @@ Expenses by photo. Take a picture of a receipt or share a file, your own AI read
 
 ![Groschen on Windows: list, receipt image and fields side by side](docs/bilder/windows.png)
 
-> **Pre-release.** Tested with made-up receipts, not yet in daily use. Installation and first steps are in the [guide](docs/GUIDE.md), the current state is in the [plan](docs/PLAN.md). The apps themselves are in German only.
+> **Pre-release.** Tested with made-up receipts, not yet in daily use. The current state is in the [plan](docs/PLAN.md). The apps themselves are in German only.
+
+## Installing
+
+1. **Server:** add this repository as a source in a platform for Agent Plugins and install “Groschen”, or start the container with Docker Compose. This is where you enter your own AI.
+2. **Code:** the plugin's admin page shows the company code.
+3. **Apps:** download the [installer for Windows](https://github.com/MosesCommitsFraud/groschen/releases), put the iPhone app on your own device with `ios/install.sh`, enter the code.
+
+The individual steps are in the [guide](docs/GUIDE.md).
 
 ## What it does
 

@@ -229,7 +229,7 @@ TestFlight und App Store, kostenpflichtige Dienste, Änderungen an anderen Proje
 - iPhone: Die CI baut die App und lässt ihre Tests im Simulator laufen. Die Bedienung mit dem Finger läuft auf dem eigenen Mac: `ios/walk.py "iPhone 18 Pro" <Ordner>`, mit `--dark` dunkel. Nach jeder Änderung an der Oberfläche laufen lassen und die Bilder ansehen. Auf den Rechnern von GitHub (`iphone-bedienung.yml`) kam sie nie durch, sie sind dafür zu klein.
 - `crates/whole` prüft die ganze Strecke: Beleg ohne Netz erfassen, lesen, prüfen, exportieren, erstatten.
 - Was die CI nicht zeigen kann (Windows Hello, Ziehen aus Outlook, Mikrofon), kommt als kurze Liste in `docs/WINDOWS-TEST.md` und `docs/WINDOWS-TEST.de.md`.
-- Getestet wird mit erzeugten Belegen und einer nachgebauten KI. Mit echter KI nur, wenn ein Zugang in `.env.local` steht.
+- Getestet wird mit erzeugten Belegen und einer nachgebauten KI. Der Rechner, auf dem entwickelt wird, erreicht die echte KI nicht, und das soll er auch nicht: Den Zugang zur KI hat allein der Server. Er bekommt ihn in den Einstellungen des Plugins, die Geräte koppeln sich mit dem Code von der Verwaltungsseite. Mit echter KI wird deshalb erst nach der Installation geprüft, das Werkzeug `groschen_status` sagt, ob sie antwortet.
 
 ### Speicherplatz
 
@@ -240,15 +240,13 @@ TestFlight und App Store, kostenpflichtige Dienste, Änderungen an anderen Proje
 
 Nichts davon hält den Start auf.
 
-- [ ] Zugang zur KI in `.env.local` eintragen (`AI_BASE_URL`, `AI_API_KEY`). Ohne ihn ist das Auslesen nie mit einem echten Modell gelaufen.
-- [ ] Einige echte Belege in `testbelege/` legen und mit `cargo run -p groschen-reading --example try -- <Datei>` ausprobieren.
+- [ ] Plugin auf der eigenen Plattform installieren, in seinen Einstellungen die Adresse der KI eintragen und mit dem Code von der Verwaltungsseite ein Gerät koppeln: [Kurzanleitung](GUIDE.de.md). Dann einige echte Belege aufnehmen. Mit einem echten Modell ist das Auslesen bisher nie gelaufen, und die Verwaltungsseite ist nur in einer nachgebauten Umgebung getestet.
 - [x] Das Server-Image auf GitHub ist öffentlich abrufbar.
 - [ ] `docs/WINDOWS-TEST.de.md` auf einem echten Windows-PC durchgehen.
-- [ ] `ios/Config/Local.xcconfig` mit Team und Bundle-ID anlegen und die Liste in `docs/TESTFLIGHT.de.md` auf einem echten iPhone durchgehen. Hochladen nur von Hand.
+- [ ] `ios/Config/Local.xcconfig` mit Team und Bundle-ID anlegen, die App mit `ios/install.sh` auf das eigene iPhone bringen und die Liste in `docs/TESTFLIGHT.de.md` durchgehen. TestFlight kommt zuletzt, hochgeladen wird nur von Hand.
 - [x] Bedienung der iPhone-App im Simulator auf dem eigenen Mac ausprobieren.
 - [ ] Entscheiden, ob Installer und Mac-App signiert werden sollen. Das kostet jährlich; ohne warnt Windows bei der Installation.
 - [ ] Eine Musterabrechnung mit Reise von einer Steuerfachkraft ansehen lassen, und die Excel-Datei einmal in echtem Excel öffnen.
-- [ ] Plugin auf der eigenen Plattform installieren und die Verwaltungsseite einmal öffnen. Getestet ist sie bisher nur in einer nachgebauten Umgebung.
 - [ ] Ziel für die nächtliche Sicherung auf der Verwaltungsseite eintragen. Bis dahin wird nichts gesichert.
 - [ ] Entscheiden, ob die Desktop-App eine eigene Schrift mitbringen soll (etwa Inter, frei lizenziert). Zurzeit nimmt sie die des Systems, unter Windows Segoe UI Variable.
 - [ ] Entscheiden, ob die deutschen Commit-Texte auf `main` nachträglich ins Englische umgeschrieben werden. Das schreibt die Historie um, ändert alle Commit-IDs und braucht einen erzwungenen Push; offene Branches müssten danach umgezogen werden.

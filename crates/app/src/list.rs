@@ -383,7 +383,7 @@ impl Desk {
             .items_center()
             .gap(px(4.))
             .pl(px(EDGE))
-            .pr(px(EDGE - 7. + if self.open.is_none() { self.cap } else { 0. }))
+            .pr(px(EDGE - 7. + if self.open_receipt().is_none() { self.cap } else { 0. }))
             .border_b_1()
             .border_color(t.line)
             .child(

@@ -2,13 +2,32 @@
 
 [Deutsch](GUIDE.de.md)
 
-In this order: start the server, make the first person an admin, hand out the company code.
+In this order: install the plugin, get the code from the admin page, install the apps and pair them with the code.
+
+The apps need neither an address nor credentials for the AI. They only know the code. Only the server talks to the AI, and it runs where it can reach it.
 
 The apps and the admin page are in German. Their labels are quoted here as they appear on screen.
 
 ## Server
 
 The server runs as a container and needs 512 MB of memory. No open port is required, outgoing HTTPS is enough.
+
+**As an Agent Plugin:**
+
+1. Add this repository as a plugin source in your platform: `https://github.com/MosesCommitsFraud/groschen`.
+2. Install “Groschen”.
+3. Enter `AI_BASE_URL`, the address of the AI as the container reaches it. There, `localhost` means the container itself. The plugin expects its settings as environment variables of the MCP server; where the platform asks for them is up to the platform. Everything else can stay empty, this one too: receipts are then filled in by hand. All settings are listed in the [plugin's description](../plugins/groschen/README.md).
+4. The tool `groschen_status` says whether server, AI and speech model answer. `groschen_admin` opens the admin page. The company code is there under “Personen” at the very bottom, behind “Anzeigen”.
+
+The platform has to keep the container running all the time, not only during a chat: the devices connect to it, not to the platform. If it only knows MCP servers, enter the command from [`mcp.json`](../plugins/groschen/mcp.json) by hand, with the address right in it: `-e AI_BASE_URL=http://…`.
+
+If the platform does not show pages following the MCP Apps standard, everything also works with commands. The server must have run once before:
+
+```bash
+docker run --rm -v groschen:/data ghcr.io/mosescommitsfraud/groschen:<version> company-code
+```
+
+`accept <name>`, `admin <name>` and `people` work the same way.
 
 **With Docker Compose:** copy [`compose.example.yml`](../crates/server/compose.example.yml) to `compose.yml`, enter the address of your AI, start it.
 
@@ -20,16 +39,12 @@ docker compose up -d
 docker compose exec server /usr/local/bin/groschen-server check
 ```
 
-`check` queries the AI and the speech model once and says what is missing.
-
-**As an Agent Plugin:** add this repository as a source and install “Groschen”. The admin page opens with the tool `groschen_admin`. The server has to run all the time, not only during a chat.
-
-All settings are listed in the [plugin's description](../plugins/groschen/README.md).
+`check` queries the AI and the speech model once and says what is missing. There is no admin page with Compose: `docker compose exec server /usr/local/bin/groschen-server company-code` shows the code, and the backup is set up with the `BACKUP_` settings.
 
 ### First person
 
 1. Show the company code: on the admin page under “Personen”, or with `groschen-server company-code`.
-2. Enter the code in one of the apps or scan it with the iPhone, together with your own name.
+2. Enter the code in the desktop app, or scan it or paste it from the clipboard on the iPhone, together with your own name.
 3. Confirm the person and make them an admin: on the admin page, or with `groschen-server accept <name>` and `groschen-server admin <name>`.
 
 An admin can also accept everyone else in the desktop app under “Personen”. Only the server hands out admin rights.
@@ -48,11 +63,34 @@ Restoring: see the [plugin's description](../plugins/groschen/README.md#restorin
 2. The installer is not signed, so Windows warns: “More info”, then “Run anyway”.
 3. Enter the company code and your name. As soon as an admin has confirmed you, it carries on by itself.
 
-This is how receipts get in: drag files or Outlook attachments into the window, paste with Ctrl+V, pick them with “Beleg”, or dictate.
+This is how receipts get in: drag files or Outlook attachments into the window, paste with Ctrl+V, pick them with “Neuer Beleg” (Ctrl+N), or dictate.
+
+## Mac
+
+Not available for download yet. From the repository, with [Rust](https://rustup.rs): `scripts/mac-app.sh` builds `Groschen.app` and a disk image into `target/mac`, for this Mac's processor. The app is signed for this computer only; on another Mac it has to be allowed once in System Settings.
 
 ## iPhone
 
-The app is not in the App Store yet. How to build it and prepare it for TestFlight is described in [`TESTFLIGHT.md`](TESTFLIGHT.md).
+The app is not in the App Store yet. Until then it gets onto your own iPhone (iOS 26.1 or later) from a Mac.
+
+The Mac needs Xcode with your own Apple account (Xcode, Settings, Accounts), [Rust](https://rustup.rs) and XcodeGen:
+
+```bash
+rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+```
+
+```bash
+brew install xcodegen
+```
+
+1. Copy `ios/Config/Local.example.xcconfig` to `Local.xcconfig` and enter your own team and a bundle ID of your own. The team ID has ten characters; with a paid account it is listed in the developer account under “Membership”.
+2. Connect the iPhone and unlock it. Developer Mode has to be on (Settings, Privacy & Security).
+3. `ios/install.sh` builds the app, installs it and starts it. With several iPhones, add the name; `ios/install.sh --list` shows them.
+4. Scan the company code or paste it from the clipboard, together with your name.
+
+This path has not been tried on a real iPhone yet. With a free Apple account an app runs for seven days, then run `ios/install.sh` again, and on the first start the developer has to be trusted on the iPhone (Settings, General, VPN & Device Management). Whether a free account may create everything the app needs (a shared group for app, share extension and widget) has not been checked. A bundle ID that one team has registered is taken for every other team: use the same team for TestFlight later, or a different ID.
+
+TestFlight comes after that: [`TESTFLIGHT.md`](TESTFLIGHT.md).
 
 The plus button offers photo, file and dictation. From Mail, Files and other apps, receipts reach Groschen through “Share”, even without a connection.
 

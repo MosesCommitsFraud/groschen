@@ -421,7 +421,7 @@ impl Desk {
             .min_w_0()
             .bg(t.surface)
             .child(
-                div().flex().h(px(BAR)).flex_shrink_0().items_center().pl(px(EDGE)).pr(px(EDGE - 7. + if alone { self.cap } else { 0. })).border_b_1().border_color(t.line).child(div().flex_1().h_full().flex().items_center().drag().text_color(t.muted).child(if n == 1 { "1 Reise".to_string() } else { format!("{n} Reisen") })).child(button("new-trip", Kind::Quiet, cx).px(px(7.)).child(icon("plus").size(px(14.))).child("Neue Reise").on_click(cx.listener(|this, _, w, cx| this.new_trip(w, cx)))),
+                div().flex().h(px(BAR)).flex_shrink_0().items_center().pl(px(EDGE)).pr(px(EDGE - 7. + if alone { self.cap } else { 0. })).border_b_1().border_color(t.line).child(div().flex_1().h_full().flex().items_center().drag_if(self.side_w > 0.).text_color(t.muted).child(if n == 1 { "1 Reise".to_string() } else { format!("{n} Reisen") })).child(button("new-trip", Kind::Quiet, cx).px(px(7.)).child(icon("plus").size(px(14.))).child("Neue Reise").on_click(cx.listener(|this, _, w, cx| this.new_trip(w, cx)))),
             )
             .child(if n == 0 {
                 div().flex_1().flex().flex_col().items_center().justify_center().gap(px(12.)).text_color(t.muted).child("Noch keine Reise.").child(button("first-trip", Kind::Primary, cx).child("Neue Reise").on_click(cx.listener(|this, _, w, cx| this.new_trip(w, cx)))).into_any_element()
@@ -440,7 +440,7 @@ impl Desk {
         let (day, key) = (matches!(f, Typed::StartDay | Typed::EndDay), SharedString::from(format!("trip-{f:?}")));
         d.child(field_shell(key.clone(), on, false, cx).relative().child(self.anchor(key.clone())).child(div().flex_1().min_w_0().digits().child(input(i).appearance(false).px_0().body().aria_label(label))).when(day, |d| {
             let now = if f == Typed::StartDay { trip.start } else { trip.end }.date();
-            d.child(reveal(div().id("calendar").role(Role::Button).aria_label("Kalender").occlude().cursor_pointer().text_color(cx.look().muted).child(icon("calendar-blank")), on).on_click(cx.listener(move |this, _, w, cx| {
+            d.child(reveal(div().id("calendar").role(Role::Button).aria_label("Kalender").occlude().cursor_pointer().text_color(cx.look().muted).child(icon("calendar-blank")), on || self.popup.as_ref().is_some_and(|p| p.key == key)).on_click(cx.listener(move |this, _, w, cx| {
                 this.pick_date(key.clone(), Some(now), move |this, day, w, cx| {
                     let i = this.trips.inputs[&f].clone();
                     i.update(cx, |i, cx| i.set_value(format::date(day), w, cx));
@@ -495,7 +495,7 @@ impl Desk {
             .border_color(t.line)
             .children(first.map(|b| b.ml(px(-7.))))
             .child(dot(color))
-            .child(div().flex_1().h_full().flex().items_center().drag().strong().child(standing))
+            .child(div().flex_1().h_full().flex().items_center().drag_if(self.side_w > 0.).strong().child(standing))
             .child(icon_button("trip-more", "dots-three", "Mehr", cx).relative().child(self.anchor("trip-more")).on_click(cx.listener(|this, _, w, cx| this.open_trip_more(w, cx))))
             .children(last);
         let group = || div().flex().flex_col().gap(px(2.)).px(px(EDGE)).py(px(12.));
@@ -748,7 +748,7 @@ fn sums(s: &Settlement, cx: &App) -> Div {
 
 /// A control with its name before it.
 pub fn labelled(label: &'static str, control: impl IntoElement, cx: &App) -> Div {
-    div().flex().child(div().w(px(LABEL)).flex_shrink_0().h(px(30.)).flex().items_center().text_color(cx.look().muted).child(label)).child(div().flex_1().min_w_0().child(control))
+    div().flex().child(div().w(px(LABEL)).flex_shrink_0().h(px(CONTROL)).flex().items_center().text_color(cx.look().muted).child(label)).child(div().flex_1().min_w_0().child(control))
 }
 
 #[cfg(test)]

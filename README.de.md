@@ -8,7 +8,15 @@ Spesen per Foto. Beleg aufnehmen oder Datei teilen, die eigene KI liest ihn aus,
 
 ![Groschen unter Windows: Liste, Belegbild und Felder nebeneinander](docs/bilder/windows.png)
 
-> **Vorabversion.** Mit erfundenen Belegen getestet, im Alltag noch nicht. Installation und erste Schritte stehen in der [Kurzanleitung](docs/GUIDE.de.md), der Stand im [Plan](docs/PLAN.de.md).
+> **Vorabversion.** Mit erfundenen Belegen getestet, im Alltag noch nicht. Der Stand steht im [Plan](docs/PLAN.de.md).
+
+## Installieren
+
+1. **Server:** dieses Repository in einer Plattform für Agent Plugins als Quelle eintragen und „Groschen“ installieren, oder den Container mit Docker Compose starten. Dort wird die eigene KI eingetragen.
+2. **Code:** Die Verwaltungsseite des Plugins zeigt den Firmencode.
+3. **Apps:** den [Installer für Windows](https://github.com/MosesCommitsFraud/groschen/releases) laden, die iPhone-App mit `ios/install.sh` aufs eigene Gerät bringen, Code eingeben.
+
+Die einzelnen Schritte stehen in der [Kurzanleitung](docs/GUIDE.de.md).
 
 ## Was es kann
 
