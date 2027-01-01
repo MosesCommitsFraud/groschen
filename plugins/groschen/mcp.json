@@ -48,7 +48,7 @@
         "BACKUP_USER",
         "-e",
         "BACKUP_SECRET",
-        "ghcr.io/mosescommitsfraud/groschen:0.1.5",
+        "ghcr.io/mosescommitsfraud/groschen:0.1.14",
         "mcp"
       ]
     }
