@@ -5,6 +5,8 @@ import XCTest
 final class PreviewTests: Walk {
     private var sum: XCUIElement { thing(with: "noch offen") }
     private func row(_ title: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch }
+    /// On the pad.
+    private func enter(_ amount: String) { for c in amount { tap(app.buttons[c == "," ? "Komma" : String(c)]) } }
     private func back() { tap(app.navigationBars.buttons.element(boundBy: 0)) }
 
     func testOverview() {
@@ -60,15 +62,20 @@ final class PreviewTests: Walk {
 
         tap(plus)
         tap(app.buttons["Ohne Beleg"])
-        type("Parkuhr\n", into: field("Was war es?"))
-        XCTAssert(app.keys["5"].waitForExistence(timeout: 5), "return does not lead to the amount")
-        type("4,50", into: field("0,00 €"))
-        snap("ohne-beleg")
-        audit("Ohne Beleg")
-        tap(app.buttons["Anlegen"])
-        XCTAssert(app.navigationBars["Beleg"].waitForExistence(timeout: 10))
+        XCTAssert(app.buttons["Weiter"].waitForExistence(timeout: 10) && !app.buttons["Weiter"].isEnabled)
+        enter("4,505")
+        tap(app.buttons["Parken und Maut"])
+        snap("betrag")
+        audit("Betrag")
+        tap(app.buttons["Weiter"])
+        XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        app.typeText("Parkuhr\n")
+        wait("the keyboard is gone") { !self.app.keyboards.firstMatch.exists }
+        snap("was")
+        audit("Was")
+        tap(app.buttons["Fertig"])
+        XCTAssert(app.navigationBars["Ausgaben"].waitForExistence(timeout: 10))
         snap("angelegt")
-        back()
         wait("it is in the sum") { self.sum.label.contains("633,21") }
 
         tap(plus)
@@ -114,10 +121,13 @@ final class PreviewTests: Walk {
         tap(right)
         wait("the doubt is gone") { !right.exists }
 
-        type("80", into: field("Betrag"))
+        reach(app.buttons["Betrag"])
+        tap(app.buttons["Betrag"])
+        // the first digit takes the place of what was there
+        enter("80")
         snap("betrag")
         tap(app.buttons["Fertig"])
-        wait("the new amount") { self.value(self.field("Betrag")).contains("80,00") }
+        wait("the new amount") { self.value(self.app.buttons["Betrag"]).contains("80,00") }
 
         tap(app.buttons["Datum"])
         snap("kalender")
@@ -153,13 +163,15 @@ final class PreviewTests: Walk {
         audit("Rückfrage")
         type("Anna Beispiel und zwei Gäste", into: field("Antwort"))
         snap("antwort")
-        isOneLine("Abendessen")
-        isOneLine("Gasthaus Zur Linde")
         tap(app.buttons["Antworten"])
         wait("it is answered") { !self.app.buttons["Antworten"].exists && self.thing(with: "zwei Gäste").exists }
         snap("beantwortet")
-        isOneLine("Abendessen")
-        isOneLine("Gasthaus Zur Linde")
+
+        tap(app.buttons["Teilnehmer"])
+        XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        app.typeText("Anna Beispiel\n")
+        wait("the field is filled in") { self.value(self.app.buttons["Teilnehmer"]) == "Anna Beispiel" }
+        snap("teilnehmer")
     }
 
     /// A server without an AI: the picture is there, and somebody enters what it says.
@@ -175,30 +187,29 @@ final class PreviewTests: Walk {
         tap(app.buttons["Aufnehmen"])
         XCTAssert(app.buttons.matching(NSPredicate(format: "label ENDSWITH 'ansehen'")).firstMatch.waitForExistence(timeout: 30))
         tap(app.buttons["Fertig"])
-        let amount = field("Betrag")
-        XCTAssert(amount.waitForExistence(timeout: 40))
-        XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        XCTAssert(app.buttons["Weiter"].waitForExistence(timeout: 40))
         XCTAssert(thing("Seite des Belegs").isHittable, "the picture is hidden")
+        enter("23,50")
         snap("betrag")
-        app.typeText("23,50")
+        audit("Ausfüllen")
         tap(app.buttons["Weiter"])
+        XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 10))
         app.typeText("Taxi zum Kunden")
         snap("was")
         app.typeText("\n")
         wait("the keyboard is gone") { !self.app.keyboards.firstMatch.exists }
-        snap("ohne-tastatur")
-        audit("Ausfüllen")
-        XCTAssertFalse(app.buttons["Nächster Beleg"].exists, "the date is missing")
+        XCTAssertFalse(app.buttons["Nächster Beleg"].isEnabled, "the date is missing")
         tap(app.buttons["Heute"])
         snap("fertig")
 
         // then the one that was there before
         tap(app.buttons["Nächster Beleg"])
-        XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 10))
-        XCTAssertNotEqual(value(field("Betrag")), "23,50 €")
+        XCTAssert(app.buttons["Weiter"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Weiter"].isEnabled, "the amount of the last one is still there")
         snap("naechster")
-        app.typeText("4")
+        enter("4")
         tap(app.buttons["Weiter"])
+        XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 10))
         app.typeText("Parken\n")
         tap(app.buttons["Heute"])
         tap(app.buttons["Fertig"])
@@ -208,22 +219,20 @@ final class PreviewTests: Walk {
         snap("alles-ausgefuellt")
     }
 
-    /// The same in the largest type: picture and amount have to fit above the keyboard.
+    /// The same in the largest type: everything has to fit on one page.
     func testFillLargest() {
         startPreview(["-noAI", "YES"], largest: true)
         tap(row("Neuer Beleg"))
-        XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 10))
-        XCTAssert(field("Betrag").isHittable, "the amount is hidden")
+        XCTAssert(app.buttons["Weiter"].waitForExistence(timeout: 10))
+        XCTAssert(app.buttons["Weiter"].isHittable && app.buttons["0"].isHittable, "the pad does not fit")
+        enter("4")
         snap("betrag")
-        app.typeText("4")
         tap(app.buttons["Weiter"])
+        XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 10))
         app.typeText("Parken\n")
         snap("was")
-        // half a page moves by less than a whole one
-        for _ in 0..<8 where !app.buttons["Heute"].isHittable { drag(0.85, 0.72) }
-        snap("datum")
         tap(app.buttons["Heute"])
-        XCTAssert(app.buttons["Fertig"].waitForExistence(timeout: 5))
+        XCTAssert(app.buttons["Fertig"].isHittable)
         snap("fertig")
     }
 
@@ -284,9 +293,10 @@ final class PreviewTests: Walk {
         snap("mittagessen")
 
         // two days over one night
-        tap(app.buttons["Ende, Tag"])
+        tap(app.buttons["Ende"])
         snap("kalender")
         tap(app.datePickers.buttons.matching(NSPredicate(format: "label CONTAINS '14'")).firstMatch)
+        tap(app.buttons["Fertig"])
         let without = app.switches["Ohne Übernachtung"]
         XCTAssert(without.waitForExistence(timeout: 10))
         reach(without)
@@ -375,11 +385,11 @@ final class PreviewTests: Walk {
         snap("menue")
         audit("Plus-Menü")
         tap(app.buttons["Ohne Beleg"])
-        type("Parkuhr", into: field("Was war es?"))
-        type("4,50", into: field("0,00 €"))
+        XCTAssert(app.buttons["Weiter"].waitForExistence(timeout: 10))
+        enter("4,50")
         snap("ohne-beleg")
         audit("Ohne Beleg")
-        XCTAssert(app.buttons["Anlegen"].isHittable)
+        XCTAssert(app.buttons["Weiter"].isHittable)
         tap(app.buttons["Abbrechen"])
 
         // further down than one page
@@ -391,10 +401,10 @@ final class PreviewTests: Walk {
         snap("antwort")
         tap(app.buttons["Antworten"])
         wait("it is answered") { !self.app.buttons["Antworten"].exists }
-        for name in ["Händler", "Anlass", "Teilnehmer"] { reach(field(name)) }
+        for name in ["Händler", "Teilnehmer", "Anlass"] { reach(app.buttons[name]) }
         snap("beleg-mitte")
         audit("Beleg, Mitte")
-        for name in ["Datum", "Kategorie", "Bezahlt mit", "Währung", "Reise", "Kunde oder Projekt", "Kostenstelle"] { reach(app.buttons[name]) }
+        for name in ["Bezahlt mit", "Steuer", "Währung", "Reise", "Kunde oder Projekt", "Kostenstelle"] { reach(app.buttons[name]) }
         snap("beleg-unten")
         audit("Beleg, unten")
         back()

@@ -48,14 +48,6 @@ class Walk: XCTestCase {
 
     func value(_ e: XCUIElement) -> String { e.value as? String ?? "" }
 
-    /// A field that grows with its text must not stay larger than the text.
-    func isOneLine(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
-        let types = [XCUIElement.ElementType.textField, .textView].map { $0.rawValue }
-        let e = app.descendants(matching: .any).matching(NSPredicate(format: "elementType IN %@ AND value == %@", types, text)).firstMatch
-        guard e.exists else { return XCTFail("no field with \(text)", file: file, line: line) }
-        XCTAssertLessThan(e.frame.height, 40, "\(text) takes more than a line", file: file, line: line)
-    }
-
     // ---- touching
 
     func tap(_ e: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {

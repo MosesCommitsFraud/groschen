@@ -33,6 +33,8 @@ targets:
       - path: Groschen
       - path: Shared
       - path: Quick
+      - path: Icons/LICENSE.txt
+        buildPhase: resources
     dependencies:
       - target: GroschenShare
       - target: GroschenWidget

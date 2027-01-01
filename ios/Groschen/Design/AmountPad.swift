@@ -111,7 +111,7 @@ struct AmountDisplay: View {
 }
 
 /// A short no with the head.
-private struct Shake: GeometryEffect {
+private nonisolated struct Shake: GeometryEffect {
     var count: Int
     var animatableData: CGFloat
 

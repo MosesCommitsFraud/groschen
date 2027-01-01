@@ -6,7 +6,8 @@ extension Color {
             UIColor(red: Double(c >> 16 & 0xFF) / 255, green: Double(c >> 8 & 0xFF) / 255, blue: Double(c & 0xFF) / 255, alpha: 1)
         }
         let (light, dark) = (rgb(light), rgb(dark))
-        return Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light })
+        // while something moves, SwiftUI asks for it on a thread of its own
+        return Color(uiColor: UIColor { @Sendable traits in traits.userInterfaceStyle == .dark ? dark : light })
     }
 
     // The look in one place, the same as on the desktop: green is the till, a receipt is a coin, yellow means you.

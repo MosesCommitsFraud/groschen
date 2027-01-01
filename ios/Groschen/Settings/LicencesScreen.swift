@@ -1,10 +1,14 @@
 import SwiftUI
 import UIKit
 
-/// The licences of the libraries in the app, which they ask to be shown.
+/// The licences of the icons and the libraries in the app, which they ask to be shown.
 struct LicencesScreen: View {
+    private static func text(_ name: String) -> String {
+        Bundle.main.url(forResource: name, withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
+    }
+
     var body: some View {
-        LongText(text: Bundle.main.url(forResource: "LICENSES-RUST", withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "")
+        LongText(text: ["LICENSE", "LICENSES-RUST"].map(Self.text).joined(separator: "\n\n"))
             .ignoresSafeArea(edges: .bottom)
             .navigationTitle("Lizenzen")
             .navigationBarTitleDisplayMode(.inline)

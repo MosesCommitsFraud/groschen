@@ -33,46 +33,49 @@ struct TaxEditor: View {
         let entries = lines.map(entry)
         NavigationStack {
             List {
-                ForEach($lines) { $line in
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Menu {
-                                Picker("Satz", selection: Binding { line.rate } set: { line.rate = $0; line.entry = nil }) {
-                                    ForEach(Self.rates.contains(line.rate) ? Self.rates : Self.rates + [line.rate], id: \.self) { Text(Self.label($0)).tag($0) }
-                                }
-                            } label: {
-                                HStack(spacing: 6) {
-                                    Text(Self.label(line.rate)).fontWeight(.semibold)
-                                    Glyph.choose.image.font(.footnote).foregroundStyle(.muted).accessibilityHidden(true)
-                                }
-                                .frame(minHeight: 44)
-                            }
-                            Spacer()
-                            Button { typed = line.id } label: {
-                                Text(line.gross.isEmpty ? "Brutto" : line.gross)
-                                    .font(.wide(.title3))
-                                    .foregroundStyle(line.gross.isEmpty ? Color.muted : .ink)
+                Group {
+                    ForEach($lines) { $line in
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Menu {
+                                    Picker("Satz", selection: Binding { line.rate } set: { line.rate = $0; line.entry = nil }) {
+                                        ForEach(Self.rates.contains(line.rate) ? Self.rates : Self.rates + [line.rate], id: \.self) { Text(Self.label($0)).tag($0) }
+                                    }
+                                } label: {
+                                    HStack(spacing: 6) {
+                                        Text(Self.label(line.rate)).fontWeight(.semibold)
+                                        Glyph.choose.image.font(.footnote).foregroundStyle(.muted).accessibilityHidden(true)
+                                    }
                                     .frame(minHeight: 44)
-                                    .contentShape(.rect)
+                                }
+                                Spacer()
+                                Button { typed = line.id } label: {
+                                    Text(line.gross.isEmpty ? "Brutto" : line.gross)
+                                        .font(.wide(.title3))
+                                        .foregroundStyle(line.gross.isEmpty ? Color.muted : .ink)
+                                        .frame(minHeight: 44)
+                                        .contentShape(.rect)
+                                }
+                                .accessibilityLabel("Brutto \(Self.label(line.rate))")
+                                .accessibilityValue(line.gross)
                             }
-                            .accessibilityLabel("Brutto \(Self.label(line.rate))")
-                            .accessibilityValue(line.gross)
+                            if let entry = entry(line) {
+                                Text("Netto \(entry.net), Steuer \(entry.tax)").font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+                            }
                         }
-                        if let entry = entry(line) {
-                            Text("Netto \(entry.net), Steuer \(entry.tax)").font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
-                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(Color.tile, in: .rect(cornerRadius: Metrics.field, style: .continuous))
+                        .listRowInsets(EdgeInsets(top: 4, leading: Metrics.edge, bottom: 4, trailing: Metrics.edge))
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .background(Color.tile, in: .rect(cornerRadius: Metrics.field, style: .continuous))
-                    .listRowInsets(EdgeInsets(top: 4, leading: Metrics.edge, bottom: 4, trailing: Metrics.edge))
+                    .onDelete { lines.remove(atOffsets: $0) }
+                    Button("Satz hinzufügen") { lines.append(Line(rate: Self.rates.first { r in !lines.contains { $0.rate == r } } ?? 1900, gross: "")) }
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.tint)
                 }
-                .onDelete { lines.remove(atOffsets: $0) }
-                Button("Satz hinzufügen") { lines.append(Line(rate: Self.rates.first { r in !lines.contains { $0.rate == r } } ?? 1900, gross: "")) }
-                    .fontWeight(.semibold)
-                    .foregroundStyle(.tint)
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
             }
-            .listRowSeparator(.hidden)
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .buttonStyle(.borderless)

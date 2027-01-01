@@ -5,7 +5,6 @@ import SwiftUI
 nonisolated enum Glyph: String, CaseIterable, Sendable {
     // moving about
     case back = "caret-left"
-    case forward = "caret-right"
     case close = "x"
     case clear = "x-circle"
     case more = "dots-three"
@@ -41,13 +40,10 @@ nonisolated enum Glyph: String, CaseIterable, Sendable {
     case suitcase = "suitcase-rolling"
     case gear
     case place = "map-pin"
-    case calendar = "calendar-blank"
-    case clock
     case merchant = "storefront"
     case card = "credit-card"
     case cash = "money"
     case bank
-    case person = "user"
     case percent
     case tip = "hand-coins"
     case euro = "currency-eur"
@@ -58,9 +54,6 @@ nonisolated enum Glyph: String, CaseIterable, Sendable {
     case tag
     case phoneDevice = "device-mobile"
     case desktop
-    case qrCode = "qr-code"
-    case lock
-    case info
     case leave = "sign-out"
 
     // what is the matter
