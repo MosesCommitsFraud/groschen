@@ -7,6 +7,8 @@ struct ConnectScreen: View {
     @Environment(Store.self) private var store
     @State private var scans = false
     @State private var found: FoundCode?
+    @State private var unsent = 0
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -15,6 +17,12 @@ struct ConnectScreen: View {
             Text("Zum Verbinden brauchst du den Code deiner Firma oder den von einem deiner anderen Geräte.")
                 .foregroundStyle(.secondary)
                 .padding(.top, 8)
+            // an admin has removed this iPhone before everything was sent, or something was shared before there was a server
+            if unsent > 0 {
+                Text("Noch nicht gesendet: \(entries(unsent)).\(store.home.unsent == 0 ? "" : " Verbinde dich wieder mit demselben Server, dann \(unsent == 1 ? "kommt er" : "kommen sie") an.")")
+                    .foregroundStyle(.attention)
+                    .padding(.top, 16)
+            }
             Spacer()
             Spacer()
             VStack(spacing: 12) {
@@ -34,6 +42,9 @@ struct ConnectScreen: View {
                 take(text)
             }
         }
+        // something may have been shared in the meantime
+        .onChange(of: phase, initial: true) { unsent = store.unsent }
+        .onChange(of: store.revision) { unsent = store.unsent }
         .sheet(item: $found) { JoinSheet(code: $0) }
         .onChange(of: session.link, initial: true) { _, link in
             guard let link else { return }
@@ -50,17 +61,23 @@ struct ConnectScreen: View {
 
     private func take(_ text: String) {
         if let info = store.core.lookAtCode(text: text) {
-            found = FoundCode(text: text, isCompany: info.company)
+            found = FoundCode(text: text, isCompany: info.company, isOtherServer: info.otherServer, lost: info.otherServer ? store.unsent : 0)
         } else {
             store.failure = text.isBlank ? "In der Zwischenablage ist kein Code." : "Das ist kein Code von Groschen, oder er ist unvollständig."
         }
     }
 }
 
+/// Receipts and trips.
+private func entries(_ n: Int) -> String { n == 1 ? "1 Eintrag" : "\(n) Einträge" }
+
 struct FoundCode: Identifiable {
     let text: String
     /// Asks for the name; the code of an own device knows it.
     let isCompany: Bool
+    /// What was made for another server and would be deleted.
+    let isOtherServer: Bool
+    let lost: Int
     var id: String { text }
 }
 
@@ -94,6 +111,7 @@ private struct JoinSheet: View {
     let code: FoundCode
     @AppStorage("name") private var name = ""
     @State private var isBusy = false
+    @State private var asks = false
     @State private var problem: String?
     @FocusState private var isNaming: Bool
 
@@ -106,7 +124,7 @@ private struct JoinSheet: View {
                         .textContentType(.name)
                         .submitLabel(.join)
                         .focused($isNaming)
-                        .onSubmit(join)
+                        .onSubmit(begin)
                         .padding(.vertical, 14)
                     Hairline()
                 } else {
@@ -118,7 +136,7 @@ private struct JoinSheet: View {
                     Text(problem).font(.subheadline).foregroundStyle(.attention).padding(.top, 12)
                 }
                 Spacer(minLength: 16)
-                WideButton(title: "Verbinden", isMain: true, isBusy: isBusy, action: join)
+                WideButton(title: "Verbinden", isMain: true, isBusy: isBusy, action: begin)
                     .disabled(code.isCompany && name.isBlank)
                     .opacity(code.isCompany && name.isBlank ? 0.4 : 1)
             }
@@ -132,20 +150,30 @@ private struct JoinSheet: View {
         }
         .calmSheet([.height(270), .large])
         .interactiveDismissDisabled(isBusy)
+        .alert("Anderer Server", isPresented: $asks) {
+            Button("Löschen und verbinden", role: .destructive, action: join)
+            Button("Abbrechen", role: .cancel) {}
+        } message: {
+            Text("Noch nicht gesendet: \(entries(code.lost)). Beim Verbinden mit einem anderen Server \(code.lost == 1 ? "wird er" : "werden sie") gelöscht.")
+        }
         .onAppear {
             isNaming = code.isCompany
             #if DEBUG
-            if UserDefaults.standard.bool(forKey: "joins") { join() }
+            if UserDefaults.standard.bool(forKey: "joins") { UserDefaults.standard.bool(forKey: "deletes") ? join() : begin() }
             #endif
         }
     }
 
-    private func join() {
+    private func begin() {
         guard !isBusy, !(code.isCompany && name.isBlank) else { return }
+        if code.lost > 0 { asks = true } else { join() }
+    }
+
+    private func join() {
         (isBusy, problem) = (true, nil)
         Task {
             do {
-                try await store.core.join(code: code.text, name: name.trimmingCharacters(in: .whitespaces))
+                try await store.join(code.text, name: name.trimmingCharacters(in: .whitespaces), isOtherServer: code.isOtherServer)
                 dismiss()
             } catch {
                 problem = message(of: error)
@@ -192,10 +220,10 @@ struct LeaveDialog: ViewModifier {
     @Binding var isPresented: Bool
 
     private var consequence: String {
-        switch store.home.unsent {
+        switch store.unsent {
         case 0: "Die Belege auf diesem iPhone werden gelöscht. Auf dem Server bleiben sie."
         case 1: "Die Belege auf diesem iPhone werden gelöscht, auch 1 Änderung, die noch nicht gesendet ist."
-        default: "Die Belege auf diesem iPhone werden gelöscht, auch \(store.home.unsent) Änderungen, die noch nicht gesendet sind."
+        default: "Die Belege auf diesem iPhone werden gelöscht, auch \(store.unsent) Änderungen, die noch nicht gesendet sind."
         }
     }
 

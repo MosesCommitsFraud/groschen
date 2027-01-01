@@ -12,9 +12,12 @@ public struct PageFinder: Sendable {
         }())
     }
 
+    private static let patience = Patience(limit: 6)
+
     /// `exact`: for a shot, where there is time to look for the edges themselves.
     public func find(in image: CIImage, exact: Bool = false) async -> Quad? {
-        let found = await find(ImageRequestHandler(image), image, aspect: image.extent.width / image.extent.height)
+        // a shot without corners can still be cut by hand; one that never comes is lost
+        let found = await Self.patience.wait { await find(ImageRequestHandler(image), image, aspect: image.extent.width / image.extent.height) } ?? nil
         guard exact, let found else { return found }
         return EdgeFit.refine(found, in: image)
     }

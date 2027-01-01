@@ -11,8 +11,18 @@ import UniformTypeIdentifiers
 
 private let samples = URL(filePath: #filePath).appending(path: "../../../crates/samples/files").standardized
 
+/// On the virtual Macs of the CI nothing is recognised, and trying takes minutes.
+private struct RecognitionWhereItWorks: SuiteTrait, TestTrait, TestScoping {
+    var isRecursive: Bool { true }
+
+    func provideScope(for test: Test, testCase: Test.Case?, performing function: @Sendable () async throws -> Void) async throws {
+        if Reading.isPossible { return try await function() }
+        try await Intake.$reader.withValue({ _ in ReadPage() }) { try await function() }
+    }
+}
+
 /// Everything that is shared or picked goes through the inbox into the core.
-@Suite(.serialized) struct IntakeTests {
+@Suite(.serialized, RecognitionWhereItWorks()) struct IntakeTests {
     private let store: Store
     private let folder = URL.temporaryDirectory.appending(path: "Test-\(UUID().uuidString)")
 
@@ -75,6 +85,70 @@ private let samples = URL(filePath: #filePath).appending(path: "../../../crates/
         #expect(file.text.contains("76,76") && file.text.contains("12,26"), "\(file.text)")
         try sample("restaurant").write(to: folder.appending(path: "b.jpg"))
         #expect(try await Intake.prepare(.init(name: "b.jpg", path: "b.jpg"), in: folder).codes.count == 1)
+    }
+
+    /// Without text the server doubts every amount: whatever way a receipt comes in, its text has to come along.
+    @Test(.enabled(if: Reading.isPossible)) func everyWayInBringsTheText() async throws {
+        // from the library, from Files or shared: as it is
+        try encode(sample("restaurant"), as: .heic).write(to: folder.appending(path: "a.heic"))
+        // from the camera: with finished pages
+        try sample("taxi").write(to: folder.appending(path: "roh.jpg"))
+        try sample("restaurant").write(to: folder.appending(path: "seite.jpg"))
+        // a PDF without any text in it
+        try Data(contentsOf: samples.appending(path: "scan.pdf")).write(to: folder.appending(path: "scan.pdf"))
+
+        let library = try await Intake.prepare(.init(name: "a.heic", path: "a.heic"), in: folder)
+        #expect(library.text.contains("105,00") && library.codes.count == 1)
+        let camera = try await Intake.prepare(.init(name: "roh.jpg", path: "roh.jpg", pages: ["seite.jpg"]), in: folder)
+        #expect(camera.text.contains("105,00") && camera.codes.count == 1)
+        let scan = try await Intake.prepare(.init(name: "scan.pdf", path: "scan.pdf"), in: folder)
+        #expect(scan.text.count > 50, "\(scan.text)")
+
+        // from the share extension, which leaves the reading to the app
+        let inbox = Inbox(folder: folder.appending(path: "Eingang"))
+        let provider = try #require(NSItemProvider(contentsOf: samples.appending(path: "restaurant.jpg")))
+        try await SharedItems.collect([provider], into: inbox).hand(to: inbox, id: EntryID.new(), note: "")
+        let shared = try #require(inbox.waiting().first)
+        let file = try await Intake.prepare(#require(shared.entry.files.first), in: shared.folder)
+        #expect(file.text.contains("105,00") && file.codes.count == 1)
+    }
+
+    @Test func whatCannotBeReadInTheBackgroundWaits() async throws {
+        let entry = try hand(in: [("beleg.jpg", sample("taxi"))])
+        let prepare = store.importer.prepare
+        store.importer.prepare = { _, _ in throw Intake.Later() }
+        await store.importer.run(store)
+        #expect(store.core.receipt(id: entry.id) == nil && store.inbox.waiting().count == 1 && store.failure == nil)
+        store.importer.prepare = prepare
+        await store.importer.run(store)
+        #expect(store.core.receipt(id: entry.id)?.files.count == 1 && store.inbox.waiting().isEmpty)
+    }
+
+    /// The iPhone cannot look at it, with the app open: better without text than not at all.
+    @Test func withoutRecognitionItIsSentAllTheSame() async throws {
+        let entry = try hand(in: [("beleg.jpg", sample("taxi")), ("scan.pdf", Data(contentsOf: samples.appending(path: "scan.pdf")))])
+        let broken: @Sendable (CGImage) async -> ReadPage = { _ in
+            var page = ReadPage()
+            page.hasFailed = true
+            return page
+        }
+        await Intake.$reader.withValue(broken) { await store.importer.run(store) }
+        #expect(store.core.receipt(id: entry.id)?.files.count == 2 && store.inbox.waiting().isEmpty && store.failure == nil)
+
+        try sample("taxi").write(to: folder.appending(path: "a.jpg"))
+        await #expect(throws: Intake.Later.self) {
+            try await Intake.$reader.withValue(broken) { try await Intake.prepare(.init(name: "a.jpg", path: "a.jpg"), in: folder, mayWait: true) }
+        }
+    }
+
+    @Test func whatIsHeldBackIsNotTakenIn() async throws {
+        let entry = try hand(in: [("beleg.jpg", sample("taxi"))])
+        store.importer.hold([entry])
+        await store.importer.run(store)
+        #expect(store.core.receipt(id: entry.id) == nil && store.unsent == Int(store.home.unsent) + 1)
+        store.importer.release([entry])
+        await store.importer.run(store)
+        #expect(store.core.receipt(id: entry.id) != nil && store.inbox.waiting().isEmpty)
     }
 
     @Test func picturesOfAnyKindGetAnUprightPage() async throws {
