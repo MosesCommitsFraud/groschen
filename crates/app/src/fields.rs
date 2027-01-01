@@ -410,7 +410,7 @@ impl Desk {
             .child(input)
             .when(date, |d| {
                 let now = r.fields.date;
-                d.child(reveal(div().id("open-calendar").role(Role::Button).aria_label("Kalender").occlude().cursor_pointer().text_color(cx.look().muted).child(icon("calendar-blank")), focused).on_click(cx.listener(move |this, _, w, cx| {
+                d.child(reveal(div().id("open-calendar").role(Role::Button).aria_label("Kalender").occlude().cursor_pointer().text_color(cx.look().muted).child(icon("calendar-blank")), focused || self.popup.as_ref().is_some_and(|p| p.key.as_ref() == "field-Date")).on_click(cx.listener(move |this, _, w, cx| {
                     this.pick_date("field-Date", now, |this, day, w, cx| {
                         this.change(Change::Date(Some(day)), cx);
                         this.fill_form(w, cx);
@@ -592,6 +592,8 @@ impl Desk {
     pub fn fields_bar(&self, r: &Receipt, cx: &mut Context<Self>) -> Div {
         let t = cx.look().clone();
         let (color, text) = self.standing(r, cx);
+        // why it was not read stands below the bar, in full
+        let text = if r.status == Status::Reading && !r.reading.problem.is_empty() { "Wartet auf die KI".into() } else { text };
         let unsent = self.state.unsent.contains(&r.id);
         let (first, last) = self.ends(icon_button("close", "x", "Schließen (Esc)", cx).on_click(cx.listener(|this, _, w, cx| this.open(None, w, cx))));
         div()
@@ -606,7 +608,7 @@ impl Desk {
             .pr(px(EDGE - 7. + self.cap))
             .children(first.map(|b| b.ml(px(-7.))))
             .child(dot(color))
-            .child(div().flex_1().min_w_0().h_full().flex().items_center().drag().child(div().min_w_0().truncate().strong().child(text)))
+            .child(div().flex_1().min_w_0().h_full().flex().items_center().drag_if(self.side_w > 0.).child(div().min_w_0().truncate().strong().child(text)))
             .when(unsent, |d| d.child(div().id("unsent").text_color(t.muted).child(icon("cloud-arrow-up")).tip("Noch nicht übertragen")))
             .child(icon_button("more", "dots-three", "Mehr", cx).relative().child(self.anchor("more")).on_click(cx.listener(|this, _, w, cx| this.open_more(w, cx))))
             .children(last)

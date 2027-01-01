@@ -81,6 +81,13 @@ pub enum Room {
     Three,
 }
 
+/// From this width of the window on the pages stand beside it: list and receipt still fit next to them.
+const SIDE_FROM: f32 = 860.;
+/// From this width of a page on the picture has its own pane; a laptop with 1280 points gets it.
+const THREE_FROM: f32 = 1040.;
+/// What the picture keeps when the list is wide.
+const PICTURE: f32 = 420.;
+
 pub fn room(width: f32) -> Room {
     match width {
         w if w < 760. => Room::One,
@@ -153,6 +160,8 @@ pub struct Desk {
     pub preparing: usize,
     /// Room the bar at the top right leaves for the buttons of the window.
     pub cap: f32,
+    /// How wide the bar with the pages is in this frame.
+    pub side_w: f32,
     pub compose: Option<crate::compose::Compose>,
     pub dialog: Option<crate::dialog::Dialog>,
     pub export: Option<crate::export::Export>,
@@ -225,6 +234,7 @@ impl Desk {
             asking: false,
             preparing: 0,
             cap: 0.,
+            side_w: 0.,
             connect: crate::connect::Connect::new(window, cx),
             client,
             prefs,
@@ -292,7 +302,7 @@ impl Desk {
 
     /// How wide the bar with the pages is: there is none in a narrow window and before anything is connected.
     pub fn side(&self, window: &Window) -> f32 {
-        if self.state.standing == Standing::Ready && f32::from(window.viewport_size().width) >= 760. { SIDE } else { 0. }
+        if self.state.standing == Standing::Ready && f32::from(window.viewport_size().width) >= SIDE_FROM { SIDE } else { 0. }
     }
 
     /// The width that is left for a page.
@@ -307,7 +317,12 @@ impl Desk {
     }
 
     pub fn room(&self, window: &Window) -> Room {
-        room(self.width(window))
+        let w = self.width(window);
+        match self.side(window) {
+            // the pages only stand beside what has room for two
+            s if s > 0. => if w < THREE_FROM { Room::Two } else { Room::Three },
+            _ => room(w),
+        }
     }
 
     fn pages(&self) -> Vec<Page> {
@@ -654,7 +669,7 @@ impl Desk {
         }
         if self.preparing > 0 {
             let text = if self.preparing == 1 { "Datei wird vorbereitet".to_string() } else { format!("{} Dateien werden vorbereitet", self.preparing) };
-            all.push(div().flex().h(px(CONTROL)).items_center().gap(px(6.)).px(px(if short { 0. } else { 10. })).text_color(t.muted).child(spinner(16., t.muted)).child(div().min_w_0().truncate().child(text)).into_any_element());
+            all.push(div().flex().min_w_0().h(px(CONTROL)).items_center().gap(px(6.)).px(px(if short { 0. } else { 10. })).text_color(t.muted).child(spinner(16., t.muted)).child(div().min_w_0().truncate().child(text)).into_any_element());
         }
         all
     }
@@ -790,7 +805,8 @@ impl Desk {
         }, window, cx);
     }
 
-    fn picture_bar(&self, cx: &mut Context<Self>) -> Div {
+    /// `top`: it is the first thing below the edge of the window, and the window is moved by it.
+    fn picture_bar(&self, top: bool, cx: &mut Context<Self>) -> Div {
         let t = cx.look().clone();
         let v = self.viewer.read(cx);
         let (at, n) = (v.at, v.pages.len());
@@ -810,7 +826,7 @@ impl Desk {
             .bg(t.canvas)
             .border_b_1()
             .border_color(t.line)
-            .child(div().flex_1().min_w_0().h_full().flex().items_center().drag().child(div().min_w_0().truncate().text_color(t.muted).child(name)))
+            .child(div().flex_1().min_w_0().h_full().flex().items_center().drag_if(top && self.side_w > 0.).child(div().min_w_0().truncate().text_color(t.muted).child(name)))
             .when(n > 1, |d| {
                 d.child(disabled(tool("page-back", "caret-left", "Vorige Seite", |v, cx| v.go(v.at.saturating_sub(1), cx), cx), at == 0))
                     .child(div().digits().text_color(t.muted).child(format!("{} / {n}", at + 1)))
@@ -878,17 +894,28 @@ impl Desk {
 
     /// Of the list beside an open receipt.
     pub fn list_width(&self, window: &Window) -> f32 {
-        self.prefs.list_width.clamp(300., (self.width(window) * 0.45).max(300.))
+        let w = self.width(window);
+        let wide = self.prefs.list_width.clamp(300., (w * 0.45).max(300.));
+        // beside a picture the list gives way first
+        let picture = self.page == Page::Receipts && self.open_receipt().is_some() && self.room(window) == Room::Three;
+        if picture { wide.min((w - self.fields_width(window) - PICTURE).max(300.)) } else { wide }
+    }
+
+    fn fields_width(&self, window: &Window) -> f32 {
+        self.prefs.fields_width.clamp(340., 560.).min((self.width(window) - 300. - 340.).max(340.))
     }
 
     fn panes(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let t = cx.look().clone();
         let w = self.width(window);
-        let room = room(w);
+        let room = self.room(window);
         let d = div().flex().flex_1().min_h_0().w_full();
         let Some(r) = self.open_receipt().cloned() else { return d.child(self.render_list(w, window, cx)) };
         let list_w = self.list_width(window);
-        let fields_w = self.prefs.fields_width.clamp(340., 560.);
+        let fields_w = self.fields_width(window);
+        // said in full: the bar above has little room beside the buttons of the window
+        let problem = (r.status == Status::Reading && !r.reading.problem.is_empty())
+            .then(|| div().flex_shrink_0().px(px(EDGE)).py(px(8.)).bg(t.warn_soft).border_b_1().border_color(t.line).child(r.reading.problem.clone()));
         let foot = self.fields_foot(&r, cx);
         let fields = div()
             .flex()
@@ -897,8 +924,9 @@ impl Desk {
             .min_w_0()
             .bg(t.surface)
             .child(self.fields_bar(&r, cx))
+            .children(problem)
             .child(div().id(SharedString::from(format!("fields-{}", r.id))).flex_1().min_h_0().overflow_y_scroll()
-                .when(room != Room::Three && !r.files.is_empty(), |d| d.child(div().h(px((f32::from(window.viewport_size().height) * 0.4).max(180.))).flex().flex_col().border_b_1().border_color(t.line).child(self.picture_bar(cx)).child(div().flex_1().min_h_0().child(self.viewer.clone()))))
+                .when(room != Room::Three && !r.files.is_empty(), |d| d.child(div().h(px((f32::from(window.viewport_size().height) * 0.4).max(180.))).flex().flex_col().border_b_1().border_color(t.line).child(self.picture_bar(false, cx)).child(div().flex_1().min_h_0().child(self.viewer.clone()))))
                 .child(self.render_fields(&r, window, cx)))
             .children(foot);
         match room {
@@ -907,7 +935,7 @@ impl Desk {
             Room::Three => d
                 .child(div().w(px(list_w)).h_full().flex_shrink_0().child(self.render_list(list_w, window, cx)))
                 .child(self.divider(Edge::List, cx))
-                .child(div().flex().flex_col().flex_1().min_w_0().h_full().child(self.picture_bar(cx)).child(div().flex_1().min_h_0().child(self.viewer.clone())))
+                .child(div().flex().flex_col().flex_1().min_w_0().h_full().child(self.picture_bar(true, cx)).child(div().flex_1().min_h_0().child(self.viewer.clone())))
                 .child(self.divider(Edge::Fields, cx))
                 .child(fields.w(px(fields_w)).flex_shrink_0()),
         }
@@ -918,7 +946,7 @@ impl Desk {
         let t = cx.look().clone();
         let (bg, fg) = if t.dark { (t.line_strong, t.ink) } else { (t.ink, t.surface) };
         Some(deferred(
-            div().absolute().bottom(px(BAR + 16.)).left_0().right_0().flex().justify_center().child(
+            div().absolute().bottom(px(BAR + 16.)).left(px(self.side_w)).right_0().flex().justify_center().child(
                 div()
                     .id("toast")
                     .occlude()
@@ -941,8 +969,13 @@ impl Desk {
 }
 
 /// Where the window is taken hold of to move it. Nothing that can be clicked may lie in it, or it has to `occlude`.
-pub trait Drag {
+pub trait Drag: Sized {
     fn drag(self) -> Self;
+
+    /// Only the bars at the upper edge move the window, not the ones further down.
+    fn drag_if(self, top: bool) -> Self {
+        if top { self.drag() } else { self }
+    }
 }
 
 impl Drag for Div {
@@ -989,6 +1022,7 @@ impl Render for Desk {
         let ready = self.state.standing == Standing::Ready;
         let side = self.side(window);
         self.cap = if side > 0. { CAPTION } else { 0. };
+        self.side_w = side;
         div()
             .key_context("Desk")
             .track_focus(&self.focus)
@@ -1055,7 +1089,7 @@ impl Render for Desk {
                         let (x, all) = (f32::from(e.position.x) - this.side(w), this.width(w));
                         match this.resizing {
                             Some(Edge::List) => this.prefs.list_width = x.clamp(300., (all * 0.45).max(300.)),
-                            Some(Edge::Fields) => this.prefs.fields_width = (all - x).clamp(340., 560.),
+                            Some(Edge::Fields) => this.prefs.fields_width = (all - x).clamp(340., 560.).min((all - 640.).max(340.)),
                             None => {}
                         }
                         cx.notify();

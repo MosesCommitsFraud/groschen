@@ -246,7 +246,7 @@ impl Desk {
             .pr(px(EDGE - 7. + if one { self.cap } else { 0. }))
             .border_b_1()
             .border_color(t.line)
-            .child(div().flex_1().h_full().flex().items_center().drag().text_color(t.muted).child(if count == 1 { "1 Person".to_string() } else { format!("{count} Personen") }))
+            .child(div().flex_1().h_full().flex().items_center().drag_if(self.side_w > 0.).text_color(t.muted).child(if count == 1 { "1 Person".to_string() } else { format!("{count} Personen") }))
             .child(button("invite", Kind::Quiet, cx).px(px(7.)).child(icon("plus").size(px(14.))).child("Einladen").on_click(cx.listener(|this, _, w, cx| this.invite(w, cx))));
         let list = div().flex().flex_col().h_full().min_w_0().child(bar).child(div().id("people").flex_1().min_h_0().overflow_y_scroll().py(px(6.)).children(rows));
         match self.open_person().cloned().map(|p| self.person_editor(&p, one, window, cx)) {
@@ -272,7 +272,7 @@ impl Desk {
             .border_b_1()
             .border_color(t.line)
             .children(first.filter(|_| one).map(|b| b.ml(px(-7.))))
-            .child(div().flex_1().min_w_0().h_full().flex().items_center().drag().child(div().min_w_0().truncate().strong().child(name.clone())))
+            .child(div().flex_1().min_w_0().h_full().flex().items_center().drag_if(self.side_w > 0.).child(div().min_w_0().truncate().strong().child(name.clone())))
             .children(last.filter(|_| one));
         let devices = div()
             .flex()
