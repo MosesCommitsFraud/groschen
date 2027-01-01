@@ -54,7 +54,9 @@ private struct TripRowView: View {
     var body: some View {
         let isLarge = size.isAccessibilitySize, coin = CoinState(trip: trip.status)
         let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
-        HStack(alignment: isLarge ? .top : .center, spacing: 10) {
+        // and the coin stands above, or long words break in the middle
+        let outer = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(alignment: .center, spacing: 10))
+        outer {
             Coin(glyph: .suitcase, state: coin, isInColumn: true)
             layout {
                 VStack(alignment: .leading, spacing: 2) {

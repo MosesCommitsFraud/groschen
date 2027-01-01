@@ -244,7 +244,9 @@ struct ReceiptRowView: View {
         // large type: the amount gets a line of its own
         let isLarge = size.isAccessibilitySize
         let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
-        HStack(alignment: isLarge ? .top : .center, spacing: 10) {
+        // and the coin stands above, or long words break in the middle
+        let outer = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(alignment: .center, spacing: 10))
+        outer {
             Coin(glyph: .category(row.category), state: row.coin, isInColumn: true)
             layout {
                 VStack(alignment: .leading, spacing: 2) {
