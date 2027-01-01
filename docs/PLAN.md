@@ -2,7 +2,7 @@
 
 [Deutsch](PLAN.de.md)
 
-As of 1 January 2027. All milestones are built, server and Windows installer are published as pre-releases. Everything has only been tested with made-up receipts and a mock AI, on no real iPhone and no Windows PC with a screen. What is still missing for that is listed under [Open](#open). This document applies to everything that gets built and is updated with every change. Short version of the working rules: [`CLAUDE.md`](../CLAUDE.md).
+As of 1 January 2027. All milestones are built, server and Windows installer are published. Everything has only been tested with made-up receipts and a mock AI, on no real iPhone and no Windows PC with a screen. What is still missing for that is listed under [Open](#open). This document applies to everything that gets built and is updated with every change. Short version of the working rules: [`CLAUDE.md`](../CLAUDE.md).
 
 ## Goal
 
@@ -195,7 +195,7 @@ In order. Each one ends runnable, with tests, a new version and an updated plan.
 - [x] Mac app: `scripts/mac-app.sh` builds the app and a disk image for Apple silicon. Signed for your own Mac only, without updates and not published
 - [x] Short guide for server and apps
 - [x] TestFlight prepared but not uploaded: [`TESTFLIGHT.md`](TESTFLIGHT.md)
-- [x] The installer opens a setup window of its own, drawn by the app: falling coins are the progress, at the end they form the row of the icon. Every merge that changes the desktop app publishes its version as a pre-release
+- [x] The installer opens a setup window of its own, drawn by the app: falling coins are the progress, at the end they form the row of the icon. Every merge that changes the desktop app publishes its version as a release on GitHub
 - [x] App Store Connect: app created, store page in German and English, texts in [`APPSTORE.md`](APPSTORE.md). Nothing uploaded or submitted
 
 *Done when installation and update run through on a fresh Windows.*
@@ -223,7 +223,7 @@ In order. Each one ends runnable, with tests, a new version and an updated plan.
 
 ### Allowed without asking
 
-Pushing, opening and merging pull requests, maintaining the GitHub page, publishing server image and Windows installer as pre-releases, emptying this project's build folders. Making decisions within this plan yourself and recording them here.
+Pushing, opening and merging pull requests, maintaining the GitHub page, publishing server image and Windows installer (as a full release on GitHub), emptying this project's build folders. Making decisions within this plan yourself and recording them here.
 
 ### Not allowed
 

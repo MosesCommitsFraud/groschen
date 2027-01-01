@@ -1,5 +1,5 @@
 # Builds the Windows installer, tries it on a fresh computer the way a person installs it, and publishes it as a
-# preview release, from which the installed apps update themselves. Every push to main that changes what ends up in
+# release, from which the installed apps update themselves. Every push to main that changes what ends up in
 # the desktop app publishes the version in Cargo.toml, and so does "Run workflow" on main. Pull requests that touch
 # the installer or the setup window only build and try it.
 name: Release
@@ -183,10 +183,10 @@ jobs:
           notes=(--notes "Installer for Windows 10 and 11." --generate-notes)
           if [ -n "$before" ]; then notes+=(--notes-start-tag "$before"); fi
           # everything is uploaded before anybody can see it
-          gh release create "$tag" "$file" --draft --prerelease --target "$GITHUB_SHA" --title "Groschen $VERSION" "${notes[@]}"
+          gh release create "$tag" "$file" --draft --target "$GITHUB_SHA" --title "Groschen $VERSION" "${notes[@]}"
           there=$(gh release view "$tag" --json assets --jq '.assets[] | "\(.name) \(.size)"')
           if [ "$there" != "$file $(stat -c %s "$file")" ]; then echo "::error::$file is not complete in the draft. Nothing is published."; exit 1; fi
-          gh release edit "$tag" --draft=false
+          gh release edit "$tag" --draft=false --latest
 
   update:
     name: Update from the previous version

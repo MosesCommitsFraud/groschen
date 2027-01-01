@@ -13,7 +13,7 @@ Read `docs/PLAN.md` first: what is being built, milestones, what is allowed with
 - Raise the version with every new state.
 - The repo is public. No real receipts, company names, addresses, credentials. Local things belong in `*.local.md`, `.env*` or `testbelege/`.
 - No names of other projects of our own or of companies in code, texts, commits and pull requests. Code taken over is renamed completely. Where it comes from is noted in `NOTIZEN.local.md`.
-- Server image and Windows installer may be published as pre-releases. TestFlight and App Store may not.
+- Server image and Windows installer may be published, the installer as a full release on GitHub. TestFlight and App Store may not.
 - Never rewrite the history of `main` without asking.
 
 ## Disk space

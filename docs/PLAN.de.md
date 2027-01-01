@@ -2,7 +2,7 @@
 
 [English](PLAN.md)
 
-Stand: 01.01.2027. Alle Meilensteine sind gebaut, Server und Windows-Installer als Vorabversion veröffentlicht. Getestet ist alles nur mit erfundenen Belegen und nachgebauter KI, auf keinem echten iPhone und keinem Windows-PC mit Bildschirm. Was dafür noch fehlt, steht unter [Offen](#offen). Dieses Dokument gilt für alles, was gebaut wird, und wird bei jeder Änderung nachgezogen. Kurzfassung der Arbeitsregeln: [`CLAUDE.md`](../CLAUDE.md).
+Stand: 01.01.2027. Alle Meilensteine sind gebaut, Server und Windows-Installer veröffentlicht. Getestet ist alles nur mit erfundenen Belegen und nachgebauter KI, auf keinem echten iPhone und keinem Windows-PC mit Bildschirm. Was dafür noch fehlt, steht unter [Offen](#offen). Dieses Dokument gilt für alles, was gebaut wird, und wird bei jeder Änderung nachgezogen. Kurzfassung der Arbeitsregeln: [`CLAUDE.md`](../CLAUDE.md).
 
 ## Ziel
 
@@ -195,7 +195,7 @@ Der Reihe nach. Jeder endet lauffähig, mit Tests, neuer Version und aktualisier
 - [x] Mac-App: `scripts/mac-app.sh` baut App und Disk-Image für Apple-Chips. Nur für den eigenen Mac signiert, ohne Updates und nicht veröffentlicht
 - [x] Kurzanleitung für Server und Apps
 - [x] TestFlight vorbereitet, aber nicht hochgeladen: [`TESTFLIGHT.de.md`](TESTFLIGHT.de.md)
-- [x] Der Installer öffnet ein eigenes Setup-Fenster, das die App zeichnet: Fallende Münzen sind der Fortschritt, am Ende bilden sie die Münzreihe aus dem Icon. Jeder Merge, der die Desktop-App ändert, veröffentlicht ihre Version als Vorabversion
+- [x] Der Installer öffnet ein eigenes Setup-Fenster, das die App zeichnet: Fallende Münzen sind der Fortschritt, am Ende bilden sie die Münzreihe aus dem Icon. Jeder Merge, der die Desktop-App ändert, veröffentlicht ihre Version als Release auf GitHub
 - [x] App Store Connect: App angelegt, Store-Seite auf Deutsch und Englisch, Texte in [`APPSTORE.de.md`](APPSTORE.de.md). Nichts hochgeladen oder eingereicht
 
 *Fertig, wenn Installation und Update auf einem frischen Windows durchlaufen.*
@@ -223,7 +223,7 @@ Der Reihe nach. Jeder endet lauffähig, mit Tests, neuer Version und aktualisier
 
 ### Ohne Rückfrage erlaubt
 
-Pushen, Pull Requests öffnen und mergen, GitHub-Seite pflegen, Server-Image und Windows-Installer als Vorabversion veröffentlichen, Build-Ordner dieses Projekts leeren. Entscheidungen innerhalb dieses Plans selbst treffen und hier eintragen.
+Pushen, Pull Requests öffnen und mergen, GitHub-Seite pflegen, Server-Image und Windows-Installer (als richtiges Release auf GitHub) veröffentlichen, Build-Ordner dieses Projekts leeren. Entscheidungen innerhalb dieses Plans selbst treffen und hier eintragen.
 
 ### Nicht erlaubt
 
