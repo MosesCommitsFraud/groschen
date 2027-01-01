@@ -105,7 +105,7 @@ private struct TimeRow: View {
     let time: String
     let isEditable: Bool
     let save: (Date) -> Bool
-    @State private var open: Part?
+    @State private var open: Part? = Launch.opens("time") ? .time : nil
 
     var body: some View {
         let value = Date(isoTime: time) ?? .now
@@ -161,7 +161,7 @@ private struct PlaceButton: View {
     let text: String
     let isEditable: Bool
     let choose: (String) -> Bool
-    @State private var isOpen = false
+    @State private var isOpen = Launch.opens("place")
 
     var body: some View {
         Tappable(isEnabled: isEditable) { isOpen = true } label: { ChoiceLabel(text: text, isEditable: isEditable) }

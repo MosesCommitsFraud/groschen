@@ -20,6 +20,7 @@ struct TripScreen: View {
                 .padding(.bottom, 24)
             }
             .scrollDismissesKeyboard(.interactively)
+            .defaultScrollAnchor(Launch.opens("end") ? .bottom : nil)
             .navigationTitle("Reise")
             .navigationSubtitle(trip.statusLabel)
             .navigationBarTitleDisplayMode(.inline)

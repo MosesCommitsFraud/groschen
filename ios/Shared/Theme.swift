@@ -38,3 +38,10 @@ struct Hairline: View {
         Color.line.frame(height: 1 / scale).accessibilityHidden(true)
     }
 }
+
+extension View {
+    /// A sheet that is paper, not glass: its controls are glass already, and what lies beneath would shine through the text.
+    func calmSheet(_ heights: Set<PresentationDetent>) -> some View {
+        presentationDetents(heights).presentationBackground(Color(uiColor: .systemBackground))
+    }
+}

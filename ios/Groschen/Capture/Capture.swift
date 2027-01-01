@@ -101,7 +101,7 @@ private struct ByHandSheet: View {
                 }
             }
         }
-        .presentationDetents([.height(320), .large])
+        .calmSheet([.height(320), .large])
         .onAppear { focus = 0 }
     }
 

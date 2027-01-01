@@ -162,7 +162,7 @@ private struct NewDeviceSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark", role: .cancel) { dismiss() } }
             }
         }
-        .presentationDetents([.medium, .large])
+        .calmSheet([.medium, .large])
         .task {
             while !Task.isCancelled {
                 do {

@@ -7,7 +7,7 @@ struct ReceiptScreen: View {
     @Environment(Capture.self) private var capture
     let id: String
     @State private var shown: ShownPage?
-    @State private var showsHistory = false
+    @State private var showsHistory = Launch.opens("history")
     @Namespace private var pages
 
     var body: some View {
@@ -59,6 +59,8 @@ struct ReceiptScreen: View {
                 PageViewer(pages: receipt.files.flatMap(\.pictures), start: page.id)
                     .navigationTransition(.zoom(sourceID: page.id, in: pages))
             }
+            .onAppear { if Launch.opens("pages") { shown = receipt.files.flatMap(\.pictures).first.map(ShownPage.init) } }
+            .defaultScrollAnchor(Launch.opens("end") ? .bottom : nil)
             .sheet(isPresented: $showsHistory) { HistorySheet(id: id) }
         } else {
             ContentUnavailableView("Diesen Beleg gibt es nicht mehr.", systemImage: "doc")
@@ -276,7 +278,7 @@ private struct HistorySheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark", role: .cancel) { dismiss() } }
             }
         }
-        .presentationDetents([.medium, .large])
+        .calmSheet([.medium, .large])
         .task {
             do { lines = try await store.core.history(id: id) } catch { problem = message(of: error) }
         }

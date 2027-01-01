@@ -248,16 +248,15 @@ struct PickerSheet: View {
                 ForEach(fitting, id: \.id) { item in
                     Button { pick(item.id) } label: {
                         HStack {
-                            Text(item.name).foregroundStyle(.primary)
+                            Text(item.name).foregroundStyle(Color.primary)
                             Spacer()
-                            if item.id == current { Image(systemName: "checkmark").fontWeight(.semibold) }
+                            if item.id == current { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(.tint) }
                         }
                         .contentShape(.rect)
                     }
-                    .foregroundStyle(.primary)
                     .accessibilityAddTraits(item.id == current ? .isSelected : [])
                 }
-                if let none, wanted.isEmpty, !current.isEmpty { Button(none) { pick("") } }
+                if let none, wanted.isEmpty, !current.isEmpty { Button(none) { pick("") }.foregroundStyle(Color.primary) }
             }
             .listStyle(.plain)
             .searchable(text: $text, placement: .navigationBarDrawer(displayMode: .always), prompt: allowsNew ? "Suchen oder neu eingeben" : "Suchen")
@@ -267,7 +266,7 @@ struct PickerSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark", role: .cancel) { dismiss() } }
             }
         }
-        .presentationDetents([.medium, .large])
+        .calmSheet([.medium, .large])
     }
 
     private func pick(_ id: String) {
@@ -281,7 +280,7 @@ struct ProjectButton: View {
     let suggestions: [Choice]
     let isEditable: Bool
     let choose: (String) -> Bool
-    @State private var isOpen = false
+    @State private var isOpen = Launch.opens("project")
 
     var body: some View {
         Tappable(isEnabled: isEditable) { isOpen = true } label: { ChoiceLabel(text: text, isEditable: isEditable) }
@@ -328,7 +327,7 @@ struct DateRow: View {
     @Environment(Store.self) private var store
     let receipt: ReceiptInfo
     let field: FieldInfo
-    @State private var isOpen = false
+    @State private var isOpen = Launch.opens("date")
 
     var body: some View {
         let day = Binding {
@@ -347,7 +346,7 @@ struct DateRow: View {
                 .accessibilityValue(field.text)
             }
             if isOpen {
-                DatePicker(field.label, selection: day, in: ...Date.now.addingTimeInterval(86_400), displayedComponents: .date)
+                DatePicker(field.label, selection: day, in: ...max(Date.now.addingTimeInterval(86_400), day.wrappedValue), displayedComponents: .date)
                     .datePickerStyle(.graphical)
                     .labelsHidden()
                     .padding(.horizontal, Metrics.margin - 8)

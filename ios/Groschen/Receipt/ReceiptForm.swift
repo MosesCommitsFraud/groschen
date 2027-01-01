@@ -55,7 +55,7 @@ struct FormGap: View {
 /// One line per tax rate; a tap opens all of them.
 private struct TaxRows: View {
     let receipt: ReceiptInfo
-    @State private var isEditing = false
+    @State private var isEditing = Launch.opens("taxes")
 
     private var field: FieldInfo {
         FieldInfo(field: .taxes, label: "Steuer", text: "", raw: "", doubt: receipt.taxDoubt, source: nil)

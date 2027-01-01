@@ -130,9 +130,7 @@ private struct JoinSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", systemImage: "xmark", role: .cancel) { dismiss() } }
             }
         }
-        .presentationDetents([.height(270), .large])
-        // the green button beneath would shine through the glass
-        .presentationBackground(Color(uiColor: .systemBackground))
+        .calmSheet([.height(270), .large])
         .interactiveDismissDisabled(isBusy)
         .onAppear {
             isNaming = code.isCompany

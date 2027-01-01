@@ -56,6 +56,7 @@ struct TaxEditor: View {
                 }
                 .onDelete { lines.remove(atOffsets: $0) }
                 Button("Satz hinzufügen") { lines.append(Line(rate: Self.rates.first { r in !lines.contains { $0.rate == r } } ?? 1900, gross: "")) }
+                    .foregroundStyle(.tint)
             }
             .listStyle(.plain)
             .navigationTitle("Steuer")
@@ -70,7 +71,7 @@ struct TaxEditor: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .calmSheet([.medium, .large])
     }
 
     private static func label(_ rate: UInt32) -> String {
