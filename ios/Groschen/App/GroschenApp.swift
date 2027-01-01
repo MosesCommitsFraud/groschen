@@ -48,6 +48,7 @@ private struct StartView: View {
                 .modifier(Connected(store: store))
                 .modifier(LockCover())
                 .environment(store)
+                .calmMotion()
                 .id(ObjectIdentifier(store))
         case .failure(let error):
             // never start empty over receipts that could not be read

@@ -45,3 +45,16 @@ extension View {
         presentationDetents(heights).presentationBackground(Color(uiColor: .systemBackground))
     }
 }
+
+/// Nothing flies or bounces for people who do not want that.
+private struct CalmMotion: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var isCalm
+
+    func body(content: Content) -> some View {
+        content.transaction { if isCalm { $0.animation = nil } }
+    }
+}
+
+extension View {
+    func calmMotion() -> some View { modifier(CalmMotion()) }
+}
