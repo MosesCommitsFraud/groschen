@@ -21,6 +21,8 @@ start() {
     sleep 10
   done
   echo "load when the tests begin: $load"
+  # a machine this busy has never got through, whatever it was given to test
+  [ "${load:-0}" -lt 60 ] || return 75
 }
 run() {
   start "$1" || return
@@ -30,7 +32,7 @@ run() {
 
 run "$1" "$2" "$3"
 code=$?
-# 75: it stood still before anything of ours had run. Whatever fails or hangs in the app or in a test stays a failure.
+# 75: it stood still or was choked before anything of ours had run. Whatever fails or hangs in the app or in a test stays a failure.
 if [ $code = 75 ]; then
   echo "::warning::The simulator never got to the app, once more with a fresh one"
   xcrun simctl erase "$device"
