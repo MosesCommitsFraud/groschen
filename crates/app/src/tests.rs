@@ -1,0 +1,199 @@
+//! The window used the way a person does it: with keys, in a window that is not on any screen.
+
+use crate::desk::{self, Desk};
+use crate::prefs::Prefs;
+use crate::theme::{Choice, Tokens, install};
+use gpui_kit::test::TestWindowExt as _;
+use gpui_kit::{AnyWindowHandle, AppContext as _, Entity, TestAppContext, WindowAppearance, WindowBounds, WindowOptions, bounds, point, px, size};
+use groschen_client::link::proto::{DeviceKind, NewDevice};
+use groschen_client::{Client, Config, Observer};
+use groschen_model::{Field, Status};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
+
+struct Bell(futures::channel::mpsc::UnboundedSender<()>);
+
+impl Observer for Bell {
+    fn changed(&self) {
+        self.0.unbounded_send(()).ok();
+    }
+}
+
+struct App1 {
+    window: AnyWindowHandle,
+    desk: Entity<Desk>,
+    dir: std::path::PathBuf,
+}
+
+impl Drop for App1 {
+    fn drop(&mut self) {
+        std::fs::remove_dir_all(&self.dir).ok();
+    }
+}
+
+async fn open(cx: &mut TestAppContext, admin: bool) -> App1 {
+    static N: AtomicU32 = AtomicU32::new(0);
+    let dir = std::env::temp_dir().join(format!("groschen-ui-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
+    let (bell, changed) = futures::channel::mpsc::unbounded();
+    let config = Config { dir: dir.clone(), device: NewDevice { name: "Test".into(), kind: DeviceKind::Computer }, secrets: crate::platform::keys::store(&dir, true), observer: Arc::new(Bell(bell)) };
+    let client = Client::demo(config, admin).unwrap();
+    let opened = cx.update(|cx| {
+        gpui_kit::init(cx);
+        install(Tokens::of(Choice::Light, WindowAppearance::Light), cx);
+        desk::bind_keys(cx);
+        let options = WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds(point(px(0.), px(0.)), size(px(1400.), px(1000.))))), ..Default::default() };
+        gpui_kit::open_window(options, cx, move |window, cx| cx.new(|cx| Desk::new(client, changed, Prefs::default(), window, cx)))
+    });
+    let (window, desk) = opened.await.unwrap();
+    let app = App1 { window, desk, dir };
+    app.keys(cx, &[]);
+    app
+}
+
+impl App1 {
+    /// Presses keys; what begins with "=" is typed.
+    fn keys(&self, cx: &mut TestAppContext, keys: &[&str]) {
+        for k in keys {
+            cx.update_window(self.window, |_, w, cx| match k.strip_prefix('=') {
+                Some(text) => w.input(text, cx),
+                None => w.press(k, cx),
+            })
+            .unwrap();
+            cx.run_until_parked();
+        }
+        cx.update_window(self.window, |_, w, cx| w.render_frame(cx)).unwrap();
+        cx.run_until_parked();
+    }
+
+    fn read<T>(&self, cx: &mut TestAppContext, f: impl FnOnce(&Desk) -> T) -> T {
+        cx.update(|cx| f(self.desk.read(cx)))
+    }
+
+    fn open_id(&self, cx: &mut TestAppContext) -> String {
+        self.read(cx, |d| d.open.clone().unwrap_or_default())
+    }
+
+    fn show(&self, cx: &mut TestAppContext, what: &str) {
+        cx.update_window(self.window, |_, w, cx| {
+            self.desk.update(cx, |d, cx| {
+                let id = d.state.receipts.iter().find(|r| r.title() == what).unwrap().id.clone();
+                d.open(Some(id), w, cx);
+                w.focus(&d.list_focus, cx);
+            })
+        })
+        .unwrap();
+        self.keys(cx, &[]);
+    }
+}
+
+/// The main modifier as the tests press it.
+fn main(key: &str) -> String {
+    format!("{}-{key}", if cfg!(target_os = "macos") { "cmd" } else { "ctrl" })
+}
+
+#[gpui_kit::test]
+async fn the_list_is_used_with_the_keyboard(cx: &mut TestAppContext) {
+    let a = open(cx, true).await;
+    let all = a.read(cx, |d| d.listed());
+    assert_eq!(a.open_id(cx), all[0]);
+    a.keys(cx, &["down", "down"]);
+    assert_eq!(a.open_id(cx), all[2]);
+    a.keys(cx, &["shift-down", "shift-down"]);
+    assert_eq!(a.read(cx, |d| d.chosen_receipts()), all[2..5]);
+    a.keys(cx, &["escape"]);
+    assert_eq!(a.read(cx, |d| d.chosen_receipts()), all[4..5]);
+    a.keys(cx, &["end", "down"]);
+    assert_eq!(a.open_id(cx), all[all.len() - 1]);
+    a.keys(cx, &["home", "up"]);
+    assert_eq!(a.open_id(cx), all[0]);
+}
+
+#[gpui_kit::test]
+async fn deleting_can_be_taken_back(cx: &mut TestAppContext) {
+    let a = open(cx, false).await;
+    a.show(cx, "Frühstück");
+    let (id, all) = (a.open_id(cx), a.read(cx, |d| d.listed()));
+    let at = all.iter().position(|i| *i == id).unwrap();
+    a.keys(cx, &["delete"]);
+    assert!(!a.read(cx, |d| d.listed()).contains(&id));
+    // the next one is open, so that one can go on
+    assert_eq!(a.open_id(cx), all[at + 1]);
+    a.keys(cx, &[&main("z")]);
+    assert_eq!(a.read(cx, |d| d.listed()), all);
+    assert_eq!(a.open_id(cx), id);
+}
+
+#[gpui_kit::test]
+async fn values_are_typed_where_they_stand(cx: &mut TestAppContext) {
+    let a = open(cx, false).await;
+    a.show(cx, "Frühstück");
+    let id = a.open_id(cx);
+    let gross = |a: &App1, cx: &mut TestAppContext| a.read(cx, |d| d.state.receipt(&id).unwrap().fields.gross);
+    let all = main("a");
+    a.keys(cx, &["enter", &all, "=12,5", "enter"]);
+    assert_eq!(gross(&a, cx), Some(1250));
+    // what is no amount stays there and is not taken
+    a.show(cx, "Frühstück");
+    a.keys(cx, &["enter", &all, "=zwölf", "enter"]);
+    assert_eq!(gross(&a, cx), Some(1250));
+    assert!(a.read(cx, |d| d.form.wrong.is_some_and(|w| w.0 == Field::Gross)));
+    // leaving the field that way is not forced, and Esc brings back the old one
+    a.show(cx, "Frühstück");
+    a.keys(cx, &["enter", "escape"]);
+    assert!(a.read(cx, |d| d.form.wrong.is_none()));
+    let text = cx.update(|cx| a.desk.read(cx).form.inputs[&Field::Gross].read(cx).value().to_string());
+    assert_eq!(text, "12,50");
+}
+
+#[gpui_kit::test]
+async fn what_is_typed_belongs_to_the_receipt_it_was_typed_for(cx: &mut TestAppContext) {
+    let a = open(cx, false).await;
+    a.show(cx, "Frühstück");
+    let id = a.open_id(cx);
+    a.keys(cx, &["enter", &main("a"), "=7,77"]);
+    a.show(cx, "Druckerpapier, Textmarker, Ordner");
+    let (other, first) = a.read(cx, |d| (d.open_receipt().unwrap().fields.gross, d.state.receipt(&id).unwrap().fields.gross));
+    assert_eq!((first, other), (Some(777), Some(4345)));
+}
+
+#[gpui_kit::test]
+async fn a_category_is_chosen_by_typing(cx: &mut TestAppContext) {
+    let a = open(cx, false).await;
+    a.show(cx, "Frühstück");
+    cx.update_window(a.window, |_, w, cx| a.desk.update(cx, |d, cx| d.open_choice(Field::Category, w, cx))).unwrap();
+    a.keys(cx, &["=porto", "enter"]);
+    assert!(a.read(cx, |d| d.popup.is_none()));
+    let name = a.read(cx, |d| d.state.lists.category(&d.open_receipt().unwrap().fields.category).map(str::to_string));
+    assert_eq!(name.as_deref(), Some("Porto und Versand"));
+}
+
+#[gpui_kit::test]
+async fn searching_narrows_and_esc_goes_back(cx: &mut TestAppContext) {
+    let a = open(cx, true).await;
+    let all = a.read(cx, |d| d.listed().len());
+    a.keys(cx, &[&main("f"), "=linde"]);
+    assert_eq!(a.read(cx, |d| d.listed().len()), 1);
+    a.keys(cx, &["escape"]);
+    assert_eq!(a.read(cx, |d| d.listed().len()), all);
+    // back in the list, where the arrows work again
+    let before = a.open_id(cx);
+    a.keys(cx, &["down"]);
+    assert_ne!(a.open_id(cx), before);
+}
+
+#[gpui_kit::test]
+async fn admins_check_one_after_the_other(cx: &mut TestAppContext) {
+    let a = open(cx, true).await;
+    a.show(cx, "Mittagessen");
+    let (id, all) = (a.open_id(cx), a.read(cx, |d| d.listed()));
+    a.keys(cx, &[&main("enter")]);
+    assert_eq!(a.read(cx, |d| d.state.receipt(&id).unwrap().status), Status::Checked);
+    let at = all.iter().position(|i| *i == id).unwrap();
+    assert_eq!(a.open_id(cx), all[at + 1]);
+    // somebody who is no admin cannot
+    let b = open(cx, false).await;
+    b.show(cx, "Frühstück");
+    let id = b.open_id(cx);
+    b.keys(cx, &[&main("enter")]);
+    assert_eq!(b.read(cx, |d| d.state.receipt(&id).unwrap().status), Status::Open);
+}

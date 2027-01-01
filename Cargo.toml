@@ -30,6 +30,10 @@ debug = "line-tables-only"
 opt-level = 2
 debug = false
 
+# Scaling pictures is part of this crate once compiled, and hopeless without any optimisation.
+[profile.dev.package.groschen]
+opt-level = 1
+
 [profile.release]
 lto = "thin"
 codegen-units = 1

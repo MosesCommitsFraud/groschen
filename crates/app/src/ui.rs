@@ -1,0 +1,127 @@
+//! The controls everything is made of.
+
+use crate::theme::{CONTROL, Look as _, RADIUS, Type as _};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use std::time::Duration;
+
+/// A Phosphor icon by its name, 16 px unless sized otherwise. Takes the colour of the text around it.
+pub fn icon(name: &str) -> component::Icon {
+    component::Icon::empty().path(SharedString::from(format!("icons/{name}.svg"))).size(px(16.)).flex_shrink_0()
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Kind {
+    /// The one thing to do here.
+    Primary,
+    /// Everything else with a border.
+    Plain,
+    /// Only text or icon until the pointer is there.
+    Quiet,
+}
+
+/// A button; its content is added by the caller. Can be reached with Tab.
+pub fn button(id: impl Into<ElementId>, kind: Kind, cx: &App) -> Stateful<Div> {
+    let t = cx.look().clone();
+    let b = div()
+        .id(id)
+        .flex()
+        .flex_shrink_0()
+        .h(px(CONTROL))
+        .px(px(11.))
+        .gap(px(7.))
+        .items_center()
+        .justify_center()
+        .rounded(px(RADIUS))
+        .border_1()
+        .border_color(transparent_black())
+        .body()
+        .strong()
+        .whitespace_nowrap()
+        .cursor_pointer()
+        .tab_index(0)
+        .role(Role::Button)
+        .focus_visible(|s| s.border_color(t.accent));
+    match kind {
+        Kind::Primary => b.bg(t.accent).text_color(t.on_accent).hover(|s| s.bg(t.accent_hover)).focus_visible(|s| s.border_color(t.ink)),
+        Kind::Plain => b.border_color(t.line_strong).text_color(t.ink).hover(|s| s.bg(t.field)),
+        Kind::Quiet => b.text_color(t.muted).hover(|s| s.bg(t.field_hover).text_color(t.ink)),
+    }
+}
+
+/// A square button with only an icon and its name as a tip.
+pub fn icon_button(id: impl Into<ElementId>, name: &str, tip: impl Into<SharedString>, cx: &App) -> Stateful<Div> {
+    let tip = tip.into();
+    button(id, Kind::Quiet, cx).w(px(CONTROL)).px_0().child(icon(name)).aria_label(tip.clone()).tip(tip)
+}
+
+pub fn disabled(b: Stateful<Div>, off: bool) -> Stateful<Div> {
+    if off { b.opacity(0.4).cursor_default() } else { b }
+}
+
+/// A hairline over the whole width.
+pub fn rule(cx: &App) -> Div {
+    div().h(px(1.)).w_full().flex_shrink_0().bg(cx.look().line)
+}
+
+pub fn dot(color: Hsla) -> Div {
+    div().size(px(6.)).rounded_full().flex_shrink_0().bg(color)
+}
+
+pub fn checkbox(on: bool, cx: &App) -> Div {
+    let t = cx.look();
+    let b = div().flex().flex_shrink_0().size(px(16.)).items_center().justify_center().rounded(px(4.)).border_1();
+    if on { b.bg(t.accent).border_color(t.accent).child(icon("check").size(px(12.)).text_color(t.on_accent)) } else { b.border_color(t.line_strong).bg(t.surface) }
+}
+
+/// Where a value stands that can be changed: always the same height, filled, with the accent around it while it
+/// has the keyboard.
+pub fn field_shell(id: impl Into<ElementId>, focused: bool, doubtful: bool, cx: &App) -> Stateful<Div> {
+    let t = cx.look().clone();
+    let (rest, hover) = if doubtful { (t.warn_soft, t.warn_soft) } else { (t.field, t.field_hover) };
+    div()
+        .id(id)
+        .flex()
+        .min_w_0()
+        .min_h(px(CONTROL))
+        .items_center()
+        .gap(px(6.))
+        .px(px(9.))
+        .rounded(px(RADIUS))
+        .border_1()
+        .border_color(if focused { t.accent } else { transparent_black() })
+        .bg(if focused { t.raised } else { rest })
+        .body()
+        .text_color(t.ink)
+        .when(!focused, |d| d.hover(|s| s.bg(hover)))
+}
+
+/// Shows that something is going on, without moving the layout.
+pub fn spinner(size: f32, color: Hsla) -> impl IntoElement {
+    icon("hourglass-medium").size(px(size)).text_color(color).with_animation("wait", Animation::new(Duration::from_millis(1600)).repeat().with_easing(ease_in_out), |i, d| i.opacity(0.45 + 0.55 * (d * 2. - 1.).abs()))
+}
+
+struct TipView(SharedString);
+
+impl Render for TipView {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = cx.look();
+        let (bg, fg) = if t.dark { (t.field_hover, t.ink) } else { (t.ink, t.surface) };
+        div().pt(px(4.)).child(div().max_w(px(320.)).px(px(8.)).py(px(4.)).rounded(px(RADIUS - 1.)).bg(bg).text_color(fg).font_family(crate::theme::FONT).small().child(self.0.clone()))
+    }
+}
+
+pub trait Tip: StatefulInteractiveElement + Sized {
+    fn tip(self, text: impl Into<SharedString>) -> Self {
+        let text = text.into();
+        self.tooltip(move |_, cx| cx.new(|_| TipView(text.clone())).into()).tooltip_show_delay(Duration::from_millis(450))
+    }
+}
+
+impl<E: StatefulInteractiveElement + Sized> Tip for E {}
+
+/// The surface of menus, calendars and dialogs.
+pub fn floating(cx: &App) -> Div {
+    let t = cx.look();
+    div().flex().flex_col().rounded(px(10.)).border_1().border_color(t.line_strong).bg(t.raised).text_color(t.ink).font_family(crate::theme::FONT).body().shadow(vec![BoxShadow { color: t.shadow, offset: point(px(0.), px(8.)), blur_radius: px(28.), spread_radius: px(-6.), inset: false }])
+}
