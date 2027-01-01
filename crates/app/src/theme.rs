@@ -88,8 +88,9 @@ impl Tokens {
             faint: c(0x69736c),
             line: c(0x232c27),
             line_strong: c(0x36423b),
-            field: c(0x1c2420),
-            field_hover: c(0x243029),
+            // see-through, because fields stand on the window as well as on dialogs
+            field: alpha(c(0xede7db), 0.045),
+            field_hover: c(0x29352e),
             hover: c(0x19201c),
             selected: c(0x20332b),
             accent: c(0x7fb8a4),

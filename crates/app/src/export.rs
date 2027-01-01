@@ -199,7 +199,7 @@ impl Desk {
         let body = match &e.stage {
             Stage::Asking => {
                 let me = cx.entity();
-                let forms = segments("export-form", &Form::ALL.map(Form::label), e.form, move |i, _, cx| me.update(cx, |this, cx| {
+                let forms = segments("export-form", &if wide < 540. { ["PDF", "ZIP", "Excel"] } else { Form::ALL.map(Form::label) }, e.form, move |i, _, cx| me.update(cx, |this, cx| {
                     if let Some(e) = this.export.as_mut() {
                         e.form = i;
                     }

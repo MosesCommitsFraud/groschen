@@ -398,11 +398,7 @@ impl Desk {
                 cx.notify();
             })))
             .child(icon_button("filter-group", "rows", format!("Gruppieren nach {}", self.list.by.label()), cx).relative().child(self.anchor("filter-group")).on_click(cx.listener(|this, _, w, cx| this.open_filter("group", w, cx))))
-            .child(icon_button("export-list", "export", "Zusammenstellen", cx).on_click(cx.listener(|this, _, w, cx| {
-                // everything that is listed; a selection has its own button
-                this.list.picked.clear();
-                this.export_list(w, cx)
-            })));
+            .child(icon_button("export-list", "export", "Zusammenstellen", cx).on_click(cx.listener(|this, _, w, cx| this.export_list(w, cx))));
         let rows = self.list.rows.clone();
         let me = cx.entity();
         let list = v_virtual_list(me, "receipts", self.list.sizes.clone(), move |this, range, window, cx| range.map(|i| this.row_at(&rows[i], i, wide, &columns, window, cx)).collect::<Vec<_>>()).track_scroll(&self.list.scroll).size_full();
