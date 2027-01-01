@@ -6,7 +6,7 @@ set -eu
 cd "$(dirname "$0")/.."
 profile=${1:-release}
 version=$(sed -n 's/^version = "\([0-9.]*\)"$/\1/p' Cargo.toml | head -1)
-target=${CARGO_TARGET_DIR:-target}
+target=$(cargo metadata --no-deps --format-version 1 | sed -n 's/.*"target_directory":"\([^"]*\)".*/\1/p')
 exe=$(cargo build -p groschen --bin groschen --profile "$profile" --locked --message-format=json-render-diagnostics | sed -n 's/.*"executable":"\([^"]*\/groschen\)".*/\1/p' | tail -1)
 out=$target/mac
 app=$out/Groschen.app
