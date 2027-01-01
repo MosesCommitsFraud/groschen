@@ -48,7 +48,7 @@ function Snap([string]$Name, [string[]]$More) {
         if ($p.HasExited -or $p.MainWindowHandle -ne 0) { break }
     }
     if ($p.HasExited -or $p.MainWindowHandle -eq 0) {
-        Write-Host "${Name}: kein Fenster"; Get-Content $log | Write-Host; $script:bad++
+        Write-Host "${Name}: no window"; Get-Content $log | Write-Host; $script:bad++
         if (-not $p.HasExited) { $p.Kill() }
         return
     }
@@ -76,4 +76,4 @@ foreach ($state in "ready", "update", "again", "installing", "done", "failed") {
     }
 }
 Remove-Item Env:GROSCHEN_SETUP_VIEW
-if ($bad) { throw "$bad Ansichten ohne Bild" }
+if ($bad) { throw "$bad views without a picture" }

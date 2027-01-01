@@ -1,242 +1,256 @@
 # Plan
 
-Stand: 01.01.2027. Alle Meilensteine sind gebaut, Server und Windows-Installer als Vorabversion veröffentlicht. Getestet ist alles nur mit erfundenen Belegen und nachgebauter KI, auf keinem echten iPhone und keinem Windows-PC mit Bildschirm. Was dafür noch fehlt, steht unter [Offen](#offen). Dieses Dokument gilt für alles, was gebaut wird, und wird bei jeder Änderung nachgezogen. Kurzfassung der Arbeitsregeln: [`CLAUDE.md`](../CLAUDE.md).
+[Deutsch](PLAN.de.md)
 
-## Ziel
+As of 1 January 2027. All milestones are built, server and Windows installer are published as pre-releases. Everything has only been tested with made-up receipts and a mock AI, on no real iPhone and no Windows PC with a screen. What is still missing for that is listed under [Open](#open). This document applies to everything that gets built and is updated with every change. Short version of the working rules: [`CLAUDE.md`](../CLAUDE.md).
 
-Foto machen oder Datei teilen, fertig. Die KI auf dem eigenen Server liest aus, was es ist, wer es ausgegeben hat, wofür und wie viel. Mitarbeiter sehen ihre Spesen, Admins sehen alle, prüfen sie und stellen sie zusammen.
+## Goal
 
-- iPhone-App (SwiftUI, kein iPad, kein Android), Desktop-App (GPUI), Server als Container.
-- **Windows zuerst.** Die Desktop-App muss dort vollständig funktionieren, der Mac kommt danach.
-- Oberfläche nur auf Deutsch.
+Take a photo or share a file, done. The AI on your own server reads what it is, who spent it, what for and how much. Employees see their expenses, admins see all of them, check them and compile them.
 
-**Zurückgestellt:** DATEV. Steuer wird trotzdem je Satz gespeichert, damit es später ohne Umbau geht.
+- iPhone app (SwiftUI, no iPad, no Android), desktop app (GPUI), server as a container.
+- **Windows first.** The desktop app has to work completely there, the Mac comes after.
+- The interface is in German only. Everything else in the repo is in English, see [Language](#language).
 
-**Später, nicht Teil dieses Plans:** Reisen und Übernachtungssätze im Outlook-Kalender, Kunden aus dem ERP über MCP, Kilometergeld, Abgleich mit der Firmenkreditkarte.
+**Postponed:** DATEV. Tax is still stored per rate, so it can be added later without rebuilding.
 
-## Entscheidungen
+**Later, not part of this plan:** trips and overnight rates from the Outlook calendar, customers from the ERP through MCP, mileage allowance, matching against the company credit card.
 
-| Thema | Entscheidung |
+## Decisions
+
+| Topic | Decision |
 |---|---|
-| Vertrauen | Der Server darf Belege lesen, weil KI und Admins sie sehen müssen. Die Übertragung ist verschlüsselt |
-| Datenhaltung | Der Server hat den gültigen Stand, Geräte haben eine Kopie und einen Postausgang |
-| Originale | Unveränderliche Dateien, benannt nach SHA-256. SQLite enthält nur die Daten dazu. Nie geprüfte, gelöschte Belege verschwinden nach 30 Tagen |
-| KI | Jedes Modell mit OpenAI-kompatibler Schnittstelle. Leere Einstellung = das Modell, das gerade läuft. Nie ein bestimmtes Modell voraussetzen |
-| Zugang von unterwegs | Gerät → iroh → Server → KI. Die Geräte sprechen nie direkt mit der KI. Ausgehend, verschlüsselt, direkt oder über ein Relay. Kein VPN, kein offener Port |
-| Anmeldung | Kein Konto, kein Passwort. Das gekoppelte Gerät ist die Anmeldung |
-| Gemeinsamer Code | Ein Kern in Rust für Server, Desktop und iPhone |
-| Aufbewahrung | 8 Jahre ab Ende des Jahres, in dem der Beleg entstand oder zuletzt geprüft wurde, je nachdem, was später ist |
+| Trust | The server may read receipts, because AI and admins have to see them. The transfer is encrypted |
+| Data | The server holds the valid state, devices hold a copy and an outbox |
+| Originals | Immutable files, named by SHA-256. SQLite only contains the data about them. Deleted receipts that were never checked disappear after 30 days |
+| AI | Any model with an OpenAI-compatible API. Empty setting = the model that is currently running. Never require a particular model |
+| Access on the road | Device → iroh → server → AI. The devices never talk to the AI directly. Outgoing, encrypted, direct or through a relay. No VPN, no open port |
+| Sign-in | No account, no password. The paired device is the sign-in |
+| Shared code | One core in Rust for server, desktop and iPhone |
+| Retention | 8 years from the end of the year in which the receipt was created or last checked, whichever is later |
 
-## Anmeldung und Rechte
+## Sign-in and rights
 
-Der Schlüssel eines Geräts liegt im Schlüsselspeicher des Systems.
+A device's key lives in the system's keychain.
 
-1. Neue Person gibt Firmencode und Namen ein.
-2. Ein Admin bestätigt sie einmal, in der Desktop-App oder auf der Verwaltungsseite. Vorher sieht und sendet das Gerät nichts.
-3. Weitere eigene Geräte koppelt die Person mit einem QR-Code von einem bestätigten Gerät.
-4. Gerät verloren: Admin sperrt es und ordnet das neue derselben Person zu.
+1. A new person enters the company code and their name.
+2. An admin confirms them once, in the desktop app or on the admin page. Before that the device sees and sends nothing.
+3. The person pairs further devices of their own with a QR code from a confirmed device.
+4. Device lost: the admin blocks it and assigns the new one to the same person.
 
-| | Mitarbeiter | Admin |
+| | Employee | Admin |
 |---|---|---|
-| Eigene Belege erfassen, ansehen, ändern | ja, ändern bis „geprüft“ | ja |
-| Belege anderer ansehen und herunterladen | nein | ja, nur in der Desktop-App |
-| Prüfen, Rückfrage, Erstatten, Zusammenstellen | nein | ja |
-| Personen bestätigen, Geräte sperren | nein | ja |
+| Capture, view and change own receipts | yes, change until “checked” | yes |
+| View and download other people's receipts | no | yes, only in the desktop app |
+| Check, ask a question, reimburse, compile | no | yes |
+| Confirm people, block devices | no | yes |
 
-Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte vergibt nur die Verwaltungsseite. Der Admin-Bereich fragt zusätzlich nach Windows Hello oder Touch ID, sofern eingerichtet.
+The server checks on **every** request who a receipt belongs to. Only the admin page hands out admin rights. The admin area additionally asks for Windows Hello or Touch ID, if set up.
 
-## Beleg
+## Receipt
 
-**Felder:** was, wer, Anlass, Händler, Datum, Brutto, Netto und Steuer je Satz, Währung, Zahlart, Kategorie, Reise, Kunde oder Projekt, Kostenstelle. Die KI schlägt alles vor, alles ist änderbar. Kategorien und Kostenstellen kommen aus Listen, die der Admin pflegt. Die Kostenstelle ist pro Person vorbelegt.
+**Fields:** what, who, occasion, merchant, date, gross, net and tax per rate, currency, payment method, category, trip, customer or project, cost center. The AI suggests everything, everything can be changed. Categories and cost centers come from lists the admin maintains. The cost center is preset per person.
 
-**Status:** `wird gelesen → offen → geprüft → erstattet`, dazu `Rückfrage` mit Text.
+**Status:** `reading → open → checked → refunded`, plus `question` with a text. In the apps: “wird gelesen”, “offen”, “geprüft”, “erstattet”, “Rückfrage”.
 
-- **Bilder:** Das Handy erkennt den Text zusätzlich selbst und schickt ihn mit. So funktioniert es auch mit Modellen, die keine Bilder lesen.
-- **PDFs:** Zuerst der enthaltene Text. Vorschaubilder erzeugt das Gerät, damit der Server klein bleibt.
-- **E-Rechnungen** (ZUGFeRD, XRechnung): XML direkt lesen, ohne KI.
-- **Gegenprüfung:** Hat nur die KI den Betrag gesehen, also ohne erkannten Text und Kassencode, ist er immer markiert. Dazu Summen, Steuersätze, Datum, doppelte Belege und der TSE-QR-Code deutscher Kassenbons. Unsichere Werte sind markiert, nie still geraten.
-- **KI nicht erreichbar:** Der Beleg bleibt gespeichert und wird später gelesen. Von Hand ausfüllen geht immer; mit Betrag, Datum und Bezeichnung gilt er als offen, und was eingetragen ist, überschreibt die KI nie.
-- **Gar keine KI eingerichtet:** Groschen funktioniert trotzdem. Ein neuer Beleg ist sofort offen und trägt „Ausfüllen“, bis Betrag und Datum da sind. Das Original bleibt am Beleg und steht beim Eintragen neben oder über den Feldern, mit dem Betrag als erstem Feld. Danach geht es zum nächsten unausgefüllten Beleg. E-Rechnungen und Kassencodes werden weiter ausgelesen, doppelte Belege weiter erkannt. Nirgends steht „Wird gelesen“ oder „Neu lesen“.
-- **Diktat:** füllt Felder oder legt einen Beleg ohne Foto an.
-- **Protokoll:** Jede Änderung mit Person, Zeit und altem Wert.
+- **Images:** The phone also recognizes the text itself and sends it along. That way it works with models that cannot read images, too.
+- **PDFs:** The contained text first. The device creates preview images so the server stays small.
+- **E-invoices** (ZUGFeRD, XRechnung): read the XML directly, without AI.
+- **Cross-check:** If only the AI has seen the amount, that is without recognized text and till code, it is always marked. In addition: sums, tax rates, date, duplicate receipts and the TSE QR code of German till receipts. Uncertain values are marked, never silently guessed.
+- **AI not reachable:** The receipt stays stored and is read later. Filling in by hand always works; with amount, date and title it counts as open, and the AI never overwrites what has been entered.
+- **No AI set up at all:** Groschen works anyway. A new receipt is open at once and says “Ausfüllen” (fill in) until amount and date are there. The original stays with the receipt and is shown next to or above the fields while entering, with the amount as the first field. After that it moves on to the next receipt that is not filled in. E-invoices and till codes are still read, duplicate receipts still detected. Nowhere does it say “Wird gelesen” or “Neu lesen”.
+- **Dictation:** fills fields or creates a receipt without a photo.
+- **Log:** Every change with person, time and old value.
 
-## Oberfläche
+## Interface
 
 ### iPhone
 
-- Startet in der **Übersicht** mit Summe und Liste der eigenen Spesen, nie in der Kamera.
-- **Plus-Knopf:** Foto, Datei, Diktat.
-- **Teilen-Erweiterung:** Bilder, PDFs und XML aus Mail, Dateien und anderen Apps landen direkt in Groschen.
+- Starts in the **overview** with the sum and list of your own expenses, never in the camera.
+- **Plus button:** photo, file, dictation.
+- **Share extension:** images, PDFs and XML from Mail, Files and other apps land directly in Groschen.
 
 ### Desktop
 
-- Links eine Leiste mit den Seiten (Belege, Reisen, für Admins Personen und Listen), darin „Neuer Beleg“, Diktat, Meine/Alle und unten die Einstellungen. Im schmalen Fenster wird daraus ein Menü in der Titelleiste.
-- Liste, Belegbild und Felder nebeneinander. Mit der Tastatur bedienbar.
-- Dateien hineinziehen, auch Anhänge aus Outlook.
-- Summen nach Zeitraum, Kategorie, Reise, Projekt und Kostenstelle.
-- Diktat wie auf dem iPhone.
+- On the left a bar with the pages (receipts, trips, for admins people and lists), holding “Neuer Beleg” (new receipt), dictation, mine/all and the settings at the bottom. In a narrow window it turns into a menu in the title bar.
+- List, receipt image and fields side by side. Usable with the keyboard.
+- Drag files in, including attachments from Outlook.
+- Sums by period, category, trip, project and cost center.
+- Dictation as on the iPhone.
 
 ### Admin
 
-- Derselbe Aufbau mit allen Personen, kein eigenes Programm.
-- Beleg ansehen, prüfen, rückfragen, Original herunterladen.
-- Zusammenstellung auf einen Blick: wer, was, wofür, wie viel. Als PDF mit Summen und Belegen, als ZIP der Originale und als Excel.
+- The same layout with all people, not a separate program.
+- View a receipt, check it, ask a question, download the original.
+- Compilation at a glance: who, what, what for, how much. As a PDF with sums and receipts, as a ZIP of the originals and as Excel.
 
-### Gestaltung
+### Design
 
-- Ruhig, modern, einheitlich. Ein gemeinsamer Satz Farben, Abstände und Schriftgrößen für alle Apps, hell und dunkel.
-- **Text nur, wo er gebraucht wird:** keine Untertitel, die den Titel wiederholen, keine Erklärtexte. Leere Zustände: ein Satz, eine Aktion.
-- **Phosphor-Icons, nie Lucide.** Keine Funkel-Symbole für KI.
-- Beträge mit Tabellenziffern, rechtsbündig.
-- Änderbare Werte sehen antippbar aus. Knöpfe stehen in einer Flucht.
-- Desktop: wie aus einem Guss, Vorbild sind Werkzeuge wie Linear und Figma. Neutrale Grautöne statt getönter Flächen, das Grün der Münze nur für die eine wichtige Aktion, die Auswahl und Zustände. Felder stehen als ruhige Zeilen da (Name links, Wert rechts) und zeigen Grund, Pfeil und Kalender erst unter dem Zeiger oder mit der Tastatur; ein leerer Wert heißt „Leer“. Kästen haben nur Felder ohne Namen daneben: Suche, Filter, Dialoge. Listenzeilen ohne Trennlinien, die gewählte Zeile als abgerundete Fläche. Eine Höhe für alle Knöpfe und Felder, eine für alle Leisten.
-- iPhone: Glas nur für Bedienelemente, Überschriften ohne Blase, Filter ohne Symbole, kein Logo über der Liste.
-- Diktat schreibt live ins Feld und lässt es danach offen.
-- Nichts, was nach Baukasten oder KI-generiert aussieht: keine Zierverläufe, kein Glanz, keine Illustrationen.
+- Calm, modern, consistent. One shared set of colors, spacing and type sizes for all apps, light and dark.
+- **Text only where it is needed:** no subtitles that repeat the title, no explanatory texts. Empty states: one sentence, one action.
+- **Phosphor icons, never Lucide.** No sparkle symbols for AI.
+- Amounts with tabular figures, right-aligned.
+- Values that can be changed look tappable. Buttons line up.
+- Desktop: all of a piece, modeled on tools like Linear and Figma. Neutral grays instead of tinted surfaces, the green of the coin only for the one important action, the selection and states. Fields are calm rows (name on the left, value on the right) and show background, arrow and calendar only under the pointer or with the keyboard; an empty value reads “Leer”. Only fields without a name beside them have boxes: search, filters, dialogs. List rows without dividers, the selected row as a rounded surface. One height for all buttons and fields, one for all bars.
+- iPhone: glass only for controls, headings without a bubble, filters without symbols, no logo above the list.
+- Dictation writes live into the field and leaves it open afterwards.
+- Nothing that looks like a template or AI-generated: no decorative gradients, no gloss, no illustrations.
 
 ### Icon
 
-Die **Münzreihe**: drei Münzen hintereinander, flach, ohne Verlauf und Schatten.
+The **row of coins**: three coins one behind the other, flat, without gradient or shadow.
 
-| Datei | Wofür |
+| File | What for |
 |---|---|
 | `assets/icon.svg` | Windows, Mac, GitHub |
-| `assets/icon-ios.svg` | iPhone, ohne runde Ecken, die schneidet iOS selbst |
-| `assets/icon-klein.svg` | bis 32 Pixel, etwa Taskleiste: nur zwei Münzen, damit die Zwischenräume offen bleiben |
+| `assets/icon-ios.svg` | iPhone, without rounded corners, iOS cuts those itself |
+| `assets/icon-klein.svg` | up to 32 pixels, such as the taskbar: only two coins, so the gaps stay open |
 
-Dunkelgrün `#1D4B3E`, Creme `#F4EBDD`. Das Grün ist auch die Akzentfarbe der Apps, im dunklen Modus aufgehellt. Form und Farben nicht ohne Rückfrage ändern.
+Dark green `#1D4B3E`, cream `#F4EBDD`. The green is also the accent color of the apps, lightened in dark mode. Do not change shape or colors without asking.
 
-## Server und Verwaltungsseite
+## Server and admin page
 
-Der Server lässt sich als Agent Plugin installieren und bringt eine Seite nach dem Standard MCP Apps mit: Status und KI, Personen, Geräte, Codes, Admin-Rechte, Listen, Spesensätze, Speicher. Belege selbst zeigt sie nicht.
+The server can be installed as an Agent Plugin and brings a page following the MCP Apps standard: status and AI, people, devices, codes, admin rights, lists, per diem rates, storage. It does not show receipts themselves.
 
-- Kommt mit 512 MB Arbeitsspeicher, einem Prozessorkern und schreibgeschütztem Container aus.
-- Daten liegen in einem benannten Volume, weil Plugin-Plattformen oft keine Ordner des Hosts zulassen.
-- Ein zweiter Speicherort lässt sich eintragen (S3-kompatibel oder WebDAV, etwa ein NAS). Dorthin wird jede Nacht gesichert. Nach dem Zurückspielen schicken die Geräte nach, was seitdem dazukam.
-- Buchungsbelege müssen 8 Jahre aufbewahrt werden. Das Löschen ist bis dahin gesperrt.
+- Gets by with 512 MB of memory, one CPU core and a read-only container.
+- Data lives in a named volume, because plugin platforms often do not allow host folders.
+- A second storage location can be entered (S3-compatible or WebDAV, such as a NAS). A backup goes there every night. After restoring, the devices send whatever was added since.
+- Accounting records have to be kept for 8 years. Deleting is locked until then.
 
-## Reisen und Spesensätze
+## Trips and per diem rates
 
-Reise mit Beginn, Ende und Ort. Sätze haben einen Gültigkeitszeitraum und sind änderbar.
+A trip has a start, an end and a place. Rates have a validity period and can be changed.
 
-| Inland 2027 | |
+| Germany 2027 | |
 |---|---|
-| An- und Abreisetag, ab 8 Stunden | 14 € |
-| Voller Tag | 28 € |
-| Übernachtung ohne Beleg | 20 € |
-| Kürzung bei gestelltem Frühstück | 5,60 € |
-| Kürzung bei gestelltem Mittag- oder Abendessen | je 11,20 € |
+| Day of arrival and departure, from 8 hours | €14 |
+| Full day | €28 |
+| Overnight stay without a receipt | €20 |
+| Reduction for a provided breakfast | €5.60 |
+| Reduction for a provided lunch or dinner | €11.20 each |
 
-Auslandssätze aus dem BMF-Schreiben vom 22.12.2026.
+Rates abroad from the letter of the German Federal Ministry of Finance (BMF) dated 22 December 2026.
 
-## Meilensteine
+## Milestones
 
-Der Reihe nach. Jeder endet lauffähig, mit Tests, neuer Version und aktualisiertem Plan.
+In order. Each one ends runnable, with tests, a new version and an updated plan.
 
-### 1. Gerüst
+### 1. Scaffold
 
-- [x] Workspace, Bauprofile und CI für Windows, Server und iPhone
-- [x] Server mit Datenbank, Kopplung, Personen, Geräten und Rollen
-- [x] Verbindung über iroh, auch aus einem fremden Netz (geprüft nur über das Relay, ohne direkten Weg)
-- [x] Verwaltungsseite und Image
-- [x] Leere Apps für Windows und iPhone, die sich koppeln lassen, mit gemeinsamen Farben und Icon
+- [x] Workspace, build profiles and CI for Windows, server and iPhone
+- [x] Server with database, pairing, people, devices and roles
+- [x] Connection through iroh, also from a foreign network (checked only through the relay, without a direct path)
+- [x] Admin page and image
+- [x] Empty apps for Windows and iPhone that can be paired, with shared colors and icon
 
-*Fertig, wenn Tests belegen, dass niemand fremde Belege abrufen kann und ein unbestätigtes oder gesperrtes Gerät nichts bekommt.*
+*Done when tests prove that nobody can fetch other people's receipts and an unconfirmed or blocked device gets nothing.*
 
-### 2. Belege rein
+### 2. Receipts in
 
-- [x] Ablage der Originale mit Prüfwert
-- [x] Postausgang auf iPhone und Desktop
-- [x] iPhone: Foto mit mehreren Seiten, Datei, Teilen-Erweiterung
-- [x] Windows: Hineinziehen aus Explorer und Outlook (Outlook nur mit nachgebauten Daten geprüft)
+- [x] Storage of the originals with a checksum
+- [x] Outbox on iPhone and desktop
+- [x] iPhone: photo with several pages, file, share extension
+- [x] Windows: dragging in from Explorer and Outlook (Outlook checked with recreated data only)
 
-*Fertig, wenn offline erfasste Belege genau einmal ankommen, auch nach einem Abbruch.*
+*Done when receipts captured offline arrive exactly once, even after an interruption.*
 
-### 3. Auslesen
+### 3. Reading
 
-- [x] Warteschlange und KI-Aufruf mit Bild, mit Rückfall auf reinen Text
-- [x] Texterkennung auf dem iPhone, Text aus PDFs, E-Rechnungen
-- [x] Gegenprüfung mit Markierung unsicherer Werte, TSE-QR-Code, doppelte Belege
+- [x] Queue and AI call with an image, falling back to plain text
+- [x] Text recognition on the iPhone, text from PDFs, e-invoices
+- [x] Cross-check that marks uncertain values, TSE QR code, duplicate receipts
 
-*Fertig, wenn erzeugte Testbelege stimmen und kein falscher Betrag ohne Markierung durchgeht.*
+*Done when generated test receipts are right and no wrong amount gets through unmarked.*
 
-### 4. Übersicht und Bearbeiten
+### 4. Overview and editing
 
-- [x] Liste, Belegbild und Felder auf Windows, Übersicht und Beleg auf dem iPhone
-- [x] Summen und Filter
-- [x] Diktat auf beiden
+- [x] List, receipt image and fields on Windows, overview and receipt on the iPhone
+- [x] Sums and filters
+- [x] Dictation on both
 
-*Fertig, wenn Tests und Bildschirmfotos auf Windows und iPhone stimmen, hell und dunkel.*
+*Done when tests and screenshots on Windows and iPhone are right, light and dark.*
 
 ### 5. Admin
 
-- [x] Alle Personen, Prüfen, Rückfrage, Erstatten
-- [x] Herunterladen und Zusammenstellen als PDF, ZIP und Excel
-- [x] Protokoll, Aufbewahrung, nächtliche Sicherung
+- [x] All people, checking, questions, reimbursing
+- [x] Downloading and compiling as PDF, ZIP and Excel
+- [x] Log, retention, nightly backup
 
-*Fertig, wenn eine Sicherung zurückgespielt wurde.*
+*Done when a backup has been restored.*
 
-### 6. Reisen
+### 6. Trips
 
-- [x] Reisen anlegen, Belege zuordnen
-- [x] Sätze im In- und Ausland, Kürzungen, Abrechnung
+- [x] Create trips, assign receipts
+- [x] Rates at home and abroad, reductions, statement
 
-*Fertig, wenn von Hand gerechnete Beispiele übereinstimmen.*
+*Done when examples calculated by hand match.*
 
-### 7. Verteilung
+### 7. Distribution
 
-- [x] Windows-Installer mit Updates, Server-Image
-- [x] Mac-App: `scripts/mac-app.sh` baut App und Disk-Image für Apple-Chips. Nur für den eigenen Mac signiert, ohne Updates und nicht veröffentlicht
-- [x] Kurzanleitung für Server und Apps
-- [x] TestFlight vorbereitet, aber nicht hochgeladen: [`TESTFLIGHT.md`](TESTFLIGHT.md)
+- [x] Windows installer with updates, server image
+- [x] Mac app: `scripts/mac-app.sh` builds the app and a disk image for Apple silicon. Signed for your own Mac only, without updates and not published
+- [x] Short guide for server and apps
+- [x] TestFlight prepared but not uploaded: [`TESTFLIGHT.md`](TESTFLIGHT.md)
+- [x] The installer opens a setup window of its own, drawn by the app: falling coins are the progress, at the end they form the row of the icon. Every merge that changes the desktop app publishes its version as a pre-release
+- [x] App Store Connect: app created, store page in German and English, texts in [`APPSTORE.md`](APPSTORE.md). Nothing uploaded or submitted
 
-*Fertig, wenn Installation und Update auf einem frischen Windows durchlaufen.*
+*Done when installation and update run through on a fresh Windows.*
 
-## Arbeitsweise
+## How we work
 
 ### Git
 
-- Ein Branch mit Worktree pro Thema, Pull Request nach `main`, selbst mergen, sobald die CI grün ist. Danach Branch und Worktree löschen. Regelmäßig pushen.
-- Commits mit der noreply-Adresse, ohne Claude als Co-Autor und ohne „Generated with“.
-- Mit jedem neuen Stand die Version erhöhen. Auf dem iPhone steigt die Build-Nummer jedes Mal um genau eins.
+- One branch with a worktree per topic, pull request to `main`, merge it yourself as soon as the CI is green. Then delete branch and worktree. Push regularly.
+- Commits with the noreply address, without Claude as a co-author and without “Generated with”.
+- Raise the version with every new state. On the iPhone the build number goes up by exactly one each time.
 
-### Öffentliches Repo
+### Language
 
-- Keine echten Belege, Firmennamen, Postadressen oder Zugänge. Keine Namen anderer eigener Projekte, auch nicht in Commits und Pull Requests. Übernommener Code wird vollständig umbenannt.
-- Lokales liegt in `*.local.md`, `.env*` und `testbelege/`. Diese Dateien sind von Git ausgenommen.
+- The interface of the apps stays German.
+- Everything that lives in the repo and on GitHub is in English: commits, titles and descriptions of pull requests, branch names, code comments, names in the CI, release notes.
+- Every document exists twice: `NAME.md` in English and `NAME.de.md` in German. Whoever changes one changes both in the same pull request. If they differ, the English version applies.
+- `CLAUDE.md` exists in English only.
+- Older German commits on `main` stay as they are for now, see [Open](#open).
 
-### Ohne Rückfrage erlaubt
+### Public repo
 
-Pushen, Pull Requests öffnen und mergen, GitHub-Seite pflegen, Server-Image und Windows-Installer als Vorabversion veröffentlichen, Build-Ordner dieses Projekts leeren. Entscheidungen innerhalb dieses Plans selbst treffen und hier eintragen.
+- No real receipts, company names, postal addresses or credentials. No names of other projects of our own, not in commits or pull requests either. Code taken over is renamed completely.
+- Local things live in `*.local.md`, `.env*` and `testbelege/`. These files are excluded from Git.
 
-### Nicht erlaubt
+### Allowed without asking
 
-TestFlight und App Store, kostenpflichtige Dienste, Änderungen an anderen Projekten, Umschreiben der Git-Historie auf `main`. Hängt ein Schritt an einer Person, kommt er unter „Offen“ und es geht mit dem nächsten weiter.
+Pushing, opening and merging pull requests, maintaining the GitHub page, publishing server image and Windows installer as pre-releases, emptying this project's build folders. Making decisions within this plan yourself and recording them here.
 
-### Prüfen
+### Not allowed
 
-- Windows wird über GitHub Actions gebaut und getestet. Jeder Pull Request an der Desktop-App legt Bildschirmfotos ab, die vor dem Mergen angesehen werden.
-- iPhone: Die CI baut die App und lässt ihre Tests im Simulator laufen. Die Bedienung mit dem Finger läuft auf dem eigenen Mac: `ios/walk.py "iPhone 18 Pro" <Ordner>`, mit `--dark` dunkel. Nach jeder Änderung an der Oberfläche laufen lassen und die Bilder ansehen. Auf den Rechnern von GitHub (`iphone-bedienung.yml`) kam sie nie durch, sie sind dafür zu klein.
-- `crates/whole` prüft die ganze Strecke: Beleg ohne Netz erfassen, lesen, prüfen, exportieren, erstatten.
-- Was die CI nicht zeigen kann (Windows Hello, Ziehen aus Outlook, Mikrofon), kommt als kurze Liste in `docs/WINDOWS-TEST.md`.
-- Getestet wird mit erzeugten Belegen und einer nachgebauten KI. Der Rechner, auf dem entwickelt wird, erreicht die echte KI nicht, und das soll er auch nicht: Den Zugang zur KI hat allein der Server. Er bekommt ihn in den Einstellungen des Plugins, die Geräte koppeln sich mit dem Code von der Verwaltungsseite. Mit echter KI wird deshalb erst nach der Installation geprüft, das Werkzeug `groschen_status` sagt, ob sie antwortet.
+TestFlight and App Store, paid services, changes to other projects, rewriting the Git history on `main`. If a step depends on a person, it goes under “Open” and work continues with the next one.
 
-### Speicherplatz
+### Checking
 
-- Alle Worktrees bauen in denselben `target`-Ordner. Dev-Profil mit `debug = "line-tables-only"`, Abhängigkeiten ohne Debug-Infos.
-- Vor jedem Meilenstein und nach großen Builds prüfen. Über 10 GB in `target` oder unter 20 GB frei: `cargo clean`.
+- Windows is built and tested through GitHub Actions. Every pull request to the desktop app stores screenshots, which are looked at before merging.
+- iPhone: The CI builds the app and runs its tests in the simulator. Operating it with a finger runs on your own Mac: `ios/walk.py "iPhone 18 Pro" <folder>`, dark with `--dark`. Run it after every change to the interface and look at the pictures. On GitHub's machines (`iphone-bedienung.yml`) it never got through, they are too small for it.
+- `crates/whole` checks the whole path: capture a receipt without a network, read, check, export, reimburse.
+- What the CI cannot show (Windows Hello, dragging from Outlook, microphone) goes as a short list into `docs/WINDOWS-TEST.md` and `docs/WINDOWS-TEST.de.md`.
+- Testing uses generated receipts and a mock AI. The machine used for development cannot reach the real AI, and it is not supposed to: only the server has access to the AI. It gets that access in the settings of the plugin, the devices are paired with the code from the admin page. So a real AI is only tested after installation; the tool `groschen_status` says whether it answers.
 
-## Offen
+### Disk space
 
-Nichts davon hält den Start auf.
+- All worktrees build into the same `target` folder. Dev profile with `debug = "line-tables-only"`, dependencies without debug info.
+- Check before every milestone and after big builds. More than 10 GB in `target` or less than 20 GB free: `cargo clean`.
 
-- [ ] Plugin auf der eigenen Plattform installieren, in seinen Einstellungen die Adresse der KI eintragen und mit dem Code von der Verwaltungsseite ein Gerät koppeln: [Kurzanleitung](ANLEITUNG.md). Dann einige echte Belege aufnehmen. Mit einem echten Modell ist das Auslesen bisher nie gelaufen, und die Verwaltungsseite ist nur in einer nachgebauten Umgebung getestet.
-- [x] Das Server-Image auf GitHub ist öffentlich abrufbar.
-- [ ] `docs/WINDOWS-TEST.md` auf einem echten Windows-PC durchgehen.
-- [ ] `ios/Config/Local.xcconfig` mit Team und Bundle-ID anlegen, die App mit `ios/install.sh` auf das eigene iPhone bringen und die Liste in `docs/TESTFLIGHT.md` durchgehen. TestFlight kommt zuletzt, hochgeladen wird nur von Hand.
-- [x] Bedienung der iPhone-App im Simulator auf dem eigenen Mac ausprobieren.
-- [ ] Entscheiden, ob Installer und Mac-App signiert werden sollen. Das kostet jährlich; ohne warnt Windows bei der Installation.
-- [ ] Eine Musterabrechnung mit Reise von einer Steuerfachkraft ansehen lassen, und die Excel-Datei einmal in echtem Excel öffnen.
-- [ ] Ziel für die nächtliche Sicherung auf der Verwaltungsseite eintragen. Bis dahin wird nichts gesichert.
-- [ ] Entscheiden, ob die Desktop-App eine eigene Schrift mitbringen soll (etwa Inter, frei lizenziert). Zurzeit nimmt sie die des Systems, unter Windows Segoe UI Variable.
-- [ ] Entscheiden, ob Sicherungen verschlüsselt werden sollen. Zurzeit liegen sie lesbar am Ziel, samt dem Schlüssel des Servers. Verschlüsselt bräuchte es ein Kennwort, ohne das sich nichts zurückspielen lässt.
+## Open
+
+None of this holds up the start.
+
+- [ ] Install the plugin on your own platform, enter the address of the AI in its settings and pair a device with the code from the admin page: [guide](GUIDE.md). Then capture a few real receipts. Reading has never run with a real model so far, and the admin page has only been tested in a mock environment.
+- [x] The server image on GitHub is publicly available.
+- [ ] Go through `docs/WINDOWS-TEST.md` on a real Windows PC.
+- [ ] Create `ios/Config/Local.xcconfig` with team and bundle ID, put the app on your own iPhone with `ios/install.sh` and go through the list in `docs/TESTFLIGHT.md`. TestFlight comes last, uploading is done by hand only.
+- [ ] App Store Connect: confirm privacy answers, age rating and EU trader status, enter the copyright, add screenshots, upload a build. Suggestions are in [`APPSTORE.md`](APPSTORE.md).
+- [x] Try operating the iPhone app in the simulator on your own Mac.
+- [ ] Decide whether installer and Mac app should be signed. That costs money every year; without it Windows warns during installation.
+- [ ] Have a tax professional look at a sample statement with a trip, and open the Excel file once in real Excel.
+- [ ] Enter a target for the nightly backup on the admin page. Until then nothing is backed up.
+- [ ] Decide whether the desktop app should ship a typeface of its own (such as Inter, freely licensed). At the moment it uses the system one, Segoe UI Variable on Windows.
+- [ ] Decide whether the German commit messages on `main` are rewritten in English after the fact. That rewrites history, changes every commit ID and needs a forced push; open branches would have to be moved afterwards.
+- [ ] Decide whether backups should be encrypted. At the moment they are readable at the target, including the server's key. Encrypted, they would need a password without which nothing can be restored.

@@ -1,88 +1,92 @@
-# Texte und Angaben für App Store Connect
+# Texts and answers for App Store Connect
 
-Zum Kopieren. Die Zahl in Klammern ist die Höchstlänge, darunter steht die gezählte Länge. Die App ist nur auf Deutsch, also gibt es nur diese eine Sprache.
+[Deutsch](APPSTORE.de.md)
 
-## Allgemein
+To copy from. The number in brackets is the maximum length, the counted length is below it. The app is in German only, the store page is in German and English. This file has the English texts, [`APPSTORE.de.md`](APPSTORE.de.md) the German ones.
 
-| Feld | Wert |
+## General
+
+| Field | Value |
 |---|---|
-| Name (30) | Groschen: Spesen |
-| Bundle-ID | app.groschen.ios |
+| Name (30) | Groschen: Expenses |
+| Bundle ID | app.groschen.ios |
 | SKU | groschen-ios |
-| Hauptsprache | Deutsch |
-| Kategorie | Wirtschaft, zweite: Finanzen |
-| Preis | Kostenlos, keine In-App-Käufe |
-| Copyright | Jahr und eigener Name |
-| Datenschutz-URL | https://github.com/MosesCommitsFraud/groschen/blob/main/docs/DATENSCHUTZ.md |
-| Support-URL | https://github.com/MosesCommitsFraud/groschen/blob/main/docs/HILFE.md |
-| Veröffentlichung | Manuell |
+| Primary language | German, also English (U.S.) |
+| Category | Business, second: Finance |
+| Price | Free, no in-app purchases |
+| Copyright | Year and your own name |
+| Privacy policy URL | https://github.com/MosesCommitsFraud/groschen/blob/main/docs/PRIVACY.md |
+| Support URL | https://github.com/MosesCommitsFraud/groschen/blob/main/docs/HELP.md |
+| Release | Manually |
 
-## Untertitel (30)
+## Subtitle (30)
 
-28 Zeichen.
-
-```text
-Belege per Foto an die Firma
-```
-
-## Werbetext (170)
-
-156 Zeichen.
+29 characters.
 
 ```text
-Beleg fotografieren oder aus Mail teilen. Groschen schickt ihn an den Server deiner Firma und nirgendwohin sonst. Ohne Konto, ohne Werbung, ohne Auswertung.
+Send receipts to your company
 ```
 
-## Stichwörter (100)
+## Promotional text (170)
 
-96 Zeichen.
+164 characters.
 
 ```text
-Beleg,Quittung,Reisekosten,Rechnung,Abrechnung,Auslagen,Kassenbon,Scanner,Dienstreise,Erstattung
+Photograph a receipt or share it from Mail. Groschen sends it to your company's own server and nowhere else. No account, no ads, no analytics. The app is in German.
 ```
 
-## Beschreibung (4000)
+## Keywords (100)
 
-2173 Zeichen.
+96 characters.
 
 ```text
-Groschen ist eine Spesen-App für Firmen, die ihre Belege auf einem eigenen Server behalten. Diesen Server betreibt deine Firma selbst. Ohne ihn kannst du nichts einreichen. Ansehen kannst du die App trotzdem: „Ansehen ohne Server“ auf der ersten Seite zeigt sie mit erfundenen Belegen.
-
-Verbinden
-Deine Firma gibt dir einen Code, als QR-Code oder als Text. Du scannst ihn oder fügst ihn ein und gibst deinen Namen an. Ein Admin gibt dich einmal frei. Ein Konto oder ein Passwort gibt es nicht.
-
-Belege erfassen
-Über das Plus nimmst du ein Foto auf, wählst eine Datei, diktierst oder trägst eine Ausgabe ohne Beleg ein. Die Kamera findet das Papier, löst von selbst aus und nimmt auch mehrere Seiten auf. Bilder, PDFs und E-Rechnungen aus Mail, Dateien und anderen Apps kommen über „Teilen“ nach Groschen. Ohne Netz wartet der Beleg auf dem iPhone und wird später gesendet.
-
-Auslesen
-Hat deine Firma am Server eine KI eingerichtet, liest sie Händler, Datum, Betrag und Steuer aus. Das iPhone erkennt den Text auf dem Foto selbst und schickt ihn mit. Unsichere Werte sind markiert. Du kannst alles ändern, bis der Beleg geprüft ist. Ohne KI trägst du die Werte selbst ein, das Foto bleibt am Beleg. Diktat braucht ein Sprachmodell am Server.
-
-Übersicht
-Du siehst die Summe deiner Ausgaben und was davon noch offen ist. Suchen und filtern kannst du nach Status, Zeitraum, Kategorie und Reise. Hat ein Admin eine Rückfrage, meldet sich das iPhone, und du antwortest direkt am Beleg.
-
-Reisen
-Du legst eine Reise mit Beginn, Ende und Ort an und ordnest ihr Belege zu. Groschen rechnet die Verpflegungspauschale aus und zeigt, was du bekommst.
-
-Außerdem
-Ein Widget zeigt die offene Summe. Scannen und Diktieren lassen sich ins Kontrollzentrum legen. Auf Wunsch sperrt Face ID die App.
-
-Deine Daten
-Belege gehen verschlüsselt an den Server deiner Firma und an niemanden sonst. Dort sehen sie die Admins deiner Firma. Der Anbieter der App betreibt keinen Server und sieht keine Belege. Es gibt keine Werbung und keine Auswertung.
-
-Groschen ist Open Source. Den Server und die App für Windows findest du über die Support-Seite. Die App gibt es nur für das iPhone und nur auf Deutsch.
+receipt,travel,invoice,reimbursement,scanner,business trip,per diem,self-hosted,e-invoice,German
 ```
 
-## Neu in dieser Version (4000)
+## Description (4000)
 
-44 Zeichen.
+2146 characters.
 
 ```text
-Die erste Version von Groschen im App Store.
+Groschen is an expense app for companies that keep their receipts on a server of their own. Your company runs this server itself. Without it you cannot submit anything. You can still look around: “Ansehen ohne Server” (look without a server) on the first page shows the app with made-up receipts.
+
+The app is in German only. It is made for companies in Germany, with German per diem rates and tax.
+
+Connect
+Your company gives you a code, as a QR code or as text. You scan it or paste it and enter your name. An admin approves you once. There is no account and no password.
+
+Capture receipts
+The plus button takes a photo, picks a file, dictates, or enters an expense without a receipt. The camera finds the paper, triggers by itself and also captures several pages. Pictures, PDFs and e-invoices from Mail, Files and other apps reach Groschen through “Share”. Without a connection the receipt waits on the iPhone and is sent later.
+
+Reading
+If your company has set up an AI on the server, it reads merchant, date, amount and tax. The iPhone recognizes the text on the photo itself and sends it along. Uncertain values are marked. You can change everything until the receipt has been checked. Without an AI you enter the values yourself, and the photo stays with the receipt. Dictation needs a speech model on the server.
+
+Overview
+You see the sum of your expenses and how much of it is still open. Search and filter by status, period, category and trip. If an admin has a question, the iPhone tells you, and you answer right at the receipt.
+
+Trips
+Create a trip with start, end and place, and assign receipts to it. Groschen works out the meal allowance and shows what you get.
+
+Also
+A widget shows the open sum. Scanning and dictating can be added to Control Center. If you like, Face ID locks the app.
+
+Your data
+Receipts go encrypted to your company's server and to nobody else. Your company's admins see them there. The provider of the app runs no server and sees no receipts. There are no ads and no analytics.
+
+Groschen is open source. You find the server and the app for Windows through the support page. The mobile app is for iPhone only.
 ```
 
-## Hinweise für die Prüfer (4000, Englisch)
+## What's new in this version (4000)
 
-2849 Zeichen. „Anmeldung erforderlich“ nicht ankreuzen: Es gibt keine Anmeldung.
+47 characters.
+
+```text
+The first version of Groschen in the App Store.
+```
+
+## Notes for the reviewers (4000)
+
+2849 characters, the same for both languages. Do not tick “Sign-in required”: there is no sign-in.
 
 ```text
 Groschen is an expense app for companies. Employees photograph receipts, and the app sends them to a server that the employee's own company runs. The server is open source and any company can run it. The app is in German only.
@@ -116,21 +120,21 @@ OTHER
 - The app is free. Pairing codes connect a device to a company's server and unlock no paid content.
 ```
 
-## Angaben, die du bestätigen musst
+## Answers you have to confirm
 
-Das sind Vorschläge. Du gibst diese Erklärungen gegenüber Apple ab, also lies sie vorher durch und ändere, was für dich nicht stimmt.
+These are suggestions. You make these declarations to Apple, so read them first and change what is not right for you.
 
-| Frage | Vorschlag | Warum |
+| Question | Suggestion | Why |
 |---|---|---|
-| Datenschutz: Erfasst die App Daten? | Nein, keine Daten erfasst | Apple fragt nach dem, was der Anbieter der App und seine Partner bekommen. Das ist nichts: Belege gehen an den Server der Firma, es gibt keine Analyse-Dienste. Dasselbe steht in `PrivacyInfo.xcprivacy`. Ohne eigenes Relay sehen die öffentlichen iroh-Server IP-Adresse und Gerätekennung. Betreibst du selbst einen Server, den andere nutzen, bekommst du dort Daten als Betreiber |
-| Tracking | Nein | Keine Werbung, keine Kennungen, keine fremden Dienste in der App |
-| Altersfreigabe | Überall „Nein“ oder „Keine“ | Keine fremden Inhalte, kein Webzugang, keine Käufe. Rückfrage und Antwort hängen an einem Beleg und gehen nur zwischen Admin und Mitarbeiter derselben Firma. Fragt Apple nach Nachrichten zwischen Nutzern, musst du entscheiden, ob das darunter fällt |
-| Verschlüsselung | So lassen: Im Build steht `ITSAppUsesNonExemptEncryption` auf `NO`, deshalb fragt Apple beim Hochladen nicht | Damit erklärst du, dass die App nur ausgenommene Verschlüsselung nutzt. Sie verschlüsselt die Verbindung zum Server mit üblichen Verfahren (TLS 1.3), aber mit einer eigenen Bibliothek statt der von iOS. Siehst du das strenger, stell den Schlüssel auf `YES` und wähle „übliche Algorithmen zusätzlich zu denen von iOS“. Für Frankreich kann Apple dann einen Nachweis verlangen |
-| Rechte an Inhalten | Keine Inhalte Dritter | Die Symbole kommen von iOS, die Bibliotheken sind frei lizenziert und stehen in der App unter Einstellungen, „Lizenzen“. Die Belege der Vorschau sind erfunden |
-| Händler in der EU (DSA) | Kein Händler, wenn du die App als Privatperson und kostenlos anbietest | Läuft das Entwicklerkonto auf eine Firma oder gehört die App zu deinem Beruf, bist du Händler. Dann zeigt Apple Anschrift, Telefon und E-Mail öffentlich |
+| Privacy: does the app collect data? | No, no data collected | Apple asks about what the provider of the app and its partners receive. That is nothing: receipts go to the company's server, and there are no analytics services. `PrivacyInfo.xcprivacy` says the same. Without a relay of your own, the public iroh servers see the IP address and a device identifier. If you run a server that others use, you receive data there as its operator |
+| Tracking | No | No ads, no identifiers, no outside services in the app |
+| Age rating | “No” or “None” throughout | No outside content, no web access, no purchases. Questions and answers belong to a receipt and only pass between admin and employee of the same company. If Apple asks about messages between users, you have to decide whether that counts |
+| Encryption | Leave as it is: the build has `ITSAppUsesNonExemptEncryption` set to `NO`, so Apple does not ask when uploading | With that you declare that the app only uses exempt encryption. It encrypts the connection to the server with standard methods (TLS 1.3), but with a library of its own instead of the one in iOS. If you take a stricter view, set the key to `YES` and choose “standard algorithms in addition to those in iOS”. Apple may then want a document for France |
+| Content rights | No third-party content | The symbols come from iOS, the libraries are freely licensed and listed in the app under settings, “Lizenzen”. The receipts of the preview are made up |
+| Trader in the EU (DSA) | Not a trader, if you offer the app as a private person and for free | If the developer account belongs to a company or the app is part of your profession, you are a trader. Apple then shows address, phone number and e-mail publicly |
 
-## Was vor dem Einreichen noch fehlt
+## What is still missing before submitting
 
-- Bildschirmfotos. Am besten aus „Ansehen ohne Server“, dann sind nur erfundene Belege zu sehen. `ios/walk.py "iPhone 18 Pro" <Ordner>` legt welche ab.
-- Ein hochgeladener Build, siehe [`TESTFLIGHT.md`](TESTFLIGHT.md).
-- Verlangt Apple trotz der Hinweise einen Zugang, braucht es für die Dauer der Prüfung einen erreichbaren Server mit Firmencode. Der Code kommt dann nur in App Store Connect, nie in dieses Repo.
+- Screenshots. Best taken from “Ansehen ohne Server”, where only made-up receipts are shown. `ios/walk.py "iPhone 18 Pro" <folder>` saves some. English uses the German ones if it has none of its own.
+- An uploaded build, see [`TESTFLIGHT.md`](TESTFLIGHT.md).
+- If Apple wants access in spite of the notes, a reachable server with a company code is needed for the time of the review. The code then only goes into App Store Connect, never into this repo.

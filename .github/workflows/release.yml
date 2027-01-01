@@ -2,7 +2,7 @@
 # preview release, from which the installed apps update themselves. Every push to main that changes what ends up in
 # the desktop app publishes the version in Cargo.toml, and so does "Run workflow" on main. Pull requests that touch
 # the installer or the setup window only build and try it.
-name: Veröffentlichen
+name: Release
 
 on:
   workflow_dispatch:
@@ -25,7 +25,6 @@ on:
       - installer/**
       - scripts/shot.ps1
       - crates/app/src/setup/**
-      - crates/app/src/setup.rs
       - crates/app/src/main.rs
       - crates/app/build.rs
       - .github/workflows/release.yml
@@ -40,7 +39,7 @@ concurrency:
 
 jobs:
   build:
-    name: Installer bauen
+    name: Build installer
     runs-on: windows-latest
     timeout-minutes: 90
     outputs:
@@ -51,10 +50,10 @@ jobs:
         shell: bash
         run: |
           v=$(sed -n 's/^version = "\([0-9.]*\)"$/\1/p' Cargo.toml | head -1)
-          [ -n "$v" ] || { echo "::error::In Cargo.toml steht keine Version."; exit 1; }
+          [ -n "$v" ] || { echo "::error::Cargo.toml has no version."; exit 1; }
           echo "version=$v" | tee -a "$GITHUB_OUTPUT"
       # before the long build, not after it
-      - name: Die Version gibt es noch nicht
+      - name: The version does not exist yet
         if: github.event_name != 'pull_request'
         shell: bash
         env:
@@ -62,10 +61,10 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: v${{ steps.version.outputs.version }}
         run: |
-          test "$GITHUB_REF" = refs/heads/main || { echo "::error::Nur von main."; exit 1; }
+          test "$GITHUB_REF" = refs/heads/main || { echo "::error::Only from main."; exit 1; }
           tags=$(git ls-remote --tags origin "refs/tags/$TAG")
           if [ -n "$tags" ] || gh release view "$TAG" > /dev/null 2>&1; then
-            echo "::error::$TAG gibt es schon: Die Version in Cargo.toml wurde nicht erhöht."
+            echo "::error::$TAG exists already: the version in Cargo.toml was not raised."
             exit 1
           fi
       - uses: dtolnay/rust-toolchain@stable
@@ -85,7 +84,7 @@ jobs:
           retention-days: 14
 
   try:
-    name: Installieren, aktualisieren, entfernen
+    name: Install, update, uninstall
     needs: build
     runs-on: windows-latest
     timeout-minutes: 20
@@ -96,18 +95,18 @@ jobs:
           name: installer
           path: installer/out
       - shell: powershell
-        run: ./installer/test.ps1 -Folder installer/out -Pictures bilder
+        run: ./installer/test.ps1 -Folder installer/out -Pictures pictures
       # also of a run that failed: the pictures show where the window stood
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: bildschirmfotos-installer
-          path: bilder
+          name: screenshots-installer
+          path: pictures
           if-no-files-found: ignore
           retention-days: 14
 
   publish:
-    name: Veröffentlichen
+    name: Publish
     needs: [build, try]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
@@ -130,16 +129,16 @@ jobs:
           if [ "$(gh release view "$tag" --json isDraft --jq .isDraft 2> /dev/null || true)" = true ]; then gh release delete "$tag" --yes; fi
           # GitHub lists what was merged since the release before, below our own line
           before=$(gh release list --limit 100 --json tagName,isDraft --jq '.[] | select(.isDraft | not) | .tagName' | { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true; } | { cat; echo "$tag"; } | sort -V | grep -B1 -Fx "$tag" | grep -vFx "$tag" || true)
-          notes=(--notes "Installer für Windows 10 und 11." --generate-notes)
+          notes=(--notes "Installer for Windows 10 and 11." --generate-notes)
           if [ -n "$before" ]; then notes+=(--notes-start-tag "$before"); fi
           # everything is uploaded before anybody can see it
           gh release create "$tag" "$file" --draft --prerelease --target "$GITHUB_SHA" --title "Groschen $VERSION" "${notes[@]}"
           there=$(gh release view "$tag" --json assets --jq '.assets[] | "\(.name) \(.size)"')
-          if [ "$there" != "$file $(stat -c %s "$file")" ]; then echo "::error::$file ist nicht vollständig am Entwurf. Nichts wird veröffentlicht."; exit 1; fi
+          if [ "$there" != "$file $(stat -c %s "$file")" ]; then echo "::error::$file is not complete in the draft. Nothing is published."; exit 1; fi
           gh release edit "$tag" --draft=false
 
   update:
-    name: Update von der vorigen Version
+    name: Update from the previous version
     needs: [build, publish]
     runs-on: windows-latest
     timeout-minutes: 20
@@ -153,7 +152,7 @@ jobs:
         run: |
           set -euo pipefail
           old=$(gh release list --limit 50 --json tagName,isDraft --jq '.[] | select(.isDraft | not) | .tagName' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | grep -B1 -Fx "v$VERSION" | grep -vFx "v$VERSION" || true)
-          if [ -z "$old" ]; then echo "::notice::Es gibt keine Version davor."; exit 0; fi
+          if [ -z "$old" ]; then echo "::notice::There is no version before this one."; exit 0; fi
           gh release download "$old" -p "Groschen-Setup-${old#v}.exe" -D before
           echo "file=before/Groschen-Setup-${old#v}.exe" >> "$GITHUB_OUTPUT"
           echo "sum=$(gh release view "v$VERSION" --json assets --jq ".assets[] | select(.name == \"Groschen-Setup-$VERSION.exe\") | .digest" | sed 's/^sha256://')" >> "$GITHUB_OUTPUT"

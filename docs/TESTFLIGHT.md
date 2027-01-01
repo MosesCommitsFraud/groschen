@@ -1,43 +1,52 @@
-# iPhone-App über TestFlight verteilen
+# Distributing the iPhone app through TestFlight
 
-Hochgeladen wird nur von Hand. Kein Skript und keine CI macht das.
+[Deutsch](TESTFLIGHT.de.md)
 
-## Einmal einrichten
+Uploading is done by hand only. No script and no CI does it.
 
-1. `ios/Config/Local.example.xcconfig` nach `Local.xcconfig` kopieren, Team und die Bundle-ID `app.groschen.ios` eintragen. Die Datei bleibt lokal.
-2. Xcode öffnen (`cd ios && ./build-core.sh && xcodegen && open Groschen.xcodeproj`), unter „Signing & Capabilities“ prüfen, dass alle drei Targets ein Profil haben. Xcode legt dabei an:
-   - App-IDs: `<Bundle-ID>`, `<Bundle-ID>.share`, `<Bundle-ID>.widget`
-   - App-Gruppe: `group.<Bundle-ID>`. Ohne sie kommt Geteiltes nicht an, und das Widget bleibt leer.
-3. In App Store Connect ist die App angelegt: „Groschen: Spesen“, Bundle-ID `app.groschen.ios`, Hauptsprache Deutsch. Die Texte dazu stehen in [`APPSTORE.md`](APPSTORE.md).
+## Set up once
 
-## Jede Version
+1. Copy `ios/Config/Local.example.xcconfig` to `Local.xcconfig` and enter your team and your own bundle ID. The file stays local.
+2. Open Xcode (`cd ios && ./build-core.sh && xcodegen && open Groschen.xcodeproj`) and check under “Signing & Capabilities” that all three targets have a profile. Xcode creates along the way:
+   - App IDs: `<bundle ID>`, `<bundle ID>.share`, `<bundle ID>.widget`
+   - App group: `group.<bundle ID>`. Without it, shared items do not arrive and the widget stays empty.
+3. The app “Groschen: Spesen” with the bundle ID `app.groschen.ios` already exists in App Store Connect, primary language German. If you build for a team of your own, create one with your bundle ID.
 
-1. Die Build-Nummer in `ios/project.yml` muss höher sein als die zuletzt hochgeladene.
-2. Nach geänderten Rust-Abhängigkeiten `ios/scripts/licenses.py` ausführen.
-3. `ios/release.sh` baut das Archiv und prüft, dass keine Pfade vom eigenen Mac darin stehen.
-4. `open ios/build/Groschen.xcarchive`, im Organizer „Distribute App“, „TestFlight Internal Only“ oder „App Store Connect“.
+## Every version
 
-## Angaben in App Store Connect
+1. The build number in `ios/project.yml` has to be higher than the one uploaded last.
+2. After Rust dependencies have changed, run `ios/scripts/licenses.py`.
+3. `ios/release.sh` builds the archive and checks that it contains no paths from your own Mac.
+4. `open ios/build/Groschen.xcarchive`, in the Organizer “Distribute App”, “TestFlight Internal Only” or “App Store Connect”.
 
-Texte, Hinweise für die Prüfer und Vorschläge für Apples Fragen stehen in [`APPSTORE.md`](APPSTORE.md). Eine Anmeldung für die Prüfung ist nicht nötig: „Ansehen ohne Server“ zeigt alles mit erfundenen Belegen.
+## Answers for App Store Connect
 
-Interne Tester (bis 100, im Team) brauchen keine Prüfung durch Apple, externe schon.
+| Question | Answer |
+|---|---|
+| Encryption | Exempt only. `ITSAppUsesNonExemptEncryption` is `NO`, so Apple does not ask |
+| Data collected | None. Receipts only go to the company's own server |
+| Sign-in for review | Not needed: “Ansehen ohne Server” shows everything with made-up receipts |
+| For testing | Scan a receipt, change values, create a trip, share from Mail or Files |
 
-## Vorher auf einem echten iPhone ausprobieren
+The texts of the store page, the notes for the reviewers and suggestions for Apple's questions are in [`APPSTORE.md`](APPSTORE.md).
 
-`ios/install.sh` bringt die App ohne TestFlight auf ein angeschlossenes iPhone. Der Simulator hat weder Kamera noch Mikrofon.
+Internal testers (up to 100, within the team) need no review by Apple, external ones do.
 
-- [ ] Kassenbon, A4-Rechnung und ein Beleg, der länger als das Bild ist: wird er gefunden, löst es von selbst aus, ist der Text scharf?
-- [ ] Wenig Licht (Lampe geht an), glänzendes Papier (Hinweis), dunkler und heller Tisch
-- [ ] Ecken nachziehen, Seiten sortieren
-- [ ] Diktat, auch mit Kopfhörern und mit einem Anruf dazwischen
-- [ ] Teilen aus Mail, Dateien, Fotos und Safari, während Groschen geschlossen ist
-- [ ] Mit Firmencode verbinden, im Firmennetz und von unterwegs
-- [ ] Flugmodus: Beleg aufnehmen, App schließen, Flugmodus aus. Ist er später da?
-- [ ] Rückfrage im Admin-Bereich stellen: kommt die Mitteilung?
-- [ ] Widget, Kontrollzentrum, Aktionstaste, Sperre mit Face ID
+## Try on a real iPhone first
 
-Übersicht, Beleg, Reise, Plus-Menü und Verbinden sind im Simulator durchbedient, hell, dunkel und mit größter Schrift (`ios/walk.py`). Dort nicht zu prüfen:
+`ios/install.sh` puts the app on a connected iPhone without TestFlight. The simulator has neither a camera nor a microphone.
 
-- [ ] Alles einmal mit VoiceOver
-- [ ] Mit einem echten zweiten Gerät verbinden, auch zu einem anderen Server mit noch nicht gesendeten Belegen
+- [ ] Till receipt, A4 invoice and a receipt longer than the picture: is it found, does it trigger by itself, is the text sharp?
+- [ ] Low light (the lamp comes on), glossy paper (hint), dark and light table
+- [ ] Adjust corners, reorder pages
+- [ ] Dictation, also with headphones and with a call in between
+- [ ] Sharing from Mail, Files, Photos and Safari while Groschen is closed
+- [ ] Connect with the company code, on the company network and on the road
+- [ ] Airplane mode: take a receipt, close the app, airplane mode off. Is it there later?
+- [ ] Ask a question in the admin area: does the notification arrive?
+- [ ] Widget, Control Center, Action button, lock with Face ID
+
+Overview, receipt, trip, plus menu and connecting have been walked through in the simulator, light, dark and with the largest type (`ios/walk.py`). What cannot be checked there:
+
+- [ ] Everything once with VoiceOver
+- [ ] Connect with a real second device, also to a different server while receipts are still unsent

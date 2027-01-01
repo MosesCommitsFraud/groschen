@@ -1,0 +1,19 @@
+name: Bug
+description: Something does not work
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Please do not attach real receipts or names.
+    validations: { required: true }
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where?
+      options: [iPhone, Windows, Mac, Server, Admin page]
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: Version }

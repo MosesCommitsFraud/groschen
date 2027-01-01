@@ -1,5 +1,7 @@
 # Datenschutz bei Groschen
 
+[English](PRIVACY.md)
+
 Stand: 1. Januar 2027. Gilt für die iPhone-App, die Desktop-App für Windows und Mac und den Server.
 
 ## Kurz gesagt
@@ -93,4 +95,4 @@ Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Vera
 
 ## Änderungen
 
-Ändern sich die Apps, wird dieser Text angepasst. Frühere Fassungen stehen im [Verlauf auf GitHub](https://github.com/MosesCommitsFraud/groschen/commits/main/docs/DATENSCHUTZ.md).
+Ändern sich die Apps, wird dieser Text angepasst. Frühere Fassungen stehen im [Verlauf auf GitHub](https://github.com/MosesCommitsFraud/groschen/commits/main/docs/PRIVACY.de.md).

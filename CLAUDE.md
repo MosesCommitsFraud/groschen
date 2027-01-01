@@ -1,26 +1,32 @@
 # Groschen
 
-Zuerst `docs/PLAN.md` lesen: was gebaut wird, Meilensteine, was ohne Rückfrage erlaubt ist. Meilensteine der Reihe nach, erledigte Punkte abhaken, den Plan bei Änderungen nachziehen.
+Read `docs/PLAN.md` first: what is being built, milestones, what is allowed without asking. Milestones in order, tick off finished items, keep the plan up to date when things change.
+
+## Language
+- The interface of the apps is German. Everything in the repo and on GitHub is English: commit messages, titles and descriptions of pull requests, branch names, code comments, names in the CI, release notes.
+- Every document exists twice: `NAME.md` in English, `NAME.de.md` in German. Change both in the same pull request. If they differ, the English one applies. This file exists in English only.
+- Talk to the user in the language they write in.
 
 ## Git
-- Ein Branch mit Worktree pro Thema, Pull Request nach `main`, selbst mergen, sobald die CI grün ist. Danach Branch und Worktree löschen. Regelmäßig pushen.
-- Keine Claude-Zeilen: kein `Co-Authored-By`, kein „Generated with“. Commits mit der noreply-Adresse aus der lokalen Git-Konfiguration.
-- Version mit jedem neuen Stand erhöhen.
-- Das Repo ist öffentlich. Keine echten Belege, Firmennamen, Adressen, Zugänge. Lokales gehört in `*.local.md`, `.env*` oder `testbelege/`.
-- Keine Namen anderer eigener Projekte oder von Firmen in Code, Texten, Commits und Pull Requests. Übernommener Code wird vollständig umbenannt. Woher er kommt, steht in `NOTIZEN.local.md`.
-- Server-Image und Windows-Installer dürfen als Vorabversion veröffentlicht werden. TestFlight und App Store nicht.
+- One branch with a worktree per topic, pull request to `main`, merge it yourself as soon as the CI is green. Then delete branch and worktree. Push regularly.
+- No Claude lines: no `Co-Authored-By`, no “Generated with”. Commits with the noreply address from the local Git configuration.
+- Raise the version with every new state.
+- The repo is public. No real receipts, company names, addresses, credentials. Local things belong in `*.local.md`, `.env*` or `testbelege/`.
+- No names of other projects of our own or of companies in code, texts, commits and pull requests. Code taken over is renamed completely. Where it comes from is noted in `NOTIZEN.local.md`.
+- Server image and Windows installer may be published as pre-releases. TestFlight and App Store may not.
+- Never rewrite the history of `main` without asking.
 
-## Speicherplatz
-- Alle Worktrees bauen in denselben Ordner: `CARGO_TARGET_DIR` auf `target` im Haupt-Checkout setzen.
-- Vor jedem Meilenstein und nach großen Builds `df -h /` und `du -sh target` prüfen. Über 10 GB oder unter 20 GB frei: `cargo clean`, nur in diesem Projekt.
-- Dev-Profil mit `debug = "line-tables-only"`, Abhängigkeiten ohne Debug-Infos.
+## Disk space
+- All worktrees build into the same folder: set `CARGO_TARGET_DIR` to `target` in the main checkout.
+- Before every milestone and after big builds, check `df -h /` and `du -sh target`. More than 10 GB or less than 20 GB free: `cargo clean`, in this project only.
+- Dev profile with `debug = "line-tables-only"`, dependencies without debug info.
 
-## Windows zuerst
-- Jeder Pull Request baut und testet auf `windows-latest` und legt Bildschirmfotos der App als Artefakt ab. Ansehen, bevor eine Oberfläche als fertig gilt.
-- Was die CI nicht zeigen kann (Windows Hello, Ziehen aus Outlook, Mikrofon), kommt in `docs/WINDOWS-TEST.md`.
+## Windows first
+- Every pull request builds and tests on `windows-latest` and stores screenshots of the app as an artifact. Look at them before an interface counts as done.
+- What the CI cannot show (Windows Hello, dragging from Outlook, microphone) goes into `docs/WINDOWS-TEST.md` and `docs/WINDOWS-TEST.de.md`.
 
-## Oberfläche
-- Deutsch. Text nur, wo er gebraucht wird. Phosphor-Icons, nie Lucide. Keine Funkel-Symbole für KI.
-- Im Simulator beziehungsweise in der laufenden App ansehen, hell und dunkel.
-- Icon ist die Münzreihe in `assets/`. Form und Farben nicht ohne Rückfrage ändern.
-- Flach und ruhig: keine Zierverläufe, kein Glanz, keine Illustrationen.
+## Interface
+- German. Text only where it is needed. Phosphor icons, never Lucide. No sparkle symbols for AI.
+- Look at it in the simulator or in the running app, light and dark.
+- The icon is the row of coins in `assets/`. Do not change shape or colors without asking.
+- Flat and calm: no decorative gradients, no gloss, no illustrations.

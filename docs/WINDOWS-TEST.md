@@ -1,41 +1,46 @@
-# Was nur an einem echten Windows-PC zu prüfen ist
+# What can only be checked on a real Windows PC
 
-Installer, Start, Update und Deinstallation prüft die CI, ebenso die Oberfläche als Bildschirmfotos und das Ablegen
-mit nachgebauten Outlook-Daten. Der Rest braucht einen Menschen, Windows 10 und 11 je einmal.
+[Deutsch](WINDOWS-TEST.de.md)
 
-## Installieren
-- [ ] Installer aus dem Browser starten. SmartScreen warnt, weil er nicht signiert ist: „Weitere Informationen“, „Trotzdem ausführen“. Danach öffnet sich „Groschen Setup“ und kein zweites Fenster daneben.
-- [ ] Das Fenster lässt sich nicht in der Größe ändern. Die Eingabetaste installiert, Esc schließt.
-- [ ] „Ändern“: einen anderen Ordner wählen, auch einen mit Leerzeichen und Umlauten. Nach „Installieren“ liegt die App dort, und „Öffnen“ startet sie.
-- [ ] Einen Ordner wählen, in den man nicht schreiben darf, etwa `C:\Program Files`: „Das hat nicht geklappt“ nennt den Grund, „Zurück“ führt wieder zur Auswahl.
-- [ ] Ohne Haken bei „Verknüpfung auf dem Desktop“: Auf dem Desktop liegt nichts, im Startmenü steht Groschen trotzdem.
-- [ ] Während „Wird installiert“ lässt sich das Fenster nicht schließen, auch nicht mit Alt+F4. Balken und Prozent laufen bis zum Ende durch.
-- [ ] Windows auf dunkel stellen und den Installer starten: Das Fenster ist dunkel und gut lesbar.
-- [ ] Installer noch einmal starten, während dieselbe Version installiert ist: „Groschen neu installieren“.
-- [ ] Installer über eine ältere Version starten: „Groschen aktualisieren“ mit „Von … auf …“, der Ordner lässt sich nicht ändern. Danach sind Verbindung und Belege noch da.
-- [ ] Installer starten, während Groschen läuft: Das Fenster sagt, dass Groschen noch läuft. Nach dem Schließen der App geht es weiter, oder es klappt über „Zurück“ beim zweiten Versuch.
-- [ ] Zwei Bildschirme mit verschiedener Skalierung: Das Fenster auf den anderen ziehen. Die Schrift bleibt scharf, nichts ist abgeschnitten.
-- [ ] Beim nächsten Stand erscheint in der App oben „Aktualisieren“. Danach ist sie mit der neuen Version wieder da, ohne dass das Fenster „Groschen Setup“ erscheint.
-- [ ] Ein Link `groschen:GR1-…` öffnet die App mit dem Code.
+The CI checks installer, start, update and uninstall, as well as the interface as screenshots and dropping with
+recreated Outlook data. The rest needs a person, once each on Windows 10 and 11.
 
-## Fenster
-- [ ] Das Fenster lässt sich an den Leisten oben ziehen: über der Seitenleiste, neben dem Dateinamen, neben dem Zustand des Belegs. Weiter unten zieht nichts: bei schmalem Fenster nur die Leiste mit dem Seitenmenü. Doppelklick dort maximiert. „Mehr“ liegt links neben den Fensterknöpfen und bleibt erreichbar, das Kreuz zum Schließen des Belegs steht am linken Ende der Leiste.
-- [ ] Maus über „Maximieren“ zeigt die Anordnungen (Windows 11), Win+Pfeiltasten und Ziehen an den Rand gehen.
-- [ ] Zwei Bildschirme mit verschiedener Skalierung: Schrift bleibt beim Verschieben scharf.
-- [ ] Hell und dunkel in Windows umstellen, die App folgt sofort.
+The app is in German. Its labels are quoted here as they appear on screen.
 
-## Hinzufügen
-- [ ] PDF-Anhang aus dem klassischen Outlook in die Liste ziehen; mehrere auf einmal; einen auf einen offenen Beleg.
-- [ ] Dasselbe aus dem neuen Outlook und aus Outlook im Browser.
-- [ ] Bildschirmausschnitt (Win+Umschalt+S) mit Strg+V einfügen.
-- [ ] HEIC-Foto vom iPhone (Windows 10 braucht dafür die HEIF-Erweiterung).
-- [ ] Foto eines Belegs mit Umlauten: Mit deutschem Windows stimmen sie im erkannten Text.
+## Installing
+- [ ] Start the installer from the browser. SmartScreen warns because it is not signed: “More info”, “Run anyway”. Then “Groschen Setup” opens, and no second window beside it.
+- [ ] The coins fall smoothly, also during the installation. When the window is dragged, they slide along. At the end the row of coins from the icon stands there.
+- [ ] Switch off “Animation effects” in Windows: the coins are in their place at once.
+- [ ] Enter installs, Esc closes. The window cannot be resized.
+- [ ] “Ändern”: pick another folder, also one with spaces and umlauts. After “Installieren” the app is there, and “Öffnen” starts it.
+- [ ] Pick a folder you may not write to, such as `C:\Program Files`: “Das hat nicht geklappt” gives the reason, “Zurück” leads back to the choices.
+- [ ] Without the tick at “Verknüpfung auf dem Desktop”: nothing on the desktop, Groschen is in the Start menu all the same.
+- [ ] During “Wird installiert” the window cannot be closed, not even with Alt+F4.
+- [ ] Start the installer again while the same version is installed: “Groschen neu installieren”.
+- [ ] Start the installer over an older version: “Groschen aktualisieren” with “Von … auf …”, the folder cannot be changed. Afterwards connection and receipts are still there.
+- [ ] Start the installer while Groschen is running: the window says so on a yellow ground. After closing the app it carries on, or it works on the second try through “Zurück”.
+- [ ] Two screens with different scaling: drag the window to the other one. Type stays sharp, nothing is cut off.
+- [ ] With the next version, “Aktualisieren” appears at the top of the app. Afterwards it is back with the new version, without “Groschen Setup” appearing.
+- [ ] A link `groschen:GR1-…` opens the app with the code.
 
-## Diktat
-- [ ] Strg+D: Windows fragt nach dem Mikrofon, Pegel schlägt aus, Text erscheint beim Sprechen.
-- [ ] Mikrofon in den Windows-Einstellungen sperren: Die Meldung sagt, was zu tun ist.
+## Window
+- [ ] The window can be dragged by the bars at the top: above the sidebar, next to the file name, next to the receipt's status. Nothing further down drags it: in a narrow window only the bar with the page menu does. A double click there maximizes. “Mehr” sits to the left of the window buttons and stays reachable, the cross that closes the receipt is at the left end of the bar.
+- [ ] Hovering over “Maximize” shows the snap layouts (Windows 11), Win+arrow keys and dragging to the edge work.
+- [ ] Two screens with different scaling: type stays sharp when the window is moved.
+- [ ] Switch Windows between light and dark, the app follows at once.
 
-## Alle Belege (Admin)
-- [ ] „Alle“ fragt nach Windows Hello. Abbrechen lässt „Meine“ stehen.
-- [ ] Ohne eingerichtetes Windows Hello geht es ohne Frage weiter.
-- [ ] Nach einem Neustart der App steht wieder „Meine“ da.
+## Adding
+- [ ] Drag a PDF attachment from classic Outlook into the list; several at once; one onto an open receipt.
+- [ ] The same from the new Outlook and from Outlook in the browser.
+- [ ] Paste a screen snip (Win+Shift+S) with Ctrl+V.
+- [ ] HEIC photo from the iPhone (Windows 10 needs the HEIF extension for this).
+- [ ] Photo of a receipt with umlauts: with a German Windows they are right in the recognized text.
+
+## Dictation
+- [ ] Ctrl+D: Windows asks for the microphone, the level moves, text appears while speaking.
+- [ ] Block the microphone in the Windows settings: the message says what to do.
+
+## All receipts (admin)
+- [ ] “Alle” asks for Windows Hello. Cancelling leaves “Meine” in place.
+- [ ] Without Windows Hello set up, it carries on without asking.
+- [ ] After restarting the app, it says “Meine” again.

@@ -1,5 +1,7 @@
 # Kurzanleitung
 
+[English](GUIDE.md)
+
 Reihenfolge: Plugin installieren, Code von der Verwaltungsseite holen, Apps installieren und mit dem Code koppeln.
 
 Die Apps brauchen keine Adresse und keinen Zugang zur KI. Sie kennen nur den Code. Die KI fragt allein der Server, und der steht dort, wo er sie erreicht.
@@ -12,7 +14,7 @@ Der Server läuft als Container und braucht 512 MB Arbeitsspeicher. Ein offener 
 
 1. In der Plattform dieses Repository als Quelle für Plugins eintragen: `https://github.com/MosesCommitsFraud/groschen`.
 2. „Groschen“ installieren.
-3. `AI_BASE_URL` eintragen, die Adresse der KI, wie der Container sie erreicht. `localhost` meint dort den Container selbst. Das Plugin erwartet seine Einstellungen als Umgebungsvariablen des MCP-Servers; wo die Plattform sie abfragt, ist ihre Sache. Alles andere kann leer bleiben, auch diese: dann werden Belege von Hand ausgefüllt. Alle Einstellungen stehen in der [Beschreibung des Plugins](../plugins/groschen/README.md).
+3. `AI_BASE_URL` eintragen, die Adresse der KI, wie der Container sie erreicht. `localhost` meint dort den Container selbst. Das Plugin erwartet seine Einstellungen als Umgebungsvariablen des MCP-Servers; wo die Plattform sie abfragt, ist ihre Sache. Alles andere kann leer bleiben, auch diese: dann werden Belege von Hand ausgefüllt. Alle Einstellungen stehen in der [Beschreibung des Plugins](../plugins/groschen/README.de.md).
 4. Das Werkzeug `groschen_status` sagt, ob Server, KI und Sprachmodell antworten. `groschen_admin` öffnet die Verwaltungsseite. Der Firmencode steht dort unter „Personen“ ganz unten, hinter „Anzeigen“.
 
 Die Plattform muss den Container dauerhaft laufen lassen, nicht nur während eines Chats: Die Geräte verbinden sich mit ihm, nicht mit der Plattform. Kennt sie nur MCP-Server, trägst du den Befehl aus [`mcp.json`](../plugins/groschen/mcp.json) von Hand ein, mit der Adresse gleich darin: `-e AI_BASE_URL=http://…`.
@@ -51,7 +53,7 @@ Ohne Ziel wird nichts gesichert. Auf der Verwaltungsseite unter „Server“ ein
 
 Die Sicherung ist nicht verschlüsselt und enthält auch den Schlüssel des Servers. Das Ziel sollte nur für die zugänglich sein, die alle Belege sehen dürfen.
 
-Zurückspielen: siehe [Beschreibung des Plugins](../plugins/groschen/README.md#sicherung-zurückspielen). Die Geräte verbinden sich danach von selbst wieder und schicken nach, was seit der Sicherung dazukam.
+Zurückspielen: siehe [Beschreibung des Plugins](../plugins/groschen/README.de.md#sicherung-zurückspielen). Die Geräte verbinden sich danach von selbst wieder und schicken nach, was seit der Sicherung dazukam.
 
 ## Windows
 
@@ -92,9 +94,9 @@ brew install xcodegen
 
 Auf einem echten iPhone ist dieser Weg noch nicht ausprobiert. Mit einem kostenlosen Apple-Konto läuft eine App sieben Tage, dann `ios/install.sh` noch einmal, und beim ersten Start muss auf dem iPhone dem Entwickler vertraut werden (Einstellungen, Allgemein, VPN & Geräteverwaltung). Ob ein kostenloses Konto alles anlegen darf, was die App braucht (eine gemeinsame Gruppe für App, Teilen und Widget), ist nicht geprüft. Eine Bundle-ID, die ein Team einmal angemeldet hat, ist für jedes andere vergeben: für TestFlight später dasselbe Team nehmen oder eine andere ID.
 
-TestFlight kommt danach: [`TESTFLIGHT.md`](TESTFLIGHT.md).
+TestFlight kommt danach: [`TESTFLIGHT.de.md`](TESTFLIGHT.de.md).
 
-Erste Schritte und was zu tun ist, wenn nichts ankommt, stehen in der [Hilfe](HILFE.md).
+Erste Schritte und was zu tun ist, wenn nichts ankommt, stehen in der [Hilfe](HELP.de.md).
 
 Der Plus-Knopf bietet Foto, Datei und Diktat. Aus Mail, Dateien und anderen Apps kommen Belege über „Teilen“ nach Groschen, auch ohne Netz.
 

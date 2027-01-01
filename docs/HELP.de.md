@@ -1,6 +1,8 @@
 # Groschen: Hilfe
 
-Groschen braucht einen Server, den deine Firma selbst betreibt. Wie man ihn einrichtet, steht in der [Kurzanleitung](ANLEITUNG.md). Wer nur sehen will, wie die App aussieht, tippt auf der ersten Seite auf „Ansehen ohne Server“. Dort sind alle Belege erfunden.
+[English](HELP.md)
+
+Groschen braucht einen Server, den deine Firma selbst betreibt. Wie man ihn einrichtet, steht in der [Kurzanleitung](GUIDE.de.md). Wer nur sehen will, wie die App aussieht, tippt auf der ersten Seite auf „Ansehen ohne Server“. Dort sind alle Belege erfunden.
 
 ## Erste Schritte auf dem iPhone
 
@@ -46,7 +48,7 @@ Groschen braucht dafür die Erlaubnis für Mitteilungen. Das iPhone fragt selbst
 
 ## Weitere Geräte und Windows
 
-Ein zweites eigenes Gerät verbindest du in den Einstellungen unter „Weiteres Gerät verbinden“. Was bei einem verlorenen Gerät zu tun ist und wie die App unter Windows installiert wird, steht in der [Kurzanleitung](ANLEITUNG.md).
+Ein zweites eigenes Gerät verbindest du in den Einstellungen unter „Weiteres Gerät verbinden“. Was bei einem verlorenen Gerät zu tun ist und wie die App unter Windows installiert wird, steht in der [Kurzanleitung](GUIDE.de.md).
 
 ## Probleme melden
 
@@ -56,4 +58,4 @@ Hilfreich sind die Version, das Gerät und was du zuletzt getan hast. Die Versio
 
 Geht es um deine Belege, deinen Zugang oder den Server deiner Firma, hilft dir dein Admin. Der Anbieter der App hat darauf keinen Zugriff.
 
-[Datenschutz](DATENSCHUTZ.md)
+[Datenschutz](PRIVACY.de.md)
