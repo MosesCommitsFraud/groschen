@@ -80,13 +80,15 @@ nonisolated enum Glyph: String, CaseIterable, Sendable {
     case food = "coffee"
     case fuel = "gas-pump"
     case parking = "letter-circle-p"
-    case office = "paperclip"
+    case office = "package"
     case tech = "laptop"
     case post = "envelope-simple"
     case phone
     case learning = "graduation-cap"
 
     var image: Image { Image(rawValue) }
+    /// Filled, as it lies on a coin. Only those in ios/Icons/fill have this.
+    var solid: Image { Image("\(rawValue)-fill") }
 
     /// What stands for a category; those an admin has added get the tag.
     static func category(_ id: String) -> Glyph {

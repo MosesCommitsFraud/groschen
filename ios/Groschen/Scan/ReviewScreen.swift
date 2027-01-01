@@ -28,7 +28,7 @@ struct ReviewScreen: View {
                     PageStrip(scanner: scanner, current: $current)
                 }
             }
-            .background(Color.fill)
+            .background(Color.tile)
             .overlay { if scanner.working > 0 { ProgressView().controlSize(.large) } }
             .navigationTitle(scanner.pages.count > 1 ? "Seite \((scanner.pages.firstIndex { $0.id == page?.id } ?? 0) + 1) von \(scanner.pages.count)" : "")
             .navigationBarTitleDisplayMode(.inline)

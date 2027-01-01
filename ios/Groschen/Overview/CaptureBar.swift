@@ -19,7 +19,7 @@ enum CaptureKind: CaseIterable, Identifiable {
         case .photo: .camera
         case .file: .file
         case .dictation: .microphone
-        case .byHand: .byHand
+        case .byHand: .amount
         }
     }
 }
@@ -92,7 +92,7 @@ private struct SearchField: View {
         .contentShape(.capsule)
         .onTapGesture { isFocused.wrappedValue = true }
         // the list beneath would make the word in an empty field hard to read
-        .glassEffect(.regular.tint(Color(uiColor: .systemBackground).opacity(0.55)).interactive(), in: .capsule)
+        .glassEffect(.regular.tint(Color.paper.opacity(0.55)).interactive(), in: .capsule)
     }
 }
 

@@ -87,14 +87,12 @@ struct FilterBar: View {
         let choices = store.choices
         ScrollViewReader { row in
             ScrollView(.horizontal) {
-                GlassEffectContainer(spacing: 4) {
-                    HStack(spacing: 8) {
-                        FilterChip(title: "Status", value: $filters.status, options: Self.states).id("Status")
-                        FilterChip(title: "Zeitraum", value: $filters.period, options: Period.allCases.map { ($0, $0.label) }).id("Zeitraum")
-                        FilterChip(title: "Kategorie", value: $filters.category, options: choices.categories.map { ($0.id, $0.name) }).id("Kategorie")
-                        if !choices.trips.isEmpty {
-                            FilterChip(title: "Reise", value: $filters.trip, options: choices.trips.map { ($0.id, $0.name) }).id("Reise")
-                        }
+                HStack(spacing: 8) {
+                    FilterChip(title: "Status", value: $filters.status, options: Self.states).id("Status")
+                    FilterChip(title: "Zeitraum", value: $filters.period, options: Period.allCases.map { ($0, $0.label) }).id("Zeitraum")
+                    FilterChip(title: "Kategorie", value: $filters.category, options: choices.categories.map { ($0.id, $0.name) }).id("Kategorie")
+                    if !choices.trips.isEmpty {
+                        FilterChip(title: "Reise", value: $filters.trip, options: choices.trips.map { ($0.id, $0.name) }).id("Reise")
                     }
                 }
             }
@@ -128,11 +126,11 @@ private struct FilterChip<Value: Hashable>: View {
             }
         } label: {
             Text(chosen ?? title)
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(chosen == nil ? AnyShapeStyle(.primary) : AnyShapeStyle(.onAccent))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(chosen == nil ? Color.ink : .onAccent)
                 .padding(.horizontal, 14)
                 .frame(minHeight: 36)
-                .glassEffect(chosen == nil ? .regular.interactive() : .regular.tint(.accentColor).interactive(), in: .capsule)
+                .background(chosen == nil ? Color.tile : .accentColor, in: .rect(cornerRadius: Metrics.field, style: .continuous))
                 // 44 points to hit, without moving the chips apart
                 .padding(.vertical, 4)
                 .contentShape(.rect)

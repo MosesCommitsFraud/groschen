@@ -51,7 +51,7 @@ struct DictationBar: View {
         .padding(.trailing, 8)
         .padding(.top, 18)
         .padding(.bottom, 8)
-        .glassEffect(.regular.tint(Color(uiColor: .systemBackground).opacity(0.5)), in: .rect(cornerRadius: 30))
+        .glassEffect(.regular.tint(Color.paper.opacity(0.5)), in: .rect(cornerRadius: 30))
         .padding(.horizontal, 12)
         .padding(.bottom, 4)
         .animation(.snappy, value: dictation.phase)

@@ -8,21 +8,24 @@ struct TripScreen: View {
 
     var body: some View {
         if let trip = store.trip(id) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    TripForm(trip: trip) { new in
-                        store.attempt { try store.core.putTrip(draft: new) }
-                    } notes: {
-                        TripNotes(trip: trip)
+            GeometryReader { page in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        TripForm(trip: trip, bar: page.safeAreaInsets.top) { new in
+                            store.attempt { try store.core.putTrip(draft: new) }
+                        } notes: {
+                            TripNotes(trip: trip)
+                        }
+                        Settlement(trip: trip).padding(.horizontal, Metrics.edge)
                     }
-                    Settlement(trip: trip)
+                    .padding(.bottom, 24)
                 }
-                .padding(.bottom, 24)
+                .scrollDismissesKeyboard(.interactively)
+                .defaultScrollAnchor(Launch.opens("end") ? .bottom : nil)
+                .reachesUp(CoinState(trip: trip.status).head, bar: CoinState(trip: trip.status).bar)
             }
-            .scrollDismissesKeyboard(.interactively)
-            .defaultScrollAnchor(Launch.opens("end") ? .bottom : nil)
+            .background(Color.paper.ignoresSafeArea())
             .navigationTitle("Reise")
-            .navigationSubtitle(trip.statusLabel)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if !trip.closed {
@@ -47,20 +50,19 @@ private struct TripNotes: View {
     let trip: TripInfo
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             if trip.status == .question {
-                QuestionNote(question: trip.question) { text in store.attempt { try store.core.answerTrip(trip: trip.draft.id, text: text) } }
+                Answer(question: trip.question) { text in store.attempt { try store.core.answerTrip(trip: trip.draft.id, text: text) } }
             } else if !trip.answer.isEmpty {
-                NoteText(text: trip.question, detail: trip.answer)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(trip.question).fontWeight(.semibold)
+                    Text(trip.answer).opacity(0.8)
+                }
             }
-            ForEach(trip.hints, id: \.text) { hint in
-                Label(hint.text, glyph: .attention).foregroundStyle(.attention)
-            }
+            ForEach(trip.hints, id: \.text) { Label($0.text, glyph: .attention) }
         }
         .font(.subheadline)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, Metrics.margin)
-        .padding(.bottom, 10)
     }
 }
 
@@ -73,40 +75,26 @@ private struct Settlement: View {
             SectionHead(text: "Belege")
             ForEach(trip.receipts, id: \.id) { row in
                 NavigationLink(value: Route.receipt(row.id)) {
-                    ReceiptRowView(row: row)
-                        .padding(.vertical, 11)
-                        .contentShape(.rect)
+                    ReceiptRowView(row: row).padding(.vertical, 9)
                 }
-                .buttonStyle(.plain)
-                .overlay(alignment: .bottom) { Hairline() }
-                .padding(.horizontal, Metrics.margin)
+                .buttonStyle(.pressed)
+                .padding(.horizontal, Metrics.margin - Metrics.edge)
             }
             SectionHead(text: "Abrechnung")
-            SumRow(label: "Verpflegung", value: trip.allowance)
-            if !trip.byPerson.isEmpty { SumRow(label: "Selbst bezahlt", value: trip.byPerson) }
-            SumRow(label: "Du bekommst", value: trip.refund, isResult: true)
-            if !trip.byCompany.isEmpty { SumRow(label: "Von der Firma bezahlt", value: trip.byCompany) }
+            Panel {
+                SumRow(label: "Verpflegung", value: trip.allowance)
+                if !trip.byPerson.isEmpty { SumRow(label: "Selbst bezahlt", value: trip.byPerson) }
+                SumRow(label: "Du bekommst", value: trip.refund, isResult: true)
+                if !trip.byCompany.isEmpty { SumRow(label: "Von der Firma bezahlt", value: trip.byCompany) }
+            }
             if trip.unknown > 0 {
                 Text(trip.unknown == 1 ? "1 Beleg ohne Betrag fehlt darin." : "\(trip.unknown) Belege ohne Betrag fehlen darin.")
                     .font(.subheadline)
                     .foregroundStyle(.attention)
-                    .padding(.horizontal, Metrics.margin)
+                    .padding(.horizontal, Metrics.margin - Metrics.edge)
                     .padding(.top, 10)
             }
         }
-    }
-}
-
-struct SectionHead: View {
-    let text: String
-
-    var body: some View {
-        Text(text)
-            .font(.headline)
-            .padding(.horizontal, Metrics.margin)
-            .padding(.top, 30)
-            .padding(.bottom, 6)
-            .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -118,14 +106,13 @@ private struct SumRow: View {
     var body: some View {
         Beside {
             Text(label)
-                .foregroundStyle(isResult ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+                .fontWeight(isResult ? .semibold : .regular)
+                .foregroundStyle(isResult ? Color.ink : .muted)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Text(value).monospacedDigit()
+            Text(value).font(.wide(isResult ? .body : .callout, weight: isResult ? .heavy : .semibold))
         }
-        .fontWeight(isResult ? .semibold : .regular)
-        .padding(.vertical, 13)
-        .overlay(alignment: .bottom) { Hairline() }
-        .padding(.horizontal, Metrics.margin)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
         .accessibilityElement(children: .combine)
     }
 }

@@ -14,27 +14,32 @@ struct SettingsScreen: View {
         let home = store.home
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                FormRow(label: "Name", isEditable: false) { Text(home.name) }
-                if !home.company.isEmpty { FormRow(label: "Firma", isEditable: false) { Text(home.company) } }
+                TilePair {
+                    Tile(label: "Name", text: home.name, action: nil)
+                    if !home.company.isEmpty { Tile(label: "Firma", text: home.company, action: nil) }
+                }
 
                 SectionHead(text: "Geräte")
-                ForEach(devices ?? [], id: \.id) { device in DeviceRow(device: device) { remove(device) } }
-                if let problem { Text(problem).font(.subheadline).foregroundStyle(.secondary).padding(.horizontal, Metrics.margin).padding(.vertical, 13) }
-                ActionRow(title: "Weiteres Gerät verbinden") { connects = true }
+                Panel {
+                    ForEach(devices ?? [], id: \.id) { device in DeviceRow(device: device) { remove(device) } }
+                    if let problem { Text(problem).font(.subheadline).foregroundStyle(.muted).padding(.horizontal, 14).padding(.vertical, 12) }
+                    ActionRow(title: "Weiteres Gerät verbinden", glyph: .plus) { connects = true }
+                }
 
-                FormGap()
-                if let name = AppLock.name {
-                    Toggle("Mit \(name) sperren", isOn: $isLocked)
-                        .tint(.accentColor)
-                        .padding(.vertical, 8)
-                        .overlay(alignment: .bottom) { Hairline() }
-                        .padding(.horizontal, Metrics.margin)
+                Panel {
+                    if let name = AppLock.name {
+                        Toggle("Mit \(name) sperren", isOn: $isLocked)
+                            .tint(.coinDone)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 52)
+                    }
+                    if home.demo {
+                        ActionRow(title: "Vorschau beenden", glyph: .leave) { session.endPreview() }
+                    } else {
+                        ActionRow(title: "Verbindung trennen", glyph: .leave, isDangerous: true) { leaves = true }
+                    }
                 }
-                if home.demo {
-                    ActionRow(title: "Vorschau beenden") { session.endPreview() }
-                } else {
-                    ActionRow(title: "Verbindung trennen", isDangerous: true) { leaves = true }
-                }
+                .padding(.top, 22)
                 NavigationLink(value: Route.licences) {
                     Text("Version \(Bundle.main.version)  Lizenzen")
                         .frame(minHeight: 44)
@@ -46,8 +51,11 @@ struct SettingsScreen: View {
                 .frame(maxWidth: .infinity)
                 .padding(.top, 16)
             }
+            .padding(.horizontal, Metrics.edge)
+            .padding(.top, 8)
             .padding(.bottom, 24)
         }
+        .background(Color.paper)
         .navigationTitle("Einstellungen")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: connects) { await load() }
@@ -80,20 +88,23 @@ struct SettingsScreen: View {
 
 private struct ActionRow: View {
     let title: String
+    let glyph: Glyph
     var isDangerous = false
     let action: () -> Void
+    @ScaledMetric(relativeTo: .body) private var column = 30
 
     var body: some View {
         Button(action: action) {
-            Text(title)
-                .foregroundStyle(isDangerous ? AnyShapeStyle(.danger) : AnyShapeStyle(.tint))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, 13)
-                .contentShape(.rect)
+            HStack(spacing: 12) {
+                glyph.image.frame(width: column).accessibilityHidden(true)
+                Text(title).fontWeight(.semibold)
+            }
+            .foregroundStyle(isDangerous ? Color.danger : .accentColor)
+            .padding(.horizontal, 14)
+            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+            .contentShape(.rect)
         }
-        .buttonStyle(.plain)
-        .overlay(alignment: .bottom) { Hairline() }
-        .padding(.horizontal, Metrics.margin)
+        .buttonStyle(.pressed)
     }
 }
 
@@ -121,9 +132,8 @@ private struct DeviceRow: View {
                 .accessibilityLabel("Mehr zu \(device.name)")
             }
         }
-        .padding(.vertical, 11)
-        .overlay(alignment: .bottom) { Hairline() }
-        .padding(.horizontal, Metrics.margin)
+        .padding(.vertical, 9)
+        .padding(.horizontal, 14)
     }
 }
 
@@ -145,7 +155,7 @@ private struct NewDeviceSheet: View {
                             .scaledToFit()
                             .frame(maxWidth: 240)
                             .padding(18)
-                            .background(.white, in: .rect(cornerRadius: 28))
+                            .background(.white, in: .rect(cornerRadius: Metrics.key))
                             .accessibilityLabel("QR-Code zum Verbinden")
                         Text("Mit Groschen auf dem anderen Gerät scannen.").foregroundStyle(.secondary).multilineTextAlignment(.center)
                         ShareLink(item: code.text) { Text("Code teilen").frame(minWidth: 44, minHeight: 44).contentShape(.rect) }.fontWeight(.medium)

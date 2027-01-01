@@ -56,7 +56,7 @@ struct ShareCard: View {
                             .foregroundStyle(.onAccent)
                             .padding(.horizontal, 24)
                             .frame(minHeight: 48)
-                            .background(Color.accentColor, in: .capsule)
+                            .background(Color.accentColor, in: .rect(cornerRadius: Metrics.key, style: .continuous))
                     }
                 }
             }
@@ -64,7 +64,7 @@ struct ShareCard: View {
         }
         .padding(.top, 22)
         .padding([.horizontal, .bottom], 20)
-        .glassEffect(.regular.tint(Color(uiColor: .systemBackground).opacity(0.5)), in: .rect(cornerRadius: 36))
+        .glassEffect(.regular.tint(Color.paper.opacity(0.5)), in: .rect(cornerRadius: 36))
         .padding(.horizontal, 10)
         .padding(.bottom, 6)
         .accessibilityElement(children: .contain)

@@ -46,9 +46,8 @@ struct PagesPane: View {
             .scrollTargetBehavior(.paging)
             .scrollDisabled(pages.count == 1)
         }
-        .background(Color.fill)
-        .clipped()
-        .overlay(alignment: .bottom) { Hairline() }
+        .clipShape(.rect(cornerRadius: Metrics.picture, style: .continuous))
+        .padding(.horizontal, Metrics.edge)
     }
 }
 

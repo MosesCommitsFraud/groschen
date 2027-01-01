@@ -37,16 +37,16 @@ private struct SmallSum: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(snapshot.open.isEmpty ? "Groschen" : "Noch offen").font(.subheadline).foregroundStyle(.secondary)
+            Text(snapshot.open.isEmpty ? "Groschen" : "Noch offen").font(.subheadline).foregroundStyle(.mint)
             if !snapshot.open.isEmpty {
                 Text(snapshot.open)
-                    .font(.title2.weight(.semibold))
-                    .monospacedDigit()
+                    .font(.wide(.title2, weight: .heavy))
+                    .foregroundStyle(.cream)
                     .minimumScaleFactor(0.6)
                     .lineLimit(1)
                     .privacySensitive()
             }
-            if let question { Text(question).font(.caption.weight(.medium)).foregroundStyle(.attention) }
+            if let question { Text(question).font(.caption.weight(.medium)).foregroundStyle(Color.yellow) }
             Spacer(minLength: 0)
             HStack(spacing: 10) {
                 QuickButton(label: "Beleg scannen", glyph: .camera, intent: ScanIntent())
@@ -66,9 +66,9 @@ private struct QuickButton<I: AppIntent>: View {
         Button(intent: intent) {
             glyph.image
                 .font(.body.weight(.medium))
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(Color.brand)
                 .frame(maxWidth: .infinity, minHeight: 42)
-                .background(Color.accentColor.opacity(0.14), in: .capsule)
+                .background(Color.cream, in: .rect(cornerRadius: Metrics.field, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)

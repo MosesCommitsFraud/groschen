@@ -1,20 +1,79 @@
 import GroschenCore
 import SwiftUI
 
+/// Each value is changed in a step of its own.
+private enum TripStep: Hashable, Identifiable {
+    case title, place, start, end, rate, project, costCenter
+
+    var id: Self { self }
+
+    static var atLaunch: TripStep? { Launch.opens("time") ? .start : Launch.opens("place") ? .rate : nil }
+}
+
 /// Everything that can be changed about a trip. `change` returns whether it was accepted.
 struct TripForm<Notes: View>: View {
     @Environment(Store.self) private var store
     let trip: TripInfo
+    /// The height of the bar above the coloured block; nil = the page has none, a new trip is worth nothing yet.
+    let bar: CGFloat?
     let change: (TripDraft) -> Bool
     @ViewBuilder let notes: Notes
+    @State private var step = TripStep.atLaunch
 
     var body: some View {
-        let choices = store.choices, draft = trip.draft, isEditable = !trip.closed
+        let choices = store.choices, draft = trip.draft, isOpen = !trip.closed
+        let open = { (s: TripStep) in isOpen ? { step = s } : nil as (() -> Void)? }
         VStack(alignment: .leading, spacing: 0) {
-            TripHead(trip: trip) { text in change { $0.title = text } }
-            notes
-            Hairline().padding(.horizontal, Metrics.margin)
-            TimeRow(label: "Beginn", time: draft.start, isEditable: isEditable) { new in
+            if let bar { TripHead(trip: trip, bar: bar, rename: { step = .title }) { notes } }
+            VStack(alignment: .leading, spacing: 8) {
+                if bar == nil { Tile(label: "Titel", text: draft.title, prompt: "Wohin oder wofür?", action: open(.title)) }
+                TilePair {
+                    Tile(label: "Beginn", text: Self.moment(draft.start), action: open(.start))
+                    Tile(label: "Ende", text: Self.moment(draft.end), action: open(.end))
+                }
+                if spansOneNight || Launch.opens("night") {
+                    Toggle("Ohne Übernachtung", isOn: Binding { draft.noNight } set: { without in _ = change { $0.noNight = without } })
+                        .tint(.coinDone)
+                        .disabled(!isOpen)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 56)
+                        .background(Color.tile, in: .rect(cornerRadius: Metrics.field, style: .continuous))
+                }
+                TilePair {
+                    Tile(label: "Ort", text: draft.place, action: open(.place))
+                    Tile(label: "Spesensatz", text: trip.rateName, action: open(.rate))
+                }
+                Tile(label: "Kunde oder Projekt", text: draft.project, action: open(.project))
+                if !choices.costCenters.isEmpty || !draft.costCenter.isEmpty {
+                    Tile(label: "Kostenstelle", text: trip.costCenterName, action: open(.costCenter))
+                }
+                SectionHead(text: "Verpflegung")
+                Panel {
+                    ForEach(trip.days, id: \.day.date) { day in
+                        TripDayRow(day: day, isEditable: isOpen) { new in
+                            change { draft in
+                                draft.days.removeAll { $0.date == new.date }
+                                draft.days.append(new)
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, Metrics.edge)
+            .padding(.top, 14)
+        }
+        .sheet(item: $step) { sheet($0) }
+    }
+
+    @ViewBuilder private func sheet(_ step: TripStep) -> some View {
+        let draft = trip.draft, choices = store.choices
+        switch step {
+        case .title:
+            TextStep(title: "Titel", value: draft.title, prompt: "Wohin oder wofür?") { text in change { $0.title = text } }
+        case .place:
+            TextStep(title: "Ort", value: draft.place) { text in change { $0.place = text } }
+        case .start:
+            MomentStep(title: "Beginn", time: draft.start) { new in
                 change {
                     // moved behind its end it keeps its length
                     let length = (Date(isoTime: $0.end) ?? new).timeIntervalSince(Date(isoTime: $0.start) ?? new)
@@ -22,45 +81,23 @@ struct TripForm<Notes: View>: View {
                     if (Date(isoTime: $0.end) ?? new) < new { $0.end = new.addingTimeInterval(length).isoTime }
                 }
             }
-            TimeRow(label: "Ende", time: draft.end, isEditable: isEditable) { new in change { $0.end = new.isoTime } }
-            if spansOneNight || Launch.opens("night") {
-                FormRow(label: "Ohne Übernachtung", isEditable: isEditable) {
-                    Toggle("Ohne Übernachtung", isOn: Binding { draft.noNight } set: { without in _ = change { $0.noNight = without } })
-                        .labelsHidden()
-                        .disabled(!isEditable)
-                        // no taller than the text of the other rows
-                        .padding(.vertical, -6)
-                        // has no text: its middle goes to the middle of the letters
-                        .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 6 }
-                }
+        case .end:
+            MomentStep(title: "Ende", time: draft.end) { new in change { $0.end = new.isoTime } }
+        case .rate:
+            PickerSheet(title: "Spesensatz", choices: store.core.places(), current: draft.rate) { id in change { $0.rate = id } }
+        case .project:
+            PickerSheet(title: "Kunde oder Projekt", choices: choices.projects.map { Choice(id: $0.name, name: $0.name) }, current: draft.project, allowsNew: true, none: "Keine Angabe") { name in
+                change { $0.project = name }
             }
-            FormRow(label: "Ort", isEditable: isEditable) {
-                InlineText(value: draft.place, prompt: isEditable ? "Ergänzen" : "–", isEditable: isEditable, alignment: .trailing) { text in change { $0.place = text } }
-                    .accessibilityLabel("Ort")
-            }
-            FormRow(label: "Spesensatz", isEditable: isEditable) {
-                PlaceButton(title: "Spesensatz", value: draft.rate, text: trip.rateName, isEditable: isEditable) { id in change { $0.rate = id } }
-            }
-            FormRow(label: "Kunde oder Projekt", isEditable: isEditable) {
-                ProjectButton(text: draft.project, suggestions: choices.projects, isEditable: isEditable) { name in change { $0.project = name } }
-            }
-            if !choices.costCenters.isEmpty || !draft.costCenter.isEmpty {
-                FormRow(label: "Kostenstelle", isEditable: isEditable) {
-                    ChoiceMenu(label: "Kostenstelle", value: draft.costCenter, text: trip.costCenterName, choices: choices.costCenters, isEditable: isEditable) { id in
-                        _ = change { $0.costCenter = id }
-                    }
-                }
-            }
-            SectionHead(text: "Verpflegung")
-            ForEach(trip.days, id: \.day.date) { day in
-                TripDayRow(day: day, isEditable: isEditable) { new in
-                    change { draft in
-                        draft.days.removeAll { $0.date == new.date }
-                        draft.days.append(new)
-                    }
-                }
-            }
+        case .costCenter:
+            PickerSheet(title: "Kostenstelle", choices: choices.costCenters, current: draft.costCenter, none: "Keine Angabe") { id in change { $0.costCenter = id } }
         }
+    }
+
+    /// "13. Januar, 07:30"
+    private static func moment(_ time: String) -> String {
+        guard let value = Date(isoTime: time) else { return "" }
+        return "\(formatDay(seconds: Int64(value.timeIntervalSince1970))), \(time.suffix(5))"
     }
 
     private var spansOneNight: Bool {
@@ -75,102 +112,67 @@ struct TripForm<Notes: View>: View {
     }
 }
 
-private struct TripHead: View {
+private struct TripHead<Notes: View>: View {
     let trip: TripInfo
-    let rename: (String) -> Bool
+    let bar: CGFloat
+    let rename: () -> Void
+    @ViewBuilder let notes: Notes
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            InlineText(value: trip.draft.title, prompt: "Wohin oder wofür?", isEditable: !trip.closed, save: rename)
-                .accessibilityLabel("Titel")
-                .font(.title3.weight(.medium))
-                .foregroundStyle(trip.closed ? AnyShapeStyle(.primary) : AnyShapeStyle(.tint))
-            Text(trip.refund)
-                .font(.largeTitle.weight(.semibold))
-                .monospacedDigit()
-                .contentTransition(.numericText())
-                .animation(.snappy, value: trip.refund)
-                .accessibilityLabel("Du bekommst \(trip.refund)")
-            Text(trip.period).font(.subheadline).foregroundStyle(.secondary)
+        let state = CoinState(trip: trip.status)
+        Block(state: state, bar: bar) {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 14) {
+                    Coin(glyph: .suitcase, state: state, size: 64, ground: state.ground)
+                    Tappable(isEnabled: !trip.closed, action: rename) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(trip.draft.title.isEmpty ? "Wohin oder wofür?" : trip.draft.title).font(.body.weight(.semibold)).lineLimit(3)
+                            Text([trip.period, state == .open ? "" : trip.statusLabel].filter { !$0.isEmpty }.joined(separator: ", ")).opacity(0.8)
+                        }
+                        .font(.subheadline)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                Text(trip.refund)
+                    .font(.wide(46))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .contentTransition(.numericText())
+                    .animation(.snappy, value: trip.refund)
+                    .accessibilityLabel("Du bekommst \(trip.refund)")
+                notes
+            }
         }
-        .padding(.horizontal, Metrics.margin)
-        .padding(.top, 14)
-        .padding(.bottom, 16)
     }
 }
 
-/// Day and time side by side; each opens its own picker below.
-private struct TimeRow: View {
-    private enum Part { case day, time }
-
-    let label: String
+/// A day and a time of that day.
+private struct MomentStep: View {
+    @Environment(\.dismiss) private var dismiss
+    let title: String
     /// "2027-01-13T07:30"
     let time: String
-    let isEditable: Bool
     let save: (Date) -> Bool
-    @State private var open: Part? = Launch.opens("time") ? .time : nil
+    @State private var value = Date.now
 
     var body: some View {
-        let value = Date(isoTime: time) ?? .now
-        VStack(spacing: 0) {
-            FormRow(label: label, isEditable: isEditable) {
-                HStack(spacing: 14) {
-                    PartButton(label: "\(label), Tag", isEnabled: isEditable, text: formatDay(seconds: Int64(value.timeIntervalSince1970))) { open = open == .day ? nil : .day }
-                    PartButton(label: "\(label), Uhrzeit", isEnabled: isEditable, text: String(time.suffix(5))) { open = open == .time ? nil : .time }
+        StepSheet(title: title, heights: [.large]) {
+            ScrollView {
+                VStack(spacing: 8) {
+                    DatePicker("Tag", selection: $value, displayedComponents: .date).datePickerStyle(.graphical).labelsHidden()
+                    DatePicker("Uhrzeit", selection: $value, displayedComponents: .hourAndMinute)
+                        .fontWeight(.semibold)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 56)
+                        .background(Color.tile, in: .rect(cornerRadius: Metrics.field, style: .continuous))
+                    Button("Fertig") { if save(value) { dismiss() } }.buttonStyle(.big).padding(.top, 8)
                 }
-                .monospacedDigit()
             }
-            switch open {
-            case .day:
-                DatePicker(label, selection: Binding { value } set: { new in
-                    open = nil
-                    _ = save(new)
-                }, displayedComponents: .date)
-                .datePickerStyle(.graphical)
-                .labelsHidden()
-                .padding(.horizontal, Metrics.margin - 8)
-                .transition(.opacity)
-            case .time:
-                DatePicker(label, selection: Binding { value } set: { _ = save($0) }, displayedComponents: .hourAndMinute)
-                    .datePickerStyle(.wheel)
-                    .labelsHidden()
-                    .transition(.opacity)
-            case nil:
-                EmptyView()
-            }
+            .contentMargins(.horizontal, Metrics.edge, for: .scrollContent)
         }
-        .animation(.snappy, value: open)
-    }
-}
-
-private struct PartButton: View {
-    let label: String
-    let isEnabled: Bool
-    let text: String
-    let action: () -> Void
-
-    var body: some View {
-        Tappable(isEnabled: isEnabled, action: action) { Text(text) }
-            .accessibilityLabel(label)
-            .accessibilityValue(text)
-    }
-}
-
-/// The places there are rates for: countries and some of their cities.
-private struct PlaceButton: View {
-    @Environment(Store.self) private var store
-    let title: String
-    let value: String
-    let text: String
-    let isEditable: Bool
-    let choose: (String) -> Bool
-    @State private var isOpen = Launch.opens("place")
-
-    var body: some View {
-        Tappable(isEnabled: isEditable) { isOpen = true } label: { ChoiceLabel(text: text, isEditable: isEditable) }
-            .accessibilityLabel(title)
-            .accessibilityValue(text)
-            .sheet(isPresented: $isOpen) { PickerSheet(title: title, choices: store.core.places(), current: value, choose: choose) }
+        .onAppear { value = Date(isoTime: time) ?? .now }
     }
 }
 
@@ -188,7 +190,7 @@ private struct TripDayRow: View {
     }
 
     var body: some View {
-        SwiftUI.Group {
+        Group {
             if isEditable {
                 Menu {
                     Section("Gestellt") {
@@ -219,8 +221,7 @@ private struct TripDayRow: View {
                 DayLabel(day: day, provided: provided, isEditable: false)
             }
         }
-        .overlay(alignment: .bottom) { Hairline() }
-        .padding(.horizontal, Metrics.margin)
+        .padding(.horizontal, 14)
         .sheet(isPresented: $picksPlace) {
             PickerSheet(title: day.label, choices: store.core.places(), current: day.day.rate ?? "-") { id in
                 var new = day.day
@@ -254,7 +255,7 @@ private struct DayLabel: View {
     var body: some View {
         Beside {
             VStack(alignment: .leading, spacing: 3) {
-                Text(day.label).foregroundStyle(.primary)
+                Text(day.label).fontWeight(.semibold)
                 Text([day.class, day.place].filter { !$0.isEmpty }.joined(separator: ", ")).font(.subheadline).foregroundStyle(.secondary)
                 if !provided.isEmpty { Text(provided).font(.subheadline).foregroundStyle(.secondary) }
                 if !day.night.isEmpty { Text("Nacht ohne Beleg \(day.night)").font(.subheadline).foregroundStyle(.secondary) }
@@ -263,13 +264,13 @@ private struct DayLabel: View {
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text(day.total).monospacedDigit()
+                Text(day.total).font(.wide(.callout))
                 if isEditable {
                     Glyph.choose.image.font(.caption2.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
                 }
             }
-            .foregroundStyle(isEditable ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
         }
+        .foregroundStyle(.ink)
         .padding(.vertical, 11)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)

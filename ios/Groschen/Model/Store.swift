@@ -120,11 +120,9 @@ final class Store {
         }
     }
 
-    /// An expense without a receipt. Returns its id.
-    func add(what: String, amount: String, day: Date) -> String? {
-        let id = core.newId()
-        let values = [FieldText(field: .what, text: what), FieldText(field: .gross, text: amount), FieldText(field: .date, text: day.isoDay)]
-        return attempt { try core.add(id: id, created: Int64(Date.now.timeIntervalSince1970), files: [], spoken: "", values: values) } ? id : nil
+    /// An expense without a receipt.
+    func add(_ values: [FieldText]) -> Bool {
+        attempt { try core.add(id: core.newId(), created: Int64(Date.now.timeIntervalSince1970), files: [], spoken: "", values: values) }
     }
 
     func delete(_ receipt: String) -> Bool {

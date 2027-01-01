@@ -8,46 +8,56 @@ nonisolated struct AmountEntry: Equatable {
     }
 
     /// "1234,5": as typed, without points.
-    private(set) var text: String
+    private var digits = ""
+    /// Of a credit note, which stays one.
+    private var isNegative = false
+    /// An amount that was there before goes with the first digit, as if it were selected.
+    private var isOld = false
 
     /// From what the core gives for editing, such as "1.234,50".
     init(_ raw: String = "") {
-        text = ""
         for c in raw {
             if let digit = c.wholeNumberValue { press(.digit(digit)) } else if c == "," { press(.comma) }
         }
+        isNegative = !digits.isEmpty && (raw.hasPrefix("-") || raw.hasPrefix("\u{2212}"))
+        isOld = !digits.isEmpty
     }
 
-    var isEmpty: Bool { text.isEmpty }
+    var isEmpty: Bool { digits.isEmpty }
+    /// For the core.
+    var text: String { (isNegative ? "-" : "") + digits }
 
     /// Returns false for a key there is no room for.
     @discardableResult
     mutating func press(_ key: Key) -> Bool {
-        let parts = text.split(separator: ",", omittingEmptySubsequences: false)
+        if isOld, key != .erase { digits = "" }
+        isOld = false
+        let parts = digits.split(separator: ",", omittingEmptySubsequences: false)
         switch key {
         case .digit(let digit):
             if parts.count == 2 {
                 guard parts[1].count < 2 else { return false }
-            } else if text == "0" {
+            } else if digits == "0" {
                 // no amount begins with two zeros
-                text = ""
-            } else if text.count >= 7 {
+                digits = ""
+            } else if digits.count >= 7 {
                 return false
             }
-            text.append(String(digit))
+            digits.append(String(digit))
         case .comma:
             guard parts.count < 2 else { return false }
-            text.append(text.isEmpty ? "0," : ",")
+            digits.append(digits.isEmpty ? "0," : ",")
         case .erase:
-            guard !text.isEmpty else { return false }
-            text.removeLast()
+            guard !digits.isEmpty else { return false }
+            digits.removeLast()
+            if digits.isEmpty { isNegative = false }
         }
         return true
     }
 
     /// As it stands above the pad: "1.234,5", and "0" while there is nothing.
     var shown: String {
-        let parts = text.split(separator: ",", omittingEmptySubsequences: false)
+        let parts = digits.split(separator: ",", omittingEmptySubsequences: false)
         var whole = "", count = 0
         for c in (parts.first ?? "0").reversed() {
             if count > 0, count % 3 == 0 { whole.insert(".", at: whole.startIndex) }
@@ -55,11 +65,15 @@ nonisolated struct AmountEntry: Equatable {
             count += 1
         }
         if whole.isEmpty { whole = "0" }
+        if isNegative { whole.insert("-", at: whole.startIndex) }
         return parts.count == 2 ? "\(whole),\(parts[1])" : whole
     }
 
     /// For VoiceOver, which would read the points as ends of sentences.
     var spoken: String { text.isEmpty ? "0" : text }
+
+    /// For the size of a coin.
+    var cents: Int64 { Int64(((Double(digits.replacing(",", with: ".")) ?? 0) * 100).rounded()) }
 }
 
 /// "€" where there is a sign everybody knows, otherwise the code.
@@ -74,19 +88,18 @@ struct AmountDisplay: View {
     let currency: String
     /// Counts the keys that were not taken; each one shakes the amount.
     var refusals = 0
-    var size: CGFloat = 64
+    var size: CGFloat = 56
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(entry.shown)
                 .contentTransition(.numericText())
             Text(currencySign(currency))
-                .foregroundStyle(.secondary)
         }
-        .font(.money(size))
+        .font(.wide(size))
         .lineLimit(1)
         .minimumScaleFactor(0.35)
-        .foregroundStyle(entry.isEmpty ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.primary))
+        .opacity(entry.isEmpty ? 0.5 : 1)
         .animation(isCalm ? nil : .snappy(duration: 0.2), value: entry)
         .modifier(Shake(count: isCalm ? 0 : refusals))
         .animation(.linear(duration: 0.3), value: refusals)
@@ -120,16 +133,19 @@ struct Keypad: View {
     @State private var taps = 0
     @FocusState private var hasKeyboard: Bool
 
+    /// Lower keys where a picture needs the room.
+    var isLow = false
+
     private static let rows: [[AmountEntry.Key]] = [
         [.digit(1), .digit(2), .digit(3)], [.digit(4), .digit(5), .digit(6)], [.digit(7), .digit(8), .digit(9)], [.comma, .digit(0), .erase],
     ]
 
     var body: some View {
-        Grid(horizontalSpacing: 6, verticalSpacing: 4) {
+        Grid(horizontalSpacing: 8, verticalSpacing: 8) {
             ForEach(Self.rows, id: \.self) { row in
                 GridRow {
                     ForEach(row, id: \.self) { key in
-                        Button { press(key) } label: { KeyLabel(key: key) }
+                        Button { press(key) } label: { KeyLabel(key: key, height: isLow ? 50 : 62) }
                             .buttonStyle(KeyStyle())
                             .buttonRepeatBehavior(key == .erase ? .enabled : .disabled)
                     }
@@ -161,17 +177,18 @@ struct Keypad: View {
 
 private struct KeyLabel: View {
     let key: AmountEntry.Key
+    let height: CGFloat
 
     var body: some View {
-        SwiftUI.Group {
+        Group {
             switch key {
             case .digit(let digit): Text(String(digit))
             case .comma: Text(",").accessibilityLabel("Komma")
             case .erase: Glyph.erase.image.accessibilityLabel("Löschen")
             }
         }
-        .font(.system(.title, weight: .medium).width(.expanded))
-        .frame(maxWidth: .infinity, minHeight: 60)
+        .font(.wide(.title2))
+        .frame(maxWidth: .infinity, minHeight: height)
         .contentShape(.rect)
     }
 }
@@ -180,7 +197,8 @@ private struct KeyLabel: View {
 private struct KeyStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .background(Color.fill.opacity(configuration.isPressed ? 1 : 0), in: .rect(cornerRadius: Metrics.group, style: .continuous))
+            .foregroundStyle(.ink)
+            .background(configuration.isPressed ? Color.pressed : .tile, in: .rect(cornerRadius: Metrics.key, style: .continuous))
             .scaleEffect(configuration.isPressed ? 0.94 : 1)
             .animation(.snappy(duration: 0.12), value: configuration.isPressed)
     }
@@ -215,25 +233,18 @@ struct AmountSheet: View {
                         }
                     }
                 Keypad(entry: $entry, refusals: $refusals)
-                    .padding(.horizontal, Metrics.edge)
-                Button {
-                    if save(entry.text) { dismiss() } else { refusals += 1 }
-                } label: {
-                    Text("Fertig").fontWeight(.semibold).frame(maxWidth: .infinity).padding(.vertical, 6)
-                }
-                .buttonStyle(.glassProminent)
-                .foregroundStyle(.onAccent)
-                .padding(.horizontal, Metrics.margin)
-                .padding(.top, 10)
-                .padding(.bottom, 8)
+                Button("Fertig") { if save(entry.text) { dismiss() } else { refusals += 1 } }
+                    .buttonStyle(.big)
+                    .padding(.top, 12)
+                    .padding(.bottom, 8)
             }
+            .padding(.horizontal, Metrics.edge)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", glyph: .close, role: .close) { dismiss() } }
             }
         }
-        .presentationDetents([.height(560), .large])
-        .presentationDragIndicator(.hidden)
+        .calmSheet([.height(560), .large])
     }
 }

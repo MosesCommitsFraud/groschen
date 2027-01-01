@@ -15,7 +15,7 @@ struct ConnectScreen: View {
         FullPage {
             VStack(alignment: .leading, spacing: 0) {
                 Spacer()
-                Text("Groschen").font(.largeTitle.weight(.semibold))
+                Text("Groschen").font(.wide(40))
                 Text("Zum Verbinden brauchst du den Code deiner Firma oder den von einem deiner anderen Geräte.")
                     .foregroundStyle(.secondary)
                     .padding(.top, 8)
@@ -112,13 +112,8 @@ struct WideButton: View {
                 Text(title).opacity(isBusy ? 0 : 1)
                 if isBusy { ProgressView().tint(isMain ? .onAccent : nil) }
             }
-            .fontWeight(.semibold)
-            .foregroundStyle(isMain ? AnyShapeStyle(.onAccent) : AnyShapeStyle(.primary))
-            .frame(maxWidth: .infinity, minHeight: Metrics.control)
-            .contentShape(.capsule)
         }
-        .buttonStyle(.plain)
-        .background(isMain ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.fill), in: .capsule)
+        .buttonStyle(BigButton(isMain: isMain))
         .disabled(isBusy)
     }
 }
@@ -145,8 +140,8 @@ private struct JoinSheet: View {
                             .submitLabel(.join)
                             .focused($isNaming)
                             .onSubmit(begin)
-                            .padding(.vertical, 14)
-                        Hairline()
+                            .padding(16)
+                            .background(Color.tile, in: .rect(cornerRadius: Metrics.field, style: .continuous))
                     } else {
                         Text("Danach siehst du hier dieselben Ausgaben wie auf deinem anderen Gerät.")
                             .foregroundStyle(.secondary)
@@ -158,7 +153,6 @@ private struct JoinSheet: View {
                     Spacer(minLength: 16)
                     WideButton(title: "Verbinden", isMain: true, isBusy: isBusy, action: begin)
                         .disabled(code.isCompany && name.isBlank)
-                        .opacity(code.isCompany && name.isBlank ? 0.4 : 1)
                 }
                 .padding(.horizontal, Metrics.margin)
                 .padding(.bottom, 12)
@@ -214,7 +208,7 @@ struct WaitingScreen: View {
         FullPage {
             VStack(alignment: .leading, spacing: 8) {
                 Spacer()
-                Text(isBlocked ? "Kein Zugang" : "Gleich geht es los").font(.largeTitle.weight(.semibold))
+                Text(isBlocked ? "Kein Zugang" : "Gleich geht es los").font(.wide(.title))
                 Text(isBlocked ? "Dein Zugang ist gesperrt. Frag deinen Admin." : "Dein Admin muss dich noch freigeben. Danach geht es hier von selbst weiter.")
                     .foregroundStyle(.secondary)
                 if !isBlocked {

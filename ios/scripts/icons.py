@@ -4,7 +4,7 @@
   ios/scripts/icons.py
 
 Takes the icons named in ios/Shared/Glyph.swift from those of the desktop app (crates/app/assets/icons) or, if it has
-none of that name, from ios/Icons, and writes ios/Groschen/Resources/Assets.xcassets/Icons. Run it after adding an
+none of that name, from ios/Icons, and the filled ones for coins from ios/Icons/fill. Writes ios/Groschen/Resources/Assets.xcassets/Icons. Run it after adding an
 icon; what it writes is checked in.
 """
 import json, re, shutil, sys
@@ -116,8 +116,10 @@ OUT.mkdir(parents=True)
 (OUT / "Contents.json").write_text(json.dumps({"info": {"author": "xcode", "version": 1}}, indent=2) + "\n")
 wanted = sorted(set(re.findall(r'^\s+case \w+ = "([a-z-]+)"', (IOS / "Shared/Glyph.swift").read_text(), re.M)) | {
     name for line in re.findall(r"^\s+case ([a-z, ]+)$", (IOS / "Shared/Glyph.swift").read_text(), re.M) for name in line.split(", ")})
+sources = {f"{solid.stem}-fill": [solid] for solid in sorted((IOS / "Icons/fill").glob("*.svg"))}
 for name in wanted:
-    found = [folder / f"{name}.svg" for folder in SOURCES if (folder / f"{name}.svg").exists()]
+    sources[name] = [folder / f"{name}.svg" for folder in SOURCES if (folder / f"{name}.svg").exists()]
+for name, found in sources.items():
     if not found:
         sys.exit(f"there is no icon called {name}")
     target = OUT / f"{name}.symbolset"
@@ -125,4 +127,4 @@ for name in wanted:
     (target / f"{name}.svg").write_text(symbol(name, found[0].read_text()))
     (target / "Contents.json").write_text(json.dumps({"info": {"author": "xcode", "version": 1}, "symbols": [{"filename": f"{name}.svg", "idiom": "universal"}]}, indent=2) + "\n")
 unused = sorted(source.stem for source in (IOS / "Icons").glob("*.svg") if source.stem not in wanted)
-print(f"{len(wanted)} icons" + (f"; not used: {', '.join(unused)}" if unused else ""))
+print(f"{len(sources)} icons" + (f"; not used: {', '.join(unused)}" if unused else ""))

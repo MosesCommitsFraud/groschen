@@ -9,7 +9,8 @@ final class Capture {
     private(set) var receipt: String?
     var scans = false
     var picks = false
-    var typesByHand = false
+    /// The page on which an amount is entered.
+    var entry: EntryPage.Job?
     let dictation = Dictation()
 
     func start(_ kind: CaptureKind, for receipt: String? = nil) {
@@ -18,7 +19,7 @@ final class Capture {
         case .photo: scans = true
         case .file: picks = true
         case .dictation: Task { await dictation.start() }
-        case .byHand: typesByHand = true
+        case .byHand: entry = .new
         }
     }
 }
@@ -37,9 +38,7 @@ struct CaptureHost: ViewModifier {
             .fileImporter(isPresented: $capture.picks, allowedContentTypes: [.pdf, .image, .xml], allowsMultipleSelection: true) { result in
                 store.attempt { try handIn(result.get()) }
             }
-            .sheet(isPresented: $capture.typesByHand) {
-                ByHandSheet { id in navigator.path = [.receipt(id)] }
-            }
+            .fullScreenCover(item: $capture.entry) { EntryPage(job: $0).calmMotion() }
     }
 
     private func handIn(_ urls: [URL]) throws {
@@ -64,70 +63,7 @@ struct CaptureHost: ViewModifier {
         Task {
             await store.importer.run(store)
             // whoever has gone on to another page meanwhile stays there
-            if navigator.path == before, store.receipt(id)?.toFill == true { navigator.path = [.receipt(id)] }
-        }
-    }
-}
-
-/// An expense without a receipt: what, how much, when.
-private struct ByHandSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    @Environment(Store.self) private var store
-    @Environment(\.dynamicTypeSize) private var size
-    let open: (String) -> Void
-    @State private var what = ""
-    @State private var amount = ""
-    @State private var day = Date.now
-    @FocusState private var focus: Int?
-
-    var body: some View {
-        NavigationStack {
-            VStack(alignment: .leading, spacing: 0) {
-                TextField("Was war es?", text: $what, axis: .vertical)
-                    .font(.title3.weight(.medium))
-                    .lineLimit(1...3)
-                    .focused($focus, equals: 0)
-                    .submitLabel(.next)
-                    .onChange(of: what) { _, now in
-                        // in a field that grows, return would make a new line
-                        guard now.contains("\n") else { return }
-                        what = now.replacing("\n", with: " ").trimmingCharacters(in: .whitespaces)
-                        focus = 1
-                    }
-                    .padding(.vertical, 14)
-                Hairline()
-                TextField("0,00 €", text: $amount)
-                    .font(.largeTitle.weight(.semibold))
-                    .monospacedDigit()
-                    .keyboardType(.decimalPad)
-                    .focused($focus, equals: 1)
-                    .padding(.vertical, 12)
-                Hairline()
-                // large type leaves no room for the word beside the date, and a date explains itself
-                let date = DatePicker("Datum", selection: $day, in: ...Date.now, displayedComponents: .date)
-                Group { if size.isAccessibilitySize { date.labelsHidden() } else { date } }
-                    .padding(.vertical, 12)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, Metrics.margin)
-            .padding(.top, 4)
-            .navigationTitle("Ohne Beleg")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", glyph: .close, role: .cancel) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Anlegen", glyph: .check, action: add).disabled(what.isBlank || amount.isBlank)
-                }
-            }
-        }
-        .calmSheet([.height(320), .large])
-        .onAppear { focus = 0 }
-    }
-
-    private func add() {
-        if let id = store.add(what: what, amount: amount, day: day) {
-            dismiss()
-            open(id)
+            if navigator.path == before, store.receipt(id)?.toFill == true { capture.entry = .fill(id) }
         }
     }
 }
