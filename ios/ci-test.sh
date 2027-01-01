@@ -20,29 +20,43 @@ IDLE='siriactionsd|assistantd|maild|assetsd|axassetsd|cloudd|routined|passd|fitc
 calm() {
   pkill -STOP -f "simruntime/.*/($IDLE)( |\$)"
 }
+# How much of the processor is free, in percent. Not the load: it stays high for minutes after everything is quiet.
+free() {
+  top -l 2 -s 2 -n 0 | awk '/CPU usage/ { f = $7 } END { print int(f) }'
+}
+# The first start of a simulator leaves it busy for a quarter of an hour, the second one of the same is quiet almost at
+# once. So it is not waited out: whatever is still busy after two minutes is started again.
 start() {
-  ./watched.py "$1/start" 7 xcrun simctl bootstatus "$device" -b || return
-  for _ in {1..30}; do
-    calm
-    load=$(sysctl -n vm.loadavg | awk '{print int($2)}')
-    [ "$load" -lt 6 ] && break
-    sleep 10
+  for round in $(seq "$2"); do
+    ./watched.py "$1/start-$round" 7 xcrun simctl bootstatus "$device" -b || return
+    for _ in {1..12}; do
+      calm
+      free=$(free)
+      [ "$free" -ge 40 ] && break 2
+      sleep 8
+    done
+    echo "start $round: only $free % of the processor is free"
+    if [ "$round" -lt "$2" ]; then
+      # the way watched.py does it: simctl may not answer on a machine like this
+      sudo -n pkill -9 -f "[C]oreSimulator"
+      sleep 5
+    fi
   done
-  echo "load when the tests begin: $load, held: $(pgrep -f "simruntime/.*/($IDLE)( |\$)" | wc -l | tr -d ' ') processes of the simulator"
+  echo "when the tests begin: $free % free, held: $(pgrep -f "simruntime/.*/($IDLE)( |\$)" | wc -l | tr -d ' ') processes of the simulator"
 }
 run() {
-  start "$1" || return
+  start "$1" "$4" || return
   ./watched.py "$1" "$2" xcodebuild test-without-building -project Groschen.xcodeproj -scheme "$3" -derivedDataPath build/dd \
     -destination "id=$device" -parallel-testing-enabled NO -collect-test-diagnostics never ARCHS=arm64
 }
 
-run "$1" "$2" "$3"
+run "$1" "$2" "$3" 3
 code=$?
 # 75: it was stopped before a test had begun. Whatever fails or hangs in a test stays a failure, and so does what happens twice.
 if [ $code = 75 ]; then
   # not a fresh one: its first start is what takes so long
   echo "::warning::The simulator never got to the app, once more"
-  run "$1/second" "$2" "$3"
+  run "$1/second" "$2" "$3" 2
   code=$?
 fi
 exit $code

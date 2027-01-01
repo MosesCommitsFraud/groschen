@@ -20,3 +20,4 @@
 *.xcframework/
 /ios/*/Info.plist
 /ios/*/*.entitlements
+ios/*/.swiftpm/

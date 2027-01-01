@@ -73,7 +73,7 @@ jobs:
             -destination "generic/platform=iOS" CODE_SIGNING_ALLOWED=NO
       - name: Test in the simulator
         timeout-minutes: 65 # it ends by itself long before
-        run: ios/ci-test.sh build/app-tests 15 Groschen
+        run: ios/ci-test.sh build/app-tests 10 Groschen
       - uses: actions/upload-artifact@v4
         if: always()
         timeout-minutes: 5
