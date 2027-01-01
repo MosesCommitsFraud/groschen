@@ -1,0 +1,39 @@
+# Tests the shared parts and the server on Linux. Windows, iPhone and the image have workflows of their own.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Tests (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      # the desktop app is tested on Windows
+      - run: cargo test --workspace --exclude groschen --locked
+
+  rules:
+    name: Regeln für das Repo
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Keine Zugänge, keine privaten Adressen
+        run: |
+          ! grep -rnEI --exclude-dir=.git "\b(10|192\.168|172\.(1[6-9]|2[0-9]|3[01]))\.[0-9]+\.[0-9]+\.[0-9]+|-----BEGIN [A-Z ]*PRIVATE|\bsk-[A-Za-z0-9_-]{20,}|\bgh[pousr]_[A-Za-z0-9]{20,}|GR1-[0-9A-Z]{40,}" . | grep -v "crates/link/src/ai.rs"
+      - name: Keine Lucide-Icons
+        run: |
+          ! grep -rniI --include=*.rs --include=*.swift --include=*.html --include=Cargo.toml "lucide" crates ios plugins 2>/dev/null

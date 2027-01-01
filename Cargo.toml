@@ -1,0 +1,43 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[workspace.dependencies]
+groschen-model = { path = "crates/model" }
+groschen-link = { path = "crates/link" }
+groschen-samples = { path = "crates/samples" }
+groschen-client = { path = "crates/client" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+thiserror = "2"
+chrono = { version = "0.4", default-features = false, features = ["std", "clock", "serde"] }
+sha2 = "0.10"
+getrandom = "0.4"
+base64 = "0.22"
+rusqlite = { version = "0.37", features = ["bundled"] }
+iroh = { version = "1.7", default-features = false, features = ["tls-ring-ml-kem", "portmapper"] }
+
+# Small builds: the disk of the machine this is written on is not large.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 2
+debug = false
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+
+# The core inside the iPhone app: small, and with symbols for crash reports.
+[profile.ios]
+inherits = "release"
+opt-level = "s"
+strip = "none"
+debug = "line-tables-only"

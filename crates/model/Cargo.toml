@@ -1,0 +1,16 @@
+[package]
+name = "groschen-model"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# What a receipt, a trip and a person are, and the rules about them. No files, no network: server, desktop and
+# iPhone use the same.
+[dependencies]
+serde.workspace = true
+chrono.workspace = true
+sha2.workspace = true
+getrandom.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

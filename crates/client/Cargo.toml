@@ -1,0 +1,18 @@
+[package]
+name = "groschen-client"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# The device's half of the app without any surface: its copy of the receipts, what is still to be sent, and the
+# exchange with the server. Desktop and iPhone draw what it says.
+[dependencies]
+groschen-model.workspace = true
+groschen-link.workspace = true
+groschen-samples.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+chrono.workspace = true
+rusqlite.workspace = true
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros", "fs"] }
