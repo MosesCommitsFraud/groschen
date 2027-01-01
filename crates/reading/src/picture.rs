@@ -49,7 +49,8 @@ fn load(data: &[u8]) -> Option<RgbImage> {
     limits.max_image_height = Some(30_000);
     reader.limits(limits);
     let mut decoder = reader.into_decoder().ok()?;
-    if decoder.total_bytes() > MAX_BYTES {
+    let most = if is_progressive(data) { MAX_BYTES / 2 } else { MAX_BYTES };
+    if decoder.total_bytes() > most {
         return None;
     }
     let turn = decoder.orientation().ok();
@@ -71,6 +72,19 @@ fn load(data: &[u8]) -> Option<RgbImage> {
         img.apply_orientation(t);
     }
     Some(img.into_rgb8())
+}
+
+/// These JPEGs have to be held in memory twice while they are unpacked.
+fn is_progressive(data: &[u8]) -> bool {
+    let mut at = 2;
+    while let Some([0xff, kind, a, b]) = data.get(at..at + 4) {
+        match kind {
+            0xc2 | 0xc6 | 0xca | 0xce => return true,
+            0xc0..=0xc1 | 0xda => return false,
+            _ => at += 2 + u16::from_be_bytes([*a, *b]) as usize,
+        }
+    }
+    false
 }
 
 fn jpeg(img: &RgbImage) -> Option<Vec<u8>> {
@@ -204,6 +218,12 @@ mod tests {
         assert_eq!(size(&p[0]), (200, 300));
         let img = image::load_from_memory(&p[0]).unwrap().into_luma8();
         assert!(img.get_pixel(100, 10)[0] < 50 && img.get_pixel(100, 290)[0] > 200);
+    }
+
+    #[test]
+    fn tells_progressive_pictures() {
+        assert!(!is_progressive(TAXI.picture) && !is_progressive(b"") && !is_progressive(b"\x89PNG"));
+        assert!(is_progressive(b"\xff\xd8\xff\xe0\0\x04ab\xff\xc2\0\x0b"));
     }
 
     #[test]
