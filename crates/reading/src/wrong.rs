@@ -163,7 +163,9 @@ async fn no_tax_on_it_is_no_reason_for_a_doubt() {
             let ai = Script { main: a.clone(), lines: copied(&text) };
             let found = read(&receipt(f), &disk, &ctx(), Some(&ai)).await.unwrap();
             let doubts: Vec<_> = found.values.iter().filter(|(_, m)| !m.doubt.is_empty()).collect();
-            assert!(doubts.is_empty(), "{} {with_text}: {doubts:?}", s.name);
+            // without the text of a device somebody has to compare the total, whatever the tax
+            let compare = !with_text && matches!(doubts[..], [(_, m)] if m.doubt == "Bitte mit dem Beleg vergleichen");
+            assert!(doubts.is_empty() || compare, "{} {with_text}: {doubts:?}", s.name);
         }
     }
 }
@@ -247,13 +249,13 @@ async fn without_tax_the_labels_have_to_do() {
     assert!(c.passed.is_empty(), "{:#?}", c.passed);
     let c = count(&ALL, without_tax, false, false, swapped).await;
     println!("picture only, no tax on it, same mistake in both looks: {} wrong answers, {} passed", c.tried, c.passed.len());
+    assert!(c.passed.is_empty(), "{:#?}", c.passed);
 }
 
-/// Where it ends: the same mistake twice. Only the arithmetic of the tax can still show it.
+/// Nothing on the paper can show this, so a total that only the AI has seen is always marked.
 #[tokio::test]
 async fn the_same_mistake_twice() {
     let c = count(&ALL, groschen_samples::text, false, false, swapped).await;
     println!("picture only, same mistake in both looks: {} wrong answers, {} passed", c.tried, c.passed.len());
-    // the tax is still copied rightly, so a total that does not fit to it is found out
-    assert!(c.passed.len() * 20 < c.tried, "{} of {}: {:#?}", c.passed.len(), c.tried, c.passed);
+    assert!(c.tried > 1000 && c.passed.is_empty(), "{:#?}", c.passed);
 }

@@ -67,6 +67,13 @@ impl Judged {
         self.wrong.push((f, ask.into()));
     }
 
+    /// Only the AI has seen the total. It may misread the same place twice, so a person has to look.
+    pub fn only_seen_by_ai(&mut self) {
+        if self.fields.gross.is_some() && self.marks.get(&Field::Gross).is_none_or(|m| m.source != Source::Exact) {
+            self.mark(Field::Gross, Source::Ai, COMPARE);
+        }
+    }
+
     /// How much is wrong with it: to choose between two readings.
     pub fn badness(&self) -> u32 {
         let weight = |f: &Field| match f {

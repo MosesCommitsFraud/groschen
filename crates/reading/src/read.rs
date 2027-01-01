@@ -304,7 +304,11 @@ pub async fn read(receipt: &Receipt, files: &dyn Files, ctx: &Context, ai: Optio
             m.paper = Paper { text: format!("{}\n{lines}", m.paper.text), origin: Origin::Copied, independent: false };
         }
     }
-    let (a, j) = settle(ai, start, &r, a, receipt, ctx, |a| check::judge(a, &m.paper, &m.tills, receipt, ctx)).await;
+    let (a, mut j) = settle(ai, start, &r, a, receipt, ctx, |a| check::judge(a, &m.paper, &m.tills, receipt, ctx)).await;
+    // only now: both readings would have this doubt, and it must not hide which one is better
+    if m.paper.origin == Origin::Copied {
+        j.only_seen_by_ai();
+    }
     let about = About { text: &m.paper.text, recipient: &a.recipient, tax_number: &a.tax_number, confirmed: j.confirmed };
     Ok(found(receipt, ctx, j, r.model, &about))
 }
