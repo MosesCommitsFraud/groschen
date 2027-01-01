@@ -13,21 +13,18 @@ struct ReceiptScreen: View {
 
     var body: some View {
         if let receipt = store.receipt(id) {
-            GeometryReader { page in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        ReceiptHead(receipt: receipt, bar: page.safeAreaInsets.top) { step = $0 }
-                        PagesStrip(files: receipt.files, namespace: pages) { shown = $0 }
-                        ReceiptTiles(receipt: receipt) { step = $0 }
-                            .padding(.horizontal, Metrics.edge)
-                            .padding(.top, 14)
-                    }
-                    .padding(.bottom, 24)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    ReceiptHead(receipt: receipt) { step = $0 }
+                    PagesStrip(files: receipt.files, namespace: pages) { shown = $0 }
+                    ReceiptValues(receipt: receipt) { step = $0 }
                 }
-                .scrollDismissesKeyboard(.interactively)
-                .defaultScrollAnchor(Launch.opens("end") ? .bottom : nil)
-                .reachesUp(receipt.coin.head, bar: receipt.coin.bar)
+                .padding(.horizontal, Metrics.edge)
+                .padding(.top, 8)
+                .padding(.bottom, 24)
             }
+            .scrollDismissesKeyboard(.interactively)
+            .defaultScrollAnchor(Launch.opens("end") ? .bottom : nil)
             .background(Color.paper.ignoresSafeArea())
             .navigationTitle("Beleg")
             .toolbarTitleDisplayMode(.inline)
@@ -101,15 +98,13 @@ private struct PagesStrip: View {
                         .accessibilityLabel("Seite \((pictures.firstIndex(of: id) ?? 0) + 1) von \(pictures.count)")
                     }
                 }
-                .frame(height: 168)
-                .padding(14)
+                .frame(height: 148)
+                .padding(12)
                 .containerRelativeFrame(.horizontal) { max($0, $1 == .horizontal ? $0 - 2 * Metrics.edge : 0) }
             }
             .scrollIndicators(.hidden)
-            .background(Color.tile, in: .rect(cornerRadius: Metrics.key, style: .continuous))
-            .clipShape(.rect(cornerRadius: Metrics.key, style: .continuous))
-            .padding(.horizontal, Metrics.edge)
-            .padding(.top, 14)
+            .background(Color.side, in: .rect(cornerRadius: Metrics.panel, style: .continuous))
+            .clipShape(.rect(cornerRadius: Metrics.panel, style: .continuous))
         }
     }
 }

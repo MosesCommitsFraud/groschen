@@ -14,23 +14,23 @@ struct SettingsScreen: View {
         let home = store.home
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                TilePair {
-                    Tile(label: "Name", text: home.name, action: nil)
-                    if !home.company.isEmpty { Tile(label: "Firma", text: home.company, action: nil) }
+                Panel {
+                    ValueRow(label: "Name", text: home.name, action: nil)
+                    if !home.company.isEmpty { ValueRow(label: "Firma", text: home.company, action: nil) }
                 }
 
                 SectionHead(text: "Geräte")
                 Panel {
                     ForEach(devices ?? [], id: \.id) { device in DeviceRow(device: device) { remove(device) } }
-                    if let problem { Text(problem).font(.subheadline).foregroundStyle(.muted).padding(.horizontal, 14).padding(.vertical, 12) }
+                    if let problem { Text(problem).font(.subheadline).foregroundStyle(.muted).padding(.horizontal, 16).padding(.vertical, 12) }
                     ActionRow(title: "Weiteres Gerät verbinden", glyph: .plus) { connects = true }
                 }
 
                 Panel {
                     if let name = AppLock.name {
                         Toggle("Mit \(name) sperren", isOn: $isLocked)
-                            .tint(.coinDone)
-                            .padding(.horizontal, 14)
+                            .tint(.done)
+                            .padding(.horizontal, 16)
                             .frame(minHeight: 52)
                     }
                     if home.demo {
@@ -99,8 +99,8 @@ private struct ActionRow: View {
                 glyph.image.frame(width: column).accessibilityHidden(true)
                 Text(title).fontWeight(.semibold)
             }
-            .foregroundStyle(isDangerous ? Color.danger : .accentColor)
-            .padding(.horizontal, 14)
+            .foregroundStyle(isDangerous ? Color.danger : .action)
+            .padding(.horizontal, 16)
             .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
             .contentShape(.rect)
         }
@@ -133,7 +133,7 @@ private struct DeviceRow: View {
             }
         }
         .padding(.vertical, 9)
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 16)
     }
 }
 

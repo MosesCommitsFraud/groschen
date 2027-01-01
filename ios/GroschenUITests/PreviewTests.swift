@@ -7,13 +7,21 @@ final class PreviewTests: Walk {
     private func row(_ title: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch }
     /// On the pad.
     private func enter(_ amount: String) { for c in amount { tap(app.buttons[c == "," ? "Komma" : String(c)]) } }
+    /// The filters are there while somebody searches.
+    private func filter(_ chip: String, by choice: String) {
+        if !app.buttons[chip].exists { tap(field("Suchen")) }
+        tap(app.buttons[chip])
+        snap("filter-\(chip)")
+        tap(app.buttons[choice])
+    }
     private func back() { tap(app.navigationBars.buttons.element(boundBy: 0)) }
 
     func testOverview() {
         startPreview()
         snap("uebersicht")
         audit("Übersicht")
-        XCTAssert(sum.label.contains("628,71"), sum.label)
+        XCTAssert(sum.label.contains("508,50"), sum.label)
+        XCTAssertFalse(app.buttons["Status"].exists, "the filters are in the way")
 
         drag(0.75, 0.25)
         snap("gescrollt")
@@ -28,18 +36,14 @@ final class PreviewTests: Walk {
         wait("all again") { self.row("Abendessen").exists }
 
         for (chip, choice, seen, gone) in [("Status", "Rückfrage", "Abendessen", "Taxi"), ("Kategorie", "Übernachtung", "2 Übernachtungen", "Taxi"), ("Reise", "Messe Musterstadt", "Abendessen", "Taxi")] {
-            tap(app.buttons[chip])
-            snap("filter-\(chip)")
-            tap(app.buttons[choice])
+            filter(chip, by: choice)
             wait("\(chip) filters") { self.row(seen).exists && !self.row(gone).exists }
             XCTAssertEqual(value(app.buttons[chip]), choice)
             snap("gefiltert-\(chip)")
-            tap(app.buttons[chip])
-            tap(app.buttons["Alle"])
+            filter(chip, by: "Alle")
             wait("\(chip) is off") { self.row(gone).exists }
         }
-        tap(app.buttons["Zeitraum"])
-        tap(app.buttons["Letztes Jahr"])
+        filter("Zeitraum", by: "Letztes Jahr")
         tap(app.buttons["Filter entfernen"])
         wait("the button removes the filter") { self.row("Abendessen").exists }
 
@@ -64,7 +68,11 @@ final class PreviewTests: Walk {
         tap(app.buttons["Ohne Beleg"])
         XCTAssert(app.buttons["Weiter"].waitForExistence(timeout: 10) && !app.buttons["Weiter"].isEnabled)
         enter("4,505")
+        tap(app.buttons["Kategorie"])
+        snap("kategorien")
+        audit("Kategorien")
         tap(app.buttons["Parken und Maut"])
+        wait("it is chosen") { self.value(self.app.buttons["Kategorie"]) == "Parken und Maut" }
         snap("betrag")
         audit("Betrag")
         tap(app.buttons["Weiter"])
@@ -76,7 +84,7 @@ final class PreviewTests: Walk {
         tap(app.buttons["Fertig"])
         XCTAssert(app.navigationBars["Ausgaben"].waitForExistence(timeout: 10))
         snap("angelegt")
-        wait("it is in the sum") { self.sum.label.contains("633,21") }
+        wait("it is in the sum") { self.sum.label.contains("513,00") }
 
         tap(plus)
         tap(app.buttons["Diktat"])
@@ -139,11 +147,11 @@ final class PreviewTests: Walk {
         tap(app.buttons["Fahrt"])
         wait("the new category") { self.value(self.app.buttons["Kategorie"]) == "Fahrt" }
 
-        tap(app.buttons["Kunde oder Projekt"])
+        tap(app.buttons["Projekt"])
         snap("projekt")
         audit("Auswahl")
         tap(app.buttons["Nordwerk"])
-        wait("the new project") { self.value(self.app.buttons["Kunde oder Projekt"]) == "Nordwerk" }
+        wait("the new project") { self.value(self.app.buttons["Projekt"]) == "Nordwerk" }
         snap("geaendert")
 
         tap(app.buttons["Mehr"])
@@ -153,7 +161,7 @@ final class PreviewTests: Walk {
         snap("verlauf")
         tap(app.buttons["Schließen"])
         back()
-        wait("the sum follows") { self.sum.label.contains("631,95") }
+        wait("the list follows") { self.row("Super E10").label.contains("80,00") }
     }
 
     func testQuestion() {
@@ -372,13 +380,10 @@ final class PreviewTests: Walk {
         startPreview(largest: true)
         snap("uebersicht")
         audit("Übersicht")
+        filter("Status", by: "Rückfrage")
         for chip in ["Status", "Zeitraum", "Kategorie", "Reise"] { XCTAssert(app.buttons[chip].exists, chip) }
-        tap(app.buttons["Status"])
-        snap("filter")
-        tap(app.buttons["Rückfrage"])
         wait("it filters") { self.row("Abendessen").exists && !self.row("Taxi").exists }
-        tap(app.buttons["Status"])
-        tap(app.buttons["Alle"])
+        filter("Status", by: "Alle")
 
         tap(app.buttons["Neue Ausgabe"])
         for kind in ["Foto", "Datei", "Diktat", "Ohne Beleg"] { XCTAssert(app.buttons[kind].waitForExistence(timeout: 5) && app.buttons[kind].isHittable, kind) }
@@ -404,7 +409,7 @@ final class PreviewTests: Walk {
         for name in ["Händler", "Teilnehmer", "Anlass"] { reach(app.buttons[name]) }
         snap("beleg-mitte")
         audit("Beleg, Mitte")
-        for name in ["Bezahlt mit", "Steuer", "Währung", "Reise", "Kunde oder Projekt", "Kostenstelle"] { reach(app.buttons[name]) }
+        for name in ["Bezahlt mit", "Steuer", "Währung", "Reise", "Projekt", "Kostenstelle"] { reach(app.buttons[name]) }
         snap("beleg-unten")
         audit("Beleg, unten")
         back()

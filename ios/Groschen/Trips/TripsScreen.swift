@@ -63,8 +63,8 @@ private struct TripRowView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: isLarge ? .leading : .trailing, spacing: 2) {
-                    Text(trip.refund).font(.wide(.subheadline))
-                    if !word.isEmpty { Text(word).font(.subheadline.weight(coin == .needed ? .semibold : .regular)).foregroundStyle(coin == .needed ? Color.ink : .muted) }
+                    Text(trip.refund).font(.figure(.body))
+                    if !word.isEmpty { Text(word).font(.subheadline).foregroundStyle(.muted) }
                 }
                 .layoutPriority(1)
             }
@@ -86,7 +86,7 @@ private struct NewTripSheet: View {
         NavigationStack {
             ScrollView {
                 if case .success(let trip) = looked {
-                    TripForm(trip: trip, bar: nil) { new in
+                    TripForm(trip: trip, isNew: true) { new in
                         store.attempt {
                             _ = try store.core.lookAtTrip(draft: new)
                             draft = new

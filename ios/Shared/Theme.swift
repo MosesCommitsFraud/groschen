@@ -1,5 +1,25 @@
 import SwiftUI
 
+/// The one colour of the app, for what can be done and what waits for the person. Everything else is neutral.
+nonisolated struct Accent {
+    let light, dark: UInt32
+    /// The page amounts are entered on, and the coin on it.
+    let till, tillCoin: UInt32
+    /// A surface with a breath of it.
+    let softLight, softDark: UInt32
+
+    static let ocean = Accent(light: 0x0B6B86, dark: 0x67B7D5, till: 0x033A4A, tillCoin: 0xD2E0E6, softLight: 0xE6EEF1, softDark: 0x1A313A)
+
+    #if DEBUG
+    /// Two more to choose from, until it is decided: `-accent smaragd`, `-accent beere`.
+    private static let emerald = Accent(light: 0x0A7D57, dark: 0x61C197, till: 0x03452E, tillCoin: 0xD3E4DB, softLight: 0xE7F0EB, softDark: 0x1B362C)
+    private static let berry = Accent(light: 0xA3265C, dark: 0xFC79A7, till: 0x5B1131, tillCoin: 0xF1D4DC, softLight: 0xF8E7EC, softDark: 0x42202D)
+    static let current = ["smaragd": emerald, "beere": berry][UserDefaults.standard.string(forKey: "accent") ?? ""] ?? ocean
+    #else
+    static let current = ocean
+    #endif
+}
+
 extension Color {
     private static func pair(_ light: UInt32, _ dark: UInt32) -> Color {
         func rgb(_ c: UInt32) -> UIColor {
@@ -10,48 +30,39 @@ extension Color {
         return Color(uiColor: UIColor { @Sendable traits in traits.userInterfaceStyle == .dark ? dark : light })
     }
 
-    // The look in one place, the same as on the desktop: green is the till, a receipt is a coin, yellow means you.
-
     /// The page itself.
-    static let paper = pair(0xFFFFFF, 0x0F1714)
-    /// Something on the page that can be touched or belongs together.
-    static let tile = pair(0xEEF2ED, 0x1B2622)
-    /// The same under the finger.
-    static let pressed = pair(0xDFE8DF, 0x27362F)
-    static let ink = pair(0x14261F, 0xEEF2EC)
-    static let muted = pair(0x55655E, 0x9DADA5)
-    static let line = pair(0xDFE8DF, 0x27362F)
-    /// The green of the icon. The same in light and dark: what stands on it is cream.
-    static let brand = pair(0x1D4B3E, 0x1D4B3E)
-    static let cream = pair(0xF4EBDD, 0xF4EBDD)
-    /// Second to the cream on the green.
-    static let mint = pair(0xB9CDC2, 0xB9CDC2)
-    /// Only for what waits for the person.
-    static let yellow = pair(0xF7C244, 0xF7C244)
-    /// On yellow.
-    static let onYellow = pair(0x14261F, 0x14261F)
-    /// A coin on the page, and one that has been checked.
-    static let coin = pair(0xEBDCBF, 0xF4EBDD)
-    static let coinDone = pair(0x1D4B3E, 0x3B7A66)
-    /// A checked one on the green itself.
-    static let tillCoin = pair(0x3B7A66, 0x3B7A66)
-    /// The head of a receipt that is open.
-    static let openHead = pair(0xF4EBDD, 0x2A3B34)
-    /// Yellow as a colour for words: only the dark has enough contrast for it.
-    static let attention = pair(0x7A5200, 0xF7C244)
+    static let paper = pair(0xFFFFFF, 0x141617)
+    /// What belongs together on a page.
+    static let side = pair(0xF5F6F7, 0x1A1D1E)
+    /// Something that can be touched, and the same under the finger.
+    static let tile = pair(0xF1F3F4, 0x222628)
+    static let pressed = pair(0xE5E9EA, 0x2C3133)
+    static let ink = pair(0x15191A, 0xEFF1F2)
+    static let muted = pair(0x596164, 0x9BA4A7)
+    static let line = pair(0xE4E8E9, 0x272C2E)
+    /// A receipt is a coin: one that is open, and one that is through.
+    static let coin = pair(0xE1E5E7, 0x353B3E)
+    static let onCoin = pair(0x2C3335, 0xE6EAEB)
+    static let done = pair(0x363D40, 0xA2ABAE)
+    static let onDone = pair(0xFFFFFF, 0x141617)
+    /// What can be done, and what waits for the person.
+    static let action = pair(Accent.current.light, Accent.current.dark)
+    static let onAction = pair(0xFFFFFF, 0x101213)
+    static let soft = pair(Accent.current.softLight, Accent.current.softDark)
+    /// The page an amount is entered on. The same in light and dark: what stands on it is white.
+    static let till = pair(Accent.current.till, Accent.current.till)
+    static let onTill = Color.white
+    static let tillCoin = pair(Accent.current.tillCoin, Accent.current.tillCoin)
     static let danger = pair(0xB3261E, 0xF2877E)
-    /// On the accent colour.
-    static let onAccent = pair(0xF4EBDD, 0x14261F)
 }
 
 extension ShapeStyle where Self == Color {
-    static var attention: Color { .attention }
     static var danger: Color { .danger }
-    static var onAccent: Color { .onAccent }
+    static var action: Color { .action }
+    static var onAction: Color { .onAction }
     static var ink: Color { .ink }
     static var muted: Color { .muted }
-    static var cream: Color { .cream }
-    static var mint: Color { .mint }
+    static var onTill: Color { .onTill }
 }
 
 nonisolated enum Metrics {
@@ -62,23 +73,23 @@ nonisolated enum Metrics {
     /// Round glass buttons and the fields beside them.
     static let control: CGFloat = 54
     /// A coin in front of a line.
-    static let coin: CGFloat = 46
-    /// Corners: of the coloured block at the top, of keys and buttons, of fields, of pictures.
-    static let block: CGFloat = 28
-    static let key: CGFloat = 16
+    static let coin: CGFloat = 40
+    /// Corners: of surfaces, of keys and buttons, of fields, of pictures.
+    static let panel: CGFloat = 18
+    static let key: CGFloat = 14
     static let field: CGFloat = 12
     static let picture: CGFloat = 8
 }
 
 extension Font {
-    /// Money and titles: wide and heavy, with figures that stand still when they change. The one place to put another typeface.
-    static func wide(_ size: CGFloat, relativeTo style: TextStyle = .largeTitle, weight: Weight = .heavy) -> Font {
-        .system(size: UIFontMetrics(forTextStyle: style.ui).scaledValue(for: size), weight: weight).width(.expanded).monospacedDigit()
+    /// Money and titles, with figures that stand still when they change. The one place to put another typeface.
+    static func figure(_ size: CGFloat, relativeTo style: TextStyle = .largeTitle, weight: Weight = .semibold) -> Font {
+        .system(size: UIFontMetrics(forTextStyle: style.ui).scaledValue(for: size), weight: weight).monospacedDigit()
     }
 
     /// The same in a line of text.
-    static func wide(_ style: TextStyle, weight: Weight = .bold) -> Font {
-        .system(style, weight: weight).width(.expanded).monospacedDigit()
+    static func figure(_ style: TextStyle, weight: Weight = .semibold) -> Font {
+        .system(style, weight: weight).monospacedDigit()
     }
 }
 

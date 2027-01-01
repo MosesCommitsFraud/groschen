@@ -88,7 +88,7 @@ struct AmountDisplay: View {
     let currency: String
     /// Counts the keys that were not taken; each one shakes the amount.
     var refusals = 0
-    var size: CGFloat = 56
+    var size: CGFloat = 60
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -96,7 +96,7 @@ struct AmountDisplay: View {
                 .contentTransition(.numericText())
             Text(currencySign(currency))
         }
-        .font(.wide(size))
+        .font(.figure(size))
         .lineLimit(1)
         .minimumScaleFactor(0.35)
         .opacity(entry.isEmpty ? 0.5 : 1)
@@ -135,18 +135,19 @@ struct Keypad: View {
 
     /// Lower keys where a picture needs the room.
     var isLow = false
+    var isOnTill = false
 
     private static let rows: [[AmountEntry.Key]] = [
         [.digit(1), .digit(2), .digit(3)], [.digit(4), .digit(5), .digit(6)], [.digit(7), .digit(8), .digit(9)], [.comma, .digit(0), .erase],
     ]
 
     var body: some View {
-        Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+        Grid(horizontalSpacing: 4, verticalSpacing: 4) {
             ForEach(Self.rows, id: \.self) { row in
                 GridRow {
                     ForEach(row, id: \.self) { key in
-                        Button { press(key) } label: { KeyLabel(key: key, height: isLow ? 50 : 62) }
-                            .buttonStyle(KeyStyle())
+                        Button { press(key) } label: { KeyLabel(key: key, height: isLow ? 50 : 64) }
+                            .buttonStyle(KeyStyle(isOnTill: isOnTill))
                             .buttonRepeatBehavior(key == .erase ? .enabled : .disabled)
                     }
                 }
@@ -187,7 +188,7 @@ private struct KeyLabel: View {
             case .erase: Glyph.erase.image.accessibilityLabel("Löschen")
             }
         }
-        .font(.wide(.title2))
+        .font(.figure(.title, weight: .medium))
         .frame(maxWidth: .infinity, minHeight: height)
         .contentShape(.rect)
     }
@@ -195,10 +196,12 @@ private struct KeyLabel: View {
 
 /// A key gives way under the finger: nothing else tells that it was hit.
 private struct KeyStyle: ButtonStyle {
+    let isOnTill: Bool
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(.ink)
-            .background(configuration.isPressed ? Color.pressed : .tile, in: .rect(cornerRadius: Metrics.key, style: .continuous))
+            .foregroundStyle(isOnTill ? Color.onTill : .ink)
+            .background(configuration.isPressed ? (isOnTill ? Color.onTill.opacity(0.14) : .tile) : .clear, in: .rect(cornerRadius: Metrics.key, style: .continuous))
             .scaleEffect(configuration.isPressed ? 0.94 : 1)
             .animation(.snappy(duration: 0.12), value: configuration.isPressed)
     }

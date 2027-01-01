@@ -8,22 +8,21 @@ struct TripScreen: View {
 
     var body: some View {
         if let trip = store.trip(id) {
-            GeometryReader { page in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        TripForm(trip: trip, bar: page.safeAreaInsets.top) { new in
-                            store.attempt { try store.core.putTrip(draft: new) }
-                        } notes: {
-                            TripNotes(trip: trip)
-                        }
-                        Settlement(trip: trip).padding(.horizontal, Metrics.edge)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    TripForm(trip: trip) { new in
+                        store.attempt { try store.core.putTrip(draft: new) }
+                    } notes: {
+                        TripNotes(trip: trip)
                     }
-                    .padding(.bottom, 24)
+                    Settlement(trip: trip)
                 }
-                .scrollDismissesKeyboard(.interactively)
-                .defaultScrollAnchor(Launch.opens("end") ? .bottom : nil)
-                .reachesUp(CoinState(trip: trip.status).head, bar: CoinState(trip: trip.status).bar)
+                .padding(.horizontal, Metrics.edge)
+                .padding(.top, 8)
+                .padding(.bottom, 24)
             }
+            .scrollDismissesKeyboard(.interactively)
+            .defaultScrollAnchor(Launch.opens("end") ? .bottom : nil)
             .background(Color.paper.ignoresSafeArea())
             .navigationTitle("Reise")
             .navigationBarTitleDisplayMode(.inline)
@@ -50,19 +49,15 @@ private struct TripNotes: View {
     let trip: TripInfo
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             if trip.status == .question {
                 Answer(question: trip.question) { text in store.attempt { try store.core.answerTrip(trip: trip.draft.id, text: text) } }
             } else if !trip.answer.isEmpty {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(trip.question).fontWeight(.semibold)
-                    Text(trip.answer).opacity(0.8)
-                }
+                Answered(question: trip.question, answer: trip.answer)
             }
-            ForEach(trip.hints, id: \.text) { Label($0.text, glyph: .attention) }
+            ForEach(trip.hints, id: \.text) { Hint(text: $0.text, isWarning: true) }
         }
-        .font(.subheadline)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, 8)
     }
 }
 
@@ -90,7 +85,7 @@ private struct Settlement: View {
             if trip.unknown > 0 {
                 Text(trip.unknown == 1 ? "1 Beleg ohne Betrag fehlt darin." : "\(trip.unknown) Belege ohne Betrag fehlen darin.")
                     .font(.subheadline)
-                    .foregroundStyle(.attention)
+                    .foregroundStyle(.action)
                     .padding(.horizontal, Metrics.margin - Metrics.edge)
                     .padding(.top, 10)
             }
@@ -109,10 +104,10 @@ private struct SumRow: View {
                 .fontWeight(isResult ? .semibold : .regular)
                 .foregroundStyle(isResult ? Color.ink : .muted)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Text(value).font(.wide(isResult ? .body : .callout, weight: isResult ? .heavy : .semibold))
+            Text(value).font(.figure(.body, weight: isResult ? .semibold : .regular))
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 11)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
         .accessibilityElement(children: .combine)
     }
 }

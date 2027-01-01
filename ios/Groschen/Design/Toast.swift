@@ -25,7 +25,7 @@ struct ToastView: View {
                             store.toast = nil
                         }
                         .buttonStyle(.word)
-                        .tint(.accentColor)
+                        .tint(.action)
                     }
                 }
                 .font(.subheadline)

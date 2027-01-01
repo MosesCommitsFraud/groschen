@@ -1,8 +1,9 @@
 import GroschenCore
 import SwiftUI
 
-/// One value: what it is, and below it what it says. A tap opens the step that changes it.
-struct Tile<Extra: View>: View {
+/// One value: what it is on the left, what it says beside it. A tap opens the step that changes it.
+struct ValueRow: View {
+    @Environment(\.dynamicTypeSize) private var size
     let label: String
     let text: String
     /// What stands there while there is no value.
@@ -11,58 +12,37 @@ struct Tile<Extra: View>: View {
     var isNeeded = false
     /// nil = it cannot be changed.
     let action: (() -> Void)?
-    @ViewBuilder let extra: Extra
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if let action {
-                Button(action: action) { content }.buttonStyle(.pressed)
-            } else {
-                content
-            }
-            extra
-                .padding(.horizontal, 14)
-                .padding(.bottom, 11)
+        if let action {
+            Button(action: action) { content }.buttonStyle(.pressed)
+        } else {
+            content
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .foregroundStyle(isNeeded ? Color.onYellow : .ink)
-        .background(isNeeded ? Color.yellow : .tile, in: .rect(cornerRadius: Metrics.field, style: .continuous))
-        .animation(.snappy, value: isNeeded)
     }
 
     private var content: some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(label).font(.footnote).foregroundStyle(isNeeded ? Color.onYellow.opacity(0.75) : .muted)
-            Text(text.isEmpty ? (action == nil ? "–" : prompt) : text)
-                .fontWeight(text.isEmpty && !isNeeded ? .regular : .semibold)
-                .foregroundStyle(text.isEmpty && !isNeeded ? Color.muted : isNeeded ? .onYellow : .ink)
-                .lineLimit(5)
-                .multilineTextAlignment(.leading)
+        let isLarge = size.isAccessibilitySize
+        let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+        return layout {
+            Text(label).foregroundStyle(.muted).frame(width: isLarge ? nil : 118, alignment: .leading)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                if isNeeded { Circle().fill(Color.action).frame(width: 9, height: 9).alignmentGuide(.firstTextBaseline) { $0.height } }
+                Text(text.isEmpty ? (action == nil ? "–" : prompt) : text)
+                    .fontWeight(text.isEmpty && !isNeeded ? .regular : .medium)
+                    .foregroundStyle(text.isEmpty && !isNeeded ? Color.muted : .ink)
+                    .lineLimit(5)
+                    .multilineTextAlignment(.leading)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
         .accessibilityValue(text)
-    }
-}
-
-extension Tile where Extra == EmptyView {
-    init(label: String, text: String, prompt: String = "Leer", isNeeded: Bool = false, action: (() -> Void)?) {
-        self.init(label: label, text: text, prompt: prompt, isNeeded: isNeeded, action: action) {}
-    }
-}
-
-/// Two beside each other, in large type one below the other.
-struct TilePair<Content: View>: View {
-    @Environment(\.dynamicTypeSize) private var size
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        let layout = size >= .xxxLarge ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
-        layout { content }.fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -71,10 +51,62 @@ struct Panel<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) { content }
+        VStack(alignment: .leading, spacing: 0) {
+            Group(subviews: content) { rows in
+                ForEach(rows) { row in
+                    if row.id != rows.first?.id { Hairline().padding(.leading, 16) }
+                    row
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.side, in: .rect(cornerRadius: Metrics.panel, style: .continuous))
+    }
+}
+
+/// What it is about, at the top of a page: the coin, the name, and the amount.
+struct Head<Title: View, Amount: View>: View {
+    let coin: Coin
+    @ViewBuilder let title: Title
+    @ViewBuilder let amount: Amount
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 14) {
+                coin
+                title.frame(maxWidth: .infinity, alignment: .leading)
+            }
+            amount
+        }
+        .foregroundStyle(.ink)
+        .padding(.horizontal, Metrics.margin - Metrics.edge)
+        .padding(.bottom, 4)
+    }
+}
+
+/// What waits for the person, on a breath of the one colour that says so.
+struct TodoCard<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) { content }
+            .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 4)
-            .background(Color.tile, in: .rect(cornerRadius: Metrics.key, style: .continuous))
+            .background(Color.soft, in: .rect(cornerRadius: Metrics.key, style: .continuous))
+    }
+}
+
+/// On such a card.
+struct TodoButton: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.body.weight(.semibold))
+            .foregroundStyle(Color.onAction)
+            .padding(.horizontal, 18)
+            .frame(minHeight: 48)
+            .background(Color.action, in: .rect(cornerRadius: Metrics.field, style: .continuous))
+            .contentShape(.rect)
+            .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
 
@@ -84,11 +116,11 @@ struct SectionHead: View {
 
     var body: some View {
         Text(text)
-            .font(.wide(.headline))
+            .font(.figure(.title3))
             .foregroundStyle(.ink)
             .padding(.horizontal, Metrics.margin - Metrics.edge)
-            .padding(.top, 26)
-            .padding(.bottom, 8)
+            .padding(.top, 24)
+            .padding(.bottom, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityAddTraits(.isHeader)
     }
@@ -187,6 +219,7 @@ struct DateStep: View {
 
 struct DayChips: View {
     let day: Date?
+    var isOnTill = false
     /// The way to the calendar, where there is none on the same page.
     var other: (() -> Void)?
     let pick: (Date) -> Void
@@ -196,10 +229,10 @@ struct DayChips: View {
         let isOther = day.map { chosen in !days.contains { $0.isoDay == chosen.isoDay } } ?? false
         HStack(spacing: 8) {
             ForEach(Array(zip(["Heute", "Gestern"], days)), id: \.0) { name, date in
-                Chip(text: name, isOn: day?.isoDay == date.isoDay) { pick(date) }
+                Chip(text: name, isOn: day?.isoDay == date.isoDay, isOnTill: isOnTill) { pick(date) }
             }
             if let other {
-                Chip(text: isOther ? formatDay(seconds: Int64((day ?? .now).timeIntervalSince1970)) : "Anderer Tag", isOn: isOther, action: other)
+                Chip(text: isOther ? formatDay(seconds: Int64((day ?? .now).timeIntervalSince1970)) : "Anderer Tag", isOn: isOther, isOnTill: isOnTill, action: other)
             }
         }
         .sensoryFeedback(.selection, trigger: day)
@@ -209,18 +242,19 @@ struct DayChips: View {
 struct Chip: View {
     let text: String
     let isOn: Bool
+    var isOnTill = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Text(text)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(isOn ? Color.onAccent : .ink)
+                .foregroundStyle(isOnTill ? (isOn ? Color.till : .onTill) : isOn ? .onAction : .ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .padding(.horizontal, 12)
                 .frame(maxWidth: .infinity, minHeight: 44)
-                .background(isOn ? Color.accentColor : .tile, in: .rect(cornerRadius: Metrics.field, style: .continuous))
+                .background(isOnTill ? (isOn ? Color.tillCoin : .onTill.opacity(0.12)) : isOn ? .action : .tile, in: .rect(cornerRadius: Metrics.field, style: .continuous))
         }
         .buttonStyle(.pressed)
         .accessibilityAddTraits(isOn ? .isSelected : [])

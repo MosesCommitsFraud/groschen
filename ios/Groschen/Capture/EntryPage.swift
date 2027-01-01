@@ -24,7 +24,6 @@ struct EntryPage: View {
     private enum Stage { case amount, details }
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var size
     @Environment(Store.self) private var store
     @Environment(Navigator.self) private var navigator
     @State private var job: Job
@@ -36,6 +35,7 @@ struct EntryPage: View {
     @State private var what = ""
     @State private var day: Date?
     @State private var picksDay = false
+    @State private var picksCategory = false
     @FocusState private var isWriting: Bool
 
     init(job: Job) { _job = State(initialValue: job) }
@@ -51,18 +51,15 @@ struct EntryPage: View {
 
     var body: some View {
         NavigationStack {
-            GeometryReader { page in
-                VStack(spacing: 0) {
-                    till(bar: page.safeAreaInsets.top)
-                    switch stage {
-                    case .amount: amount.transition(.move(edge: .leading).combined(with: .opacity))
-                    case .details: details.transition(.move(edge: .trailing).combined(with: .opacity))
-                    }
+            VStack(spacing: 0) {
+                switch stage {
+                case .amount: amount.transition(.move(edge: .leading).combined(with: .opacity))
+                case .details: details.transition(.move(edge: .trailing).combined(with: .opacity))
                 }
-                .ignoresSafeArea(.container, edges: .top)
             }
-            .background(Color.paper.ignoresSafeArea())
-            .navigationTitle(isOnlyAmount ? "Betrag" : "Neue Ausgabe")
+            .foregroundStyle(.onTill)
+            .background(Color.till.ignoresSafeArea())
+            .navigationTitle(isOnlyAmount ? "Betrag" : job == .new ? "Neue Ausgabe" : "Ausfüllen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
@@ -81,77 +78,91 @@ struct EntryPage: View {
         .sheet(isPresented: $picksDay) { DateStep(day: day, latest: .now) { day = $0; return true } }
     }
 
-    /// The green part: the picture one reads from, or the coin that grows with the amount, and the amount.
-    private func till(bar: CGFloat) -> some View {
-        let isSmall = stage == .details
-        return VStack(spacing: 0) {
+    private var amount: some View {
+        VStack(spacing: 0) {
             if pictures.isEmpty {
-                let side = min(150, 46 + 6 * sqrt(CGFloat(entry.cents) / 100))
-                Coin(glyph: .category(category), size: isSmall ? 46 : side, ground: .till)
-                    .animation(.spring(duration: 0.35, bounce: 0.35), value: side)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .padding(.top, bar)
+                VStack(spacing: 16) {
+                    let side = min(120, 48 + 6 * sqrt(CGFloat(entry.cents) / 100))
+                    Coin(glyph: .category(category), size: side, ground: .till)
+                        .frame(height: 124, alignment: .bottom)
+                        .animation(.spring(duration: 0.35, bounce: 0.35), value: side)
+                    figure(60)
+                    if !isOnlyAmount { categoryButton }
+                }
+                .frame(maxHeight: .infinity)
             } else {
-                PagesPane(pages: pictures)
-                    .padding(.top, bar)
-                    .frame(maxHeight: .infinity)
+                PagesPane(pages: pictures).frame(maxHeight: .infinity)
+                HStack(spacing: 12) {
+                    figure(38)
+                    if !isOnlyAmount { categoryButton }
+                }
+                .padding(.vertical, 8)
             }
-            AmountDisplay(entry: entry, currency: currency, refusals: refusals, size: isSmall || !pictures.isEmpty ? 38 : 56)
-                .foregroundStyle(.cream)
-                .contentShape(.rect)
-                .onTapGesture { if isSmall { go(to: .amount) } }
-                .padding(.horizontal, Metrics.margin)
-                .padding(.top, 10)
-                .padding(.bottom, isSmall || !pictures.isEmpty ? 14 : 24)
-        }
-        .frame(maxHeight: .infinity)
-        .background(Color.brand)
-        .clipShape(.block)
-        .contextMenu {
-            if stage == .amount, UIPasteboard.general.hasStrings {
-                Button("Einsetzen") { entry = AmountEntry(UIPasteboard.general.string ?? "") }
+            if picksCategory {
+                CategoryGrid(category: $category) { withAnimation(.snappy) { picksCategory = false } }
+            } else {
+                Keypad(entry: $entry, refusals: $refusals, isLow: !pictures.isEmpty, isOnTill: true).padding(.horizontal, Metrics.edge)
+                Button(isOnlyAmount ? "Fertig" : "Weiter", action: takeAmount)
+                    .buttonStyle(.bigOnTill)
+                    .disabled(entry.cents == 0)
+                    .padding(.horizontal, Metrics.edge)
+                    .padding(.vertical, 10)
             }
         }
     }
 
-    private var amount: some View {
-        VStack(spacing: 0) {
-            if !isOnlyAmount { CategoryCoins(category: $category) }
-            Keypad(entry: $entry, refusals: $refusals, isLow: !pictures.isEmpty)
-                .padding(.horizontal, Metrics.edge)
-                .padding(.top, isOnlyAmount ? 14 : 0)
-            Button(isOnlyAmount ? "Fertig" : "Weiter", action: takeAmount)
-                .buttonStyle(.big)
-                .disabled(entry.cents == 0)
-                .padding(.horizontal, Metrics.edge)
-                .padding(.top, 12)
-                .padding(.bottom, 8)
+    private func figure(_ size: CGFloat) -> some View {
+        AmountDisplay(entry: entry, currency: currency, refusals: refusals, size: size)
+            .padding(.horizontal, Metrics.margin)
+            .contentShape(.rect)
+            .onTapGesture { if stage == .details { go(to: .amount) } }
+            .contextMenu {
+                if stage == .amount, UIPasteboard.general.hasStrings {
+                    Button("Einsetzen") { entry = AmountEntry(UIPasteboard.general.string ?? "") }
+                }
+            }
+    }
+
+    private var categoryButton: some View {
+        let name = store.choices.categories.first { $0.id == category }?.name
+        return Button { withAnimation(.snappy) { picksCategory.toggle() } } label: {
+            HStack(spacing: 8) {
+                Text(name ?? "Kategorie").lineLimit(1)
+                Glyph.choose.image.font(.footnote).accessibilityHidden(true)
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 44)
         }
+        .buttonStyle(TillButton())
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .accessibilityLabel("Kategorie")
+        .accessibilityValue(name ?? "")
     }
 
     private var details: some View {
         VStack(spacing: 12) {
-            TextField("Was war es?", text: $what, axis: .vertical)
+            figure(44).frame(maxHeight: .infinity)
+            TextField("Was war es?", text: $what, prompt: Text("Was war es?").foregroundStyle(Color.onTill.opacity(0.65)), axis: .vertical)
                 .font(.title3.weight(.semibold))
+                .tint(.onTill)
                 .lineLimit(1...3)
                 .focused($isWriting)
                 .submitLabel(.done)
                 .padding(16)
-                .background(Color.tile, in: .rect(cornerRadius: Metrics.field, style: .continuous))
+                .background(Color.onTill.opacity(0.12), in: .rect(cornerRadius: Metrics.key, style: .continuous))
                 .onChange(of: what) { _, now in
                     // in a field that grows, return would make a new line
                     guard now.contains("\n") else { return }
                     what = now.replacing("\n", with: " ").trimmingCharacters(in: .whitespaces)
                     isWriting = false
                 }
-            DayChips(day: day, other: { picksDay = true }) { day = $0 }
+            DayChips(day: day, isOnTill: true, other: { picksDay = true }) { day = $0 }
             Button(next != nil ? "Nächster Beleg" : "Fertig", action: finish)
-                .buttonStyle(.big)
+                .buttonStyle(.bigOnTill)
                 .disabled(day == nil || job == .new && what.isBlank && category.isEmpty)
         }
         .padding(.horizontal, Metrics.edge)
-        .padding(.top, 14)
-        .padding(.bottom, 8)
+        .padding(.bottom, 10)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 
@@ -195,11 +206,10 @@ struct EntryPage: View {
         }
         if let next {
             withAnimation(.snappy) {
-                (job, stage) = (.fill(next), .amount)
+                (job, stage, picksCategory) = (.fill(next), .amount, false)
                 load()
             }
         } else {
-            // the coin falls into the heap
             navigator.path = []
             dismiss()
         }
@@ -212,29 +222,37 @@ struct EntryPage: View {
     }
 }
 
-/// What it was for, as coins to choose from.
-private struct CategoryCoins: View {
+/// What it was for. It takes the place of the pad until something is chosen.
+private struct CategoryGrid: View {
     @Environment(Store.self) private var store
+    @Environment(\.dynamicTypeSize) private var size
     @Binding var category: String
+    let done: () -> Void
 
     var body: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 12) {
+        ScrollView {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: size.isAccessibilitySize ? 1 : 2), spacing: 8) {
                 ForEach(store.choices.categories, id: \.id) { item in
                     let isOn = item.id == category
-                    Button { category = isOn ? "" : item.id } label: {
-                        Coin(glyph: .category(item.id), size: 48, ground: isOn ? .chosen : .paper)
+                    Button {
+                        category = item.id
+                        done()
+                    } label: {
+                        HStack(spacing: 11) {
+                            Glyph.category(item.id).solid.font(.title3).frame(width: 26).accessibilityHidden(true)
+                            Text(item.name).multilineTextAlignment(.leading)
+                        }
+                        .padding(.horizontal, 14)
+                        .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
                     }
-                    .buttonStyle(.pressed)
-                    .accessibilityLabel(item.name)
+                    .buttonStyle(TillButton(isChosen: isOn))
                     .accessibilityAddTraits(isOn ? .isSelected : [])
                 }
             }
-            .padding(.vertical, 12)
-            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         }
         .contentMargins(.horizontal, Metrics.edge, for: .scrollContent)
-        .scrollIndicators(.hidden)
+        .contentMargins(.bottom, 8, for: .scrollContent)
+        .frame(height: 350)
         .sensoryFeedback(.selection, trigger: category)
     }
 }

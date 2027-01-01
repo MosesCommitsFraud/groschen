@@ -127,10 +127,10 @@ private struct FilterChip<Value: Hashable>: View {
         } label: {
             Text(chosen ?? title)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(chosen == nil ? Color.ink : .onAccent)
+                .foregroundStyle(chosen == nil ? Color.ink : .onAction)
                 .padding(.horizontal, 14)
                 .frame(minHeight: 36)
-                .background(chosen == nil ? Color.tile : .accentColor, in: .rect(cornerRadius: Metrics.field, style: .continuous))
+                .background(chosen == nil ? Color.tile : .action, in: .rect(cornerRadius: Metrics.field, style: .continuous))
                 // 44 points to hit, without moving the chips apart
                 .padding(.vertical, 4)
                 .contentShape(.rect)

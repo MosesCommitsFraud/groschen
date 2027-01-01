@@ -51,7 +51,7 @@ struct TaxEditor: View {
                                 Spacer()
                                 Button { typed = line.id } label: {
                                     Text(line.gross.isEmpty ? "Brutto" : line.gross)
-                                        .font(.wide(.title3))
+                                        .font(.figure(.title3))
                                         .foregroundStyle(line.gross.isEmpty ? Color.muted : .ink)
                                         .frame(minHeight: 44)
                                         .contentShape(.rect)

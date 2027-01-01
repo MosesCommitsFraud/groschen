@@ -14,8 +14,8 @@ private enum TripStep: Hashable, Identifiable {
 struct TripForm<Notes: View>: View {
     @Environment(Store.self) private var store
     let trip: TripInfo
-    /// The height of the bar above the coloured block; nil = the page has none, a new trip is worth nothing yet.
-    let bar: CGFloat?
+    /// A new one is worth nothing yet.
+    var isNew = false
     let change: (TripDraft) -> Bool
     @ViewBuilder let notes: Notes
     @State private var step = TripStep.atLaunch
@@ -24,43 +24,41 @@ struct TripForm<Notes: View>: View {
         let choices = store.choices, draft = trip.draft, isOpen = !trip.closed
         let open = { (s: TripStep) in isOpen ? { step = s } : nil as (() -> Void)? }
         VStack(alignment: .leading, spacing: 0) {
-            if let bar { TripHead(trip: trip, bar: bar, rename: { step = .title }) { notes } }
-            VStack(alignment: .leading, spacing: 8) {
-                if bar == nil { Tile(label: "Titel", text: draft.title, prompt: "Wohin oder wofür?", action: open(.title)) }
-                TilePair {
-                    Tile(label: "Beginn", text: Self.moment(draft.start), action: open(.start))
-                    Tile(label: "Ende", text: Self.moment(draft.end), action: open(.end))
-                }
+            if !isNew {
+                TripHead(trip: trip) { step = .title }
+                notes
+            }
+            Panel {
+                if isNew { ValueRow(label: "Titel", text: draft.title, prompt: "Wohin oder wofür?", action: open(.title)) }
+                ValueRow(label: "Beginn", text: Self.moment(draft.start), action: open(.start))
+                ValueRow(label: "Ende", text: Self.moment(draft.end), action: open(.end))
                 if spansOneNight || Launch.opens("night") {
                     Toggle("Ohne Übernachtung", isOn: Binding { draft.noNight } set: { without in _ = change { $0.noNight = without } })
-                        .tint(.coinDone)
+                        .tint(.done)
                         .disabled(!isOpen)
-                        .padding(.horizontal, 14)
-                        .frame(minHeight: 56)
-                        .background(Color.tile, in: .rect(cornerRadius: Metrics.field, style: .continuous))
+                        .foregroundStyle(.muted)
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 52)
                 }
-                TilePair {
-                    Tile(label: "Ort", text: draft.place, action: open(.place))
-                    Tile(label: "Spesensatz", text: trip.rateName, action: open(.rate))
-                }
-                Tile(label: "Kunde oder Projekt", text: draft.project, action: open(.project))
+                ValueRow(label: "Ort", text: draft.place, action: open(.place))
+                ValueRow(label: "Spesensatz", text: trip.rateName, action: open(.rate))
+                ValueRow(label: "Projekt", text: draft.project, action: open(.project))
                 if !choices.costCenters.isEmpty || !draft.costCenter.isEmpty {
-                    Tile(label: "Kostenstelle", text: trip.costCenterName, action: open(.costCenter))
+                    ValueRow(label: "Kostenstelle", text: trip.costCenterName, action: open(.costCenter))
                 }
-                SectionHead(text: "Verpflegung")
-                Panel {
-                    ForEach(trip.days, id: \.day.date) { day in
-                        TripDayRow(day: day, isEditable: isOpen) { new in
-                            change { draft in
-                                draft.days.removeAll { $0.date == new.date }
-                                draft.days.append(new)
-                            }
+            }
+            .padding(.top, isNew ? 0 : 18)
+            SectionHead(text: "Verpflegung")
+            Panel {
+                ForEach(trip.days, id: \.day.date) { day in
+                    TripDayRow(day: day, isEditable: isOpen) { new in
+                        change { draft in
+                            draft.days.removeAll { $0.date == new.date }
+                            draft.days.append(new)
                         }
                     }
                 }
             }
-            .padding(.horizontal, Metrics.edge)
-            .padding(.top, 14)
         }
         .sheet(item: $step) { sheet($0) }
     }
@@ -112,38 +110,31 @@ struct TripForm<Notes: View>: View {
     }
 }
 
-private struct TripHead<Notes: View>: View {
+private struct TripHead: View {
     let trip: TripInfo
-    let bar: CGFloat
     let rename: () -> Void
-    @ViewBuilder let notes: Notes
 
     var body: some View {
         let state = CoinState(trip: trip.status)
-        Block(state: state, bar: bar) {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 14) {
-                    Coin(glyph: .suitcase, state: state, size: 64, ground: state.ground)
-                    Tappable(isEnabled: !trip.closed, action: rename) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(trip.draft.title.isEmpty ? "Wohin oder wofür?" : trip.draft.title).font(.body.weight(.semibold)).lineLimit(3)
-                            Text([trip.period, state == .open ? "" : trip.statusLabel].filter { !$0.isEmpty }.joined(separator: ", ")).opacity(0.8)
-                        }
-                        .font(.subheadline)
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityElement(children: .combine)
-                    }
+        Head(coin: Coin(glyph: .suitcase, state: state, size: 48)) {
+            Tappable(isEnabled: !trip.closed, action: rename) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(trip.draft.title.isEmpty ? "Wohin oder wofür?" : trip.draft.title).font(.title3.weight(.semibold)).lineLimit(3)
+                    Text([trip.period, state == .checked || state == .refunded ? trip.statusLabel : ""].filter { !$0.isEmpty }.joined(separator: ", ")).foregroundStyle(.muted)
                 }
-                Text(trip.refund)
-                    .font(.wide(46))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                    .contentTransition(.numericText())
-                    .animation(.snappy, value: trip.refund)
-                    .accessibilityLabel("Du bekommst \(trip.refund)")
-                notes
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
             }
+        } amount: {
+            Text(trip.refund)
+                .font(.figure(44))
+                .tracking(-0.8)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .contentTransition(.numericText())
+                .animation(.snappy, value: trip.refund)
+                .accessibilityLabel("Du bekommst \(trip.refund)")
         }
     }
 }
@@ -164,7 +155,7 @@ private struct MomentStep: View {
                     DatePicker("Tag", selection: $value, displayedComponents: .date).datePickerStyle(.graphical).labelsHidden()
                     DatePicker("Uhrzeit", selection: $value, displayedComponents: .hourAndMinute)
                         .fontWeight(.semibold)
-                        .padding(.horizontal, 14)
+                        .padding(.horizontal, 16)
                         .frame(minHeight: 56)
                         .background(Color.tile, in: .rect(cornerRadius: Metrics.field, style: .continuous))
                     Button("Fertig") { if save(value) { dismiss() } }.buttonStyle(.big).padding(.top, 8)
@@ -221,7 +212,7 @@ private struct TripDayRow: View {
                 DayLabel(day: day, provided: provided, isEditable: false)
             }
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 16)
         .sheet(isPresented: $picksPlace) {
             PickerSheet(title: day.label, choices: store.core.places(), current: day.day.rate ?? "-") { id in
                 var new = day.day
@@ -259,12 +250,12 @@ private struct DayLabel: View {
                 Text([day.class, day.place].filter { !$0.isEmpty }.joined(separator: ", ")).font(.subheadline).foregroundStyle(.secondary)
                 if !provided.isEmpty { Text(provided).font(.subheadline).foregroundStyle(.secondary) }
                 if !day.night.isEmpty { Text("Nacht ohne Beleg \(day.night)").font(.subheadline).foregroundStyle(.secondary) }
-                if !day.note.isEmpty { Text(day.note).font(.subheadline).foregroundStyle(.attention) }
+                if !day.note.isEmpty { Text(day.note).font(.subheadline).foregroundStyle(.action) }
             }
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text(day.total).font(.wide(.callout))
+                Text(day.total).font(.figure(.body))
                 if isEditable {
                     Glyph.choose.image.font(.caption2.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
                 }

@@ -13,7 +13,7 @@ struct GroschenWidgets: WidgetBundle {
 
 private struct OpenSumWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "open", provider: Provider()) { OpenSum(snapshot: $0.snapshot).containerBackground(Color.brand, for: .widget) }
+        StaticConfiguration(kind: "open", provider: Provider()) { OpenSum(snapshot: $0.snapshot).containerBackground(Color.paper, for: .widget) }
             .configurationDisplayName("Noch offen")
             .description("Was du noch zurückbekommst.")
             .supportedFamilies([.systemSmall, .accessoryRectangular, .accessoryInline])

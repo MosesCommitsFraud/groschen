@@ -13,7 +13,7 @@ struct DictationBar: View {
         VStack(alignment: .leading, spacing: 10) {
             if let problem = dictation.problem {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(problem).foregroundStyle(.attention).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(problem).foregroundStyle(.action).frame(maxWidth: .infinity, alignment: .leading)
                     if dictation.canRetry {
                         Button("Noch einmal") { Task { await dictation.stop() } }.buttonStyle(.word)
                     }
@@ -113,7 +113,7 @@ private struct DictationEnd: View {
         }
         .labelStyle(.iconOnly)
         .font(.body.weight(.semibold))
-        .foregroundStyle(.onAccent)
+        .foregroundStyle(.onAction)
         .contentTransition(.symbolEffect(.replace))
         .dynamicTypeSize(...DynamicTypeSize.xxLarge) // the circle does not grow with it
         .frame(width: 44, height: 44)

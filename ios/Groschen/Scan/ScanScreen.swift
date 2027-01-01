@@ -124,11 +124,11 @@ struct GlassIcon: View {
         Button(title, glyph: glyph) { action() }
             .labelStyle(.iconOnly)
             .font(.body.weight(.medium))
-            .foregroundStyle(isOn ? AnyShapeStyle(.onAccent) : AnyShapeStyle(.primary))
+            .foregroundStyle(isOn ? AnyShapeStyle(.onAction) : AnyShapeStyle(.primary))
             .frame(width: size, height: size)
             .contentShape(.circle)
             .buttonStyle(.plain)
-            .glassEffect(isOn ? .regular.tint(.accentColor).interactive() : .regular.interactive(), in: .circle)
+            .glassEffect(isOn ? .regular.tint(.action).interactive() : .regular.interactive(), in: .circle)
     }
 }
 
@@ -180,7 +180,7 @@ private struct ScanMessage: View {
         VStack(spacing: 18) {
             Text(text).multilineTextAlignment(.center)
             if let button {
-                Button(button, action: action).fontWeight(.medium).tint(.accentColor)
+                Button(button, action: action).fontWeight(.medium).tint(.action)
             }
         }
         .foregroundStyle(.white)
@@ -445,14 +445,14 @@ struct FinishButton: View {
     var body: some View {
         Button(title, action: action)
             .font(.body.weight(.semibold))
-            .foregroundStyle(isProminent ? AnyShapeStyle(.onAccent) : AnyShapeStyle(.primary))
+            .foregroundStyle(isProminent ? AnyShapeStyle(.onAction) : AnyShapeStyle(.primary))
             .lineLimit(1)
             .fixedSize()
             .padding(.horizontal, 20)
             .frame(height: Metrics.control)
             .contentShape(.capsule)
             .buttonStyle(.plain)
-            .glassEffect(isProminent ? .regular.tint(.accentColor).interactive() : .regular.interactive(), in: .capsule)
+            .glassEffect(isProminent ? .regular.tint(.action).interactive() : .regular.interactive(), in: .capsule)
             .opacity(isEnabled ? 1 : 0.5)
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }

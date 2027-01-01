@@ -72,7 +72,7 @@ extension CoinState {
 /// A receipt is a coin: what it was for stands on it, and how far it has come is what it looks like.
 struct Coin: View {
     /// What the coin lies on decides its colours.
-    enum Ground { case paper, till, head, yellow, chosen }
+    enum Ground { case paper, till, chosen }
 
     let glyph: Glyph
     var state = CoinState.open
@@ -114,7 +114,7 @@ struct Coin: View {
             .frame(width: side, height: side)
             .scaleEffect(x: turn, y: 1 + (1 - turn) * 0.06)
         }
-        .frame(width: side * (1 + Self.step * CGFloat(isInColumn ? 2 : behind)), height: side, alignment: .leading)
+        .frame(width: side * (1 + Self.step * CGFloat(isInColumn ? 2 : behind)) + (isInColumn ? 4 : 0), height: side, alignment: .leading)
         .accessibilityHidden(true)
         .onChange(of: self.state) { old, _ in flip(from: old) }
     }
@@ -128,29 +128,25 @@ struct Coin: View {
         }
     }
 
-    private var rim: Color { ground == .till ? .mint : .coin }
+    private var rim: Color { .coin }
 
     private func colour(of state: CoinState) -> Color {
         switch (ground, state) {
-        case (.yellow, _): .onYellow
-        case (.head, _): .cream
-        case (.chosen, _): .coinDone
-        case (_, .needed): .yellow
-        case (.till, .checked), (.till, .refunded): .tillCoin
-        case (.till, _): .cream
-        case (_, .checked), (_, .refunded): .coinDone
+        case (.till, _): .tillCoin
+        case (.chosen, _): .action
+        case (_, .checked), (_, .refunded): .done
+        case (_, .needed): .action
         default: .coin
         }
     }
 
     private func mark(of state: CoinState) -> Color {
         switch (ground, state) {
-        case (.yellow, _): .yellow
-        case (.head, _): .brand
-        case (.chosen, _): .cream
-        case (_, .needed): .onYellow
-        case (_, .checked), (_, .refunded): .cream
-        default: .brand
+        case (.till, _): .till
+        case (.chosen, _): .onAction
+        case (_, .checked), (_, .refunded): .onDone
+        case (_, .needed): .onAction
+        default: .onCoin
         }
     }
 }

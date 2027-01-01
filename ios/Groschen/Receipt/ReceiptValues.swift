@@ -15,43 +15,34 @@ enum ReceiptStep: Hashable, Identifiable {
 }
 
 /// All values, in the order in which one checks a receipt.
-struct ReceiptTiles: View {
+struct ReceiptValues: View {
     @Environment(Store.self) private var store
     let receipt: ReceiptInfo
     let change: (ReceiptStep) -> Void
 
     var body: some View {
-        let choices = store.choices, guests = receipt.field(.guests), needsGuests = receipt.field(.category).raw == "bewirtung"
-        VStack(alignment: .leading, spacing: 8) {
-            FieldTile(receipt: receipt, field: receipt.field(.merchant), step: .text(.merchant), change: change)
-            TilePair {
-                FieldTile(receipt: receipt, field: receipt.field(.date), step: .date, isRequired: true, change: change)
-                FieldTile(receipt: receipt, field: receipt.field(.category), step: .category, change: change)
+        let choices = store.choices, needsGuests = receipt.field(.category).raw == "bewirtung"
+        VStack(alignment: .leading, spacing: 12) {
+            Panel {
+                row(.merchant, .text(.merchant))
+                row(.date, .date, isRequired: true)
+                row(.category, .category)
+                if needsGuests || !receipt.field(.guests).raw.isEmpty { row(.guests, .text(.guests), isRequired: needsGuests) }
+                row(.occasion, .text(.occasion))
+                row(.payment, .payment)
             }
-            if needsGuests || !guests.raw.isEmpty {
-                FieldTile(receipt: receipt, field: guests, step: .text(.guests), isRequired: needsGuests, change: change)
+            Panel {
+                row(.trip, .trip)
+                row(.project, .project)
+                if !choices.costCenters.isEmpty || !receipt.field(.costCenter).raw.isEmpty { row(.costCenter, .costCenter) }
             }
-            TilePair {
-                FieldTile(receipt: receipt, field: receipt.field(.occasion), step: .text(.occasion), change: change)
-                FieldTile(receipt: receipt, field: receipt.field(.payment), step: .payment, change: change)
+            Panel {
+                row(taxes, .taxes)
+                row(.tip, .amount(.tip))
+                row(.currency, .currency)
+                if receipt.foreign { row(.euro, .amount(.euro)) }
+                row(.number, .text(.number))
             }
-
-            SectionHead(text: "Betrag")
-            FieldTile(receipt: receipt, field: taxes, step: .taxes, change: change)
-            TilePair {
-                FieldTile(receipt: receipt, field: receipt.field(.tip), step: .amount(.tip), change: change)
-                FieldTile(receipt: receipt, field: receipt.field(.currency), step: .currency, change: change)
-            }
-            if receipt.foreign { FieldTile(receipt: receipt, field: receipt.field(.euro), step: .amount(.euro), change: change) }
-
-            SectionHead(text: "Zuordnung")
-            FieldTile(receipt: receipt, field: receipt.field(.trip), step: .trip, change: change)
-            FieldTile(receipt: receipt, field: receipt.field(.project), step: .project, change: change)
-            if !choices.costCenters.isEmpty || !receipt.field(.costCenter).raw.isEmpty {
-                FieldTile(receipt: receipt, field: receipt.field(.costCenter), step: .costCenter, change: change)
-            }
-            FieldTile(receipt: receipt, field: receipt.field(.number), step: .text(.number), change: change)
-
             if !receipt.spoken.isEmpty {
                 SectionHead(text: "Diktat")
                 Text(receipt.spoken).textSelection(.enabled).padding(.horizontal, Metrics.margin - Metrics.edge)
@@ -60,32 +51,17 @@ struct ReceiptTiles: View {
         }
     }
 
+    private func row(_ field: Field, _ step: ReceiptStep, isRequired: Bool = false) -> some View { row(receipt.field(field), step, isRequired: isRequired) }
+
+    private func row(_ field: FieldInfo, _ step: ReceiptStep, isRequired: Bool = false) -> some View {
+        let isOpen = !receipt.closed, isMissing = isRequired && field.raw.isEmpty && receipt.coin != .reading
+        return ValueRow(label: field.field == .project ? "Projekt" : field.label, text: field.text, prompt: isMissing ? "Fehlt noch" : "Leer", isNeeded: isOpen && (isMissing || !field.doubt.isEmpty),
+                        action: isOpen ? { change(step) } : nil)
+    }
+
     private var taxes: FieldInfo {
         let text = receipt.taxes.map { "\($0.label)  \($0.tax)" }.joined(separator: "\n")
         return FieldInfo(field: .taxes, label: "Steuer", text: text, raw: text, doubt: receipt.taxDoubt, source: nil)
-    }
-}
-
-/// A value of a receipt, with what is doubtful about it.
-private struct FieldTile: View {
-    let receipt: ReceiptInfo
-    let field: FieldInfo
-    let step: ReceiptStep
-    var isRequired = false
-    let change: (ReceiptStep) -> Void
-
-    var body: some View {
-        let isOpen = !receipt.closed, isMissing = isRequired && field.raw.isEmpty && receipt.coin != .reading
-        Tile(label: field.label, text: field.text, prompt: isMissing ? "Fehlt noch" : "Leer", isNeeded: isOpen && (isMissing || !field.doubt.isEmpty),
-             action: isOpen ? { change(step) } : nil) {
-            if !field.doubt.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(field.doubt)
-                    if isOpen { Confirm(receipt: receipt, field: field) }
-                }
-                .font(.subheadline)
-            }
-        }
     }
 }
 
@@ -160,7 +136,7 @@ private struct FileRows: View {
                         Spacer()
                         Text(file.size).foregroundStyle(.muted).monospacedDigit()
                     }
-                    .padding(.horizontal, 14)
+                    .padding(.horizontal, 16)
                     .frame(minHeight: 48)
                 }
             }

@@ -92,7 +92,7 @@ private struct ReviewPage: View {
     var body: some View {
         VStack(spacing: 0) {
             if let problem = page.problem {
-                Text(problem).font(.subheadline).foregroundStyle(.attention).padding(.top, 10)
+                Text(problem).font(.subheadline).foregroundStyle(.action).padding(.top, 10)
             }
             ZoomView(image: page.image, margin: 16)
         }

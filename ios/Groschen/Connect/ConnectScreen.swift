@@ -15,14 +15,14 @@ struct ConnectScreen: View {
         FullPage {
             VStack(alignment: .leading, spacing: 0) {
                 Spacer()
-                Text("Groschen").font(.wide(40))
+                Text("Groschen").font(.figure(40))
                 Text("Zum Verbinden brauchst du den Code deiner Firma oder den von einem deiner anderen Geräte.")
                     .foregroundStyle(.secondary)
                     .padding(.top, 8)
                 // an admin has removed this iPhone before everything was sent, or something was shared before there was a server
                 if unsent > 0 {
                     Text("Noch nicht gesendet: \(entries(unsent)).\(store.home.unsent == 0 ? "" : " Verbinde dich wieder mit demselben Server, dann \(unsent == 1 ? "kommt er" : "kommen sie") an.")")
-                        .foregroundStyle(.attention)
+                        .foregroundStyle(.action)
                         .padding(.top, 16)
                 }
                 Spacer()
@@ -110,10 +110,10 @@ struct WideButton: View {
         Button(action: action) {
             ZStack {
                 Text(title).opacity(isBusy ? 0 : 1)
-                if isBusy { ProgressView().tint(isMain ? .onAccent : nil) }
+                if isBusy { ProgressView().tint(isMain ? .onAction : nil) }
             }
         }
-        .buttonStyle(BigButton(isMain: isMain))
+        .buttonStyle(BigButton(look: isMain ? .main : .beside))
         .disabled(isBusy)
     }
 }
@@ -148,7 +148,7 @@ private struct JoinSheet: View {
                             .padding(.top, 8)
                     }
                     if let problem {
-                        Text(problem).font(.subheadline).foregroundStyle(.attention).padding(.top, 12)
+                        Text(problem).font(.subheadline).foregroundStyle(.action).padding(.top, 12)
                     }
                     Spacer(minLength: 16)
                     WideButton(title: "Verbinden", isMain: true, isBusy: isBusy, action: begin)
@@ -208,13 +208,13 @@ struct WaitingScreen: View {
         FullPage {
             VStack(alignment: .leading, spacing: 8) {
                 Spacer()
-                Text(isBlocked ? "Kein Zugang" : "Gleich geht es los").font(.wide(.title))
+                Text(isBlocked ? "Kein Zugang" : "Gleich geht es los").font(.figure(.title))
                 Text(isBlocked ? "Dein Zugang ist gesperrt. Frag deinen Admin." : "Dein Admin muss dich noch freigeben. Danach geht es hier von selbst weiter.")
                     .foregroundStyle(.secondary)
                 if !isBlocked {
                     HStack(spacing: 10) {
                         if store.home.online { ProgressView() }
-                        Text(store.home.online ? "Wartet auf Freigabe" : "Keine Verbindung").foregroundStyle(store.home.online ? AnyShapeStyle(.secondary) : AnyShapeStyle(.attention))
+                        Text(store.home.online ? "Wartet auf Freigabe" : "Keine Verbindung").foregroundStyle(store.home.online ? AnyShapeStyle(.secondary) : AnyShapeStyle(.action))
                     }
                     .font(.subheadline)
                     .padding(.top, 14)

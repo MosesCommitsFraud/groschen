@@ -39,10 +39,10 @@ struct ChoiceStep: View {
                                 Spacer(minLength: 0)
                                 if isOn { Glyph.check.image }
                             }
-                            .foregroundStyle(isOn ? Color.onAccent : .ink)
+                            .foregroundStyle(isOn ? Color.onAction : .ink)
                             .padding(.horizontal, 16)
                             .frame(maxWidth: .infinity, minHeight: 56)
-                            .background(isOn ? Color.accentColor : .tile, in: .rect(cornerRadius: Metrics.field, style: .continuous))
+                            .background(isOn ? Color.action : .tile, in: .rect(cornerRadius: Metrics.field, style: .continuous))
                         }
                         .buttonStyle(.pressed)
                         .accessibilityAddTraits(isOn ? .isSelected : [])

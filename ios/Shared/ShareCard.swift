@@ -53,10 +53,10 @@ struct ShareCard: View {
                     Button { add(note) } label: {
                         Text("Hinzufügen")
                             .fontWeight(.semibold)
-                            .foregroundStyle(.onAccent)
+                            .foregroundStyle(.onAction)
                             .padding(.horizontal, 24)
                             .frame(minHeight: 48)
-                            .background(Color.accentColor, in: .rect(cornerRadius: Metrics.key, style: .continuous))
+                            .background(Color.action, in: .rect(cornerRadius: Metrics.key, style: .continuous))
                     }
                 }
             }

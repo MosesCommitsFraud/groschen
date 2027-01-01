@@ -27,10 +27,10 @@ enum CaptureKind: CaseIterable, Identifiable {
 /// The search at the bottom of the list, with room for the plus beside it.
 struct SearchBar: View {
     @Binding var search: String
-    @FocusState private var searching: Bool
+    var isFocused: FocusState<Bool>.Binding
 
     var body: some View {
-        SearchField(text: $search, isFocused: $searching)
+        SearchField(text: $search, isFocused: isFocused)
             .padding(.leading, Metrics.margin)
             .padding(.trailing, Metrics.margin + Metrics.control + 10)
             .padding(.bottom, 4)
@@ -134,12 +134,12 @@ private struct PlusMenu: View {
                 }
                 .labelStyle(.iconOnly)
                 .font(.title2.weight(.medium))
-                .foregroundStyle(.onAccent)
+                .foregroundStyle(.onAction)
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge) // the circle does not grow with it
                 .frame(width: Metrics.control, height: Metrics.control)
                 .contentShape(.circle)
                 .buttonStyle(.plain)
-                .glassEffect(.regular.tint(.accentColor).interactive(), in: .circle)
+                .glassEffect(.regular.tint(.action).interactive(), in: .circle)
                 .glassEffectID("plus", in: glass)
             }
         }
