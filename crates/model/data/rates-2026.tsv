@@ -1,0 +1,218 @@
+# Pauschbeträge für Auslandsreisen ab 1. Januar 2026 in Euro
+# Quelle: BMF-Schreiben vom 05.12.2025, IV C 5 - S 2353/00094/007/012, BStBl I 2025 S. 2078
+# Erzeugt und gegengeprüft mit rates.py
+# Ort	Name	24 Stunden	An- und Abreisetag oder mehr als 8 Stunden	Übernachtung
+EG	Ägypten	50	33	112
+ET	Äthiopien	44	29	159
+GQ	Äquatorialguinea	42	28	166
+AL	Albanien	33	22	116
+DZ	Algerien	47	32	120
+AD	Andorra	45	30	135
+AO	Angola	40	27	368
+AR	Argentinien	42	28	119
+AM	Armenien	29	20	107
+AZ	Aserbaidschan	44	29	88
+AU-CANBERRA	Australien – Canberra	74	49	186
+AU-SYDNEY	Australien – Sydney	57	38	173
+AU	Australien	57	38	173
+BH	Bahrain	48	32	153
+BD	Bangladesch	46	31	189
+BB	Barbados	54	36	206
+BE	Belgien	59	40	141
+BJ	Benin	40	27	168
+BT	Bhutan	27	18	176
+BO	Bolivien	46	31	108
+BA	Bosnien und Herzegowina	32	21	109
+BW	Botsuana	40	27	105
+BR-BRASILIA	Brasilien – Brasilia	51	34	88
+BR-RIO-DE-JANEIRO	Brasilien – Rio de Janeiro	69	46	140
+BR-SAO-PAULO	Brasilien – Sao Paulo	46	31	151
+BR	Brasilien	46	31	88
+BN	Brunei	45	30	110
+BG	Bulgarien	38	25	109
+BF	Burkina Faso	39	26	230
+BI	Burundi	58	39	102
+CL	Chile	44	29	154
+CN-HONGKONG	China – Hongkong	83	56	209
+CN-PEKING	China – Peking	57	38	184
+CN-SHANGHAI	China – Shanghai	48	32	142
+CN	China	48	32	142
+CR	Costa Rica	60	40	127
+CI	Elfenbeinküste	60	40	171
+DK	Dänemark	75	50	183
+DO	Dominikanische Republik	50	33	167
+DJ	Dschibuti	77	52	255
+EC	Ecuador	27	18	103
+SV	El Salvador	65	44	161
+ER	Eritrea	46	31	78
+EE	Estland	39	26	125
+FJ	Fidschi	32	21	183
+FI	Finnland	54	36	171
+FR-PARIS	Frankreich – Paris und Umgebung	58	39	159
+FR	Frankreich	53	36	105
+GA	Gabun	64	43	263
+GM	Gambia	40	27	161
+GE	Georgien	45	30	87
+GH	Ghana	46	31	203
+GR-ATHEN	Griechenland – Athen	40	27	139
+GR	Griechenland	36	24	150
+GT	Guatemala	46	31	124
+GN	Guinea	59	40	140
+GW	Guinea-Bissau	32	21	113
+HN	Honduras	57	38	198
+IN-BANGALORE	Indien – Bangalore	42	28	155
+IN-CHENNAI	Indien – Chennai	22	15	80
+IN-KALKUTTA	Indien – Kalkutta	32	21	167
+IN-MUMBAI	Indien – Mumbai	53	36	218
+IN-NEU-DELHI	Indien – Neu Delhi	46	31	211
+IN	Indien	22	15	80
+ID	Indonesien	45	30	179
+IR	Iran	33	22	196
+IE	Irland	64	43	164
+IS	Island	62	41	187
+IL	Israel	59	40	268
+IT-MAILAND	Italien – Mailand	42	28	191
+IT-ROM	Italien – Rom	48	32	150
+IT	Italien	42	28	150
+JM	Jamaika	39	26	171
+JP-TOKIO	Japan – Tokio	50	33	285
+JP-OSAKA	Japan – Osaka	33	22	141
+JP	Japan	33	22	141
+JO	Jordanien	57	38	134
+KH	Kambodscha	42	28	108
+CM	Kamerun	56	37	275
+CA-OTTAWA	Kanada – Ottawa	62	41	214
+CA-TORONTO	Kanada – Toronto	54	36	392
+CA-VANCOUVER	Kanada – Vancouver	63	42	304
+CA	Kanada	54	36	214
+CV	Kap Verde	38	25	90
+KZ	Kasachstan	33	22	108
+QA	Katar	81	54	128
+KE	Kenia	48	32	217
+KG	Kirgisistan	35	24	80
+CO	Kolumbien	34	23	123
+CG	Kongo, Republik	53	36	215
+CD	Kongo, Demokratische Republik	65	44	337
+KR	Südkorea	39	26	130
+XK	Kosovo	24	16	71
+HR	Kroatien	46	31	191
+CU	Kuba	51	34	170
+KW	Kuwait	63	42	224
+LA	Laos	35	24	71
+LS	Lesotho	28	19	104
+LV	Lettland	46	31	119
+LB	Libanon	69	46	146
+LR	Liberia	65	44	173
+LI	Liechtenstein	57	38	234
+LT	Litauen	48	32	124
+LU	Luxemburg	63	42	139
+MG	Madagaskar	33	22	116
+MW	Malawi	41	28	109
+MY	Malaysia	36	24	86
+MV	Malediven	70	47	200
+ML	Mali	42	28	141
+MT	Malta	59	40	191
+MA	Marokko	41	28	87
+MH	Marshallinseln	45	30	112
+MR	Mauretanien	35	24	86
+MU	Mauritius	44	29	172
+MX	Mexiko	40	27	337
+MD	Moldau	26	17	73
+MC	Monaco	52	35	187
+MN	Mongolei	23	16	92
+ME	Montenegro	32	21	85
+MZ	Mosambik	51	34	208
+MM	Myanmar	23	16	103
+NA	Namibia	28	19	146
+NP	Nepal	33	22	125
+NZ	Neuseeland	58	39	148
+NI	Nicaragua	46	31	105
+NL	Niederlande	58	39	167
+NE	Niger	42	28	131
+NG	Nigeria	52	35	202
+MK	Nordmazedonien	27	18	89
+NO	Norwegen	75	50	139
+AT	Österreich	50	33	117
+OM	Oman	64	43	141
+PK	Pakistan	41	28	199
+PW	Palau	51	34	193
+PA	Panama	41	28	82
+PG	Papua-Neuguinea	59	40	159
+PY	Paraguay	39	26	124
+PE	Peru	52	35	128
+PH	Philippinen	41	28	140
+PL-BRESLAU	Polen – Breslau	34	23	124
+PL-WARSCHAU	Polen – Warschau	40	27	143
+PL	Polen	34	23	124
+PT	Portugal	32	21	111
+RW	Ruanda	44	29	117
+RO	Rumänien	38	25	103
+RU-MOSKAU	Russland – Moskau	30	20	235
+RU-ST-PETERSBURG	Russland – St. Petersburg	28	19	133
+RU	Russland	28	19	133
+ZM	Sambia	38	25	105
+WS	Samoa	39	26	105
+SM	San Marino	34	23	79
+ST	São Tomé und Príncipe	36	24	147
+SA-DJIDDA	Saudi-Arabien – Djidda	57	38	181
+SA-RIAD	Saudi-Arabien – Riad	56	37	186
+SA	Saudi-Arabien	56	37	181
+SE	Schweden	66	44	140
+CH-BERN	Schweiz – Bern	82	55	195
+CH-GENF	Schweiz – Genf	70	47	197
+CH	Schweiz	70	47	195
+SN	Senegal	48	32	160
+RS	Serbien	27	18	97
+SL	Sierra Leone	57	38	145
+ZW	Simbabwe	63	42	198
+SG	Singapur	71	48	277
+SK	Slowakei	33	22	121
+SI	Slowenien	38	25	126
+ES-BARCELONA	Spanien – Barcelona	34	23	144
+ES-KANAREN	Spanien – Kanarische Inseln	36	24	103
+ES-MADRID	Spanien – Madrid	42	28	131
+ES-PALMA	Spanien – Palma de Mallorca	44	29	142
+ES	Spanien	34	23	103
+LK	Sri Lanka	36	24	112
+ZA-KAPSTADT	Südafrika – Kapstadt	33	22	130
+ZA-JOHANNESBURG	Südafrika – Johannesburg	36	24	129
+ZA	Südafrika	29	20	109
+SS	Südsudan	51	34	159
+TJ	Tadschikistan	27	18	85
+TW	Taiwan	51	34	174
+TZ	Tansania	44	29	97
+TH	Thailand	36	24	114
+TG	Togo	36	24	144
+TO	Tonga	29	20	102
+TT	Trinidad und Tobago	66	44	203
+TD	Tschad	42	28	155
+CZ	Tschechien	32	21	77
+TR-ANKARA	Türkei – Ankara	32	21	110
+TR-IZMIR	Türkei – Izmir	44	29	120
+TR	Türkei	24	16	107
+TN	Tunesien	40	27	144
+TM	Turkmenistan	28	19	135
+UG	Uganda	45	30	207
+UA	Ukraine	33	22	180
+HU	Ungarn	32	21	85
+UY	Uruguay	40	27	113
+UZ	Usbekistan	32	21	133
+VA	Vatikanstadt	48	32	150
+VE	Venezuela	51	34	178
+AE	Vereinigte Arabische Emirate	81	54	169
+US-ATLANTA	USA – Atlanta	77	52	182
+US-BOSTON	USA – Boston	63	42	333
+US-CHICAGO	USA – Chicago	65	44	233
+US-HOUSTON	USA – Houston	62	41	204
+US-LOS-ANGELES	USA – Los Angeles	64	43	262
+US-MIAMI	USA – Miami	65	44	256
+US-NEW-YORK	USA – New York	66	44	308
+US-SAN-FRANCISCO	USA – San Francisco	59	40	327
+US-WASHINGTON	USA – Washington	66	44	203
+US	USA	59	40	182
+GB-LONDON	Großbritannien – London	66	44	163
+GB	Großbritannien	52	35	99
+VN	Vietnam	36	24	111
+BY	Belarus	21	14	148
+CF	Zentralafrikanische Republik	53	36	210
+CY	Zypern	42	28	125
