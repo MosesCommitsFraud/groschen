@@ -180,6 +180,18 @@ mod tests {
         assert!(text.contains("23,50"), "{text}");
     }
 
+    /// One after the other, each on its own thread, as receipts come in.
+    #[cfg(windows)]
+    #[test]
+    fn windows_is_asked_again_and_again() {
+        let mut tiff = Cursor::new(vec![]);
+        image::RgbImage::from_pixel(80, 60, image::Rgb([10, 200, 30])).write_to(&mut tiff, image::ImageFormat::Tiff).unwrap();
+        for _ in 0..5 {
+            assert!(system::to_jpeg(tiff.get_ref()).is_some());
+            assert!(system::recognise(groschen_samples::TAXI.picture).is_some_and(|w| !w.is_empty()));
+        }
+    }
+
     #[test]
     fn nobody_waits_for_the_recognition() {
         let t = Instant::now();
