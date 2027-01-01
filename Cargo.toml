@@ -12,6 +12,7 @@ groschen-model = { path = "crates/model" }
 groschen-link = { path = "crates/link" }
 groschen-samples = { path = "crates/samples" }
 groschen-client = { path = "crates/client" }
+groschen-export = { path = "crates/export" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 thiserror = "2"
@@ -29,6 +30,10 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 opt-level = 2
 debug = false
+
+# The code for pictures is generic and so compiled here: without this every photo in an export takes half a second.
+[profile.dev.package.groschen-export]
+opt-level = 2
 
 [profile.release]
 lto = "thin"
