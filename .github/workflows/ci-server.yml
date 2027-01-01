@@ -110,7 +110,7 @@ jobs:
           docker push "$image"
 
   publish:
-    name: Beide Architekturen als ein Image
+    name: Both architectures as one image
     if: github.ref_type == 'tag'
     needs: image
     runs-on: ubuntu-24.04

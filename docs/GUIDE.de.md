@@ -1,5 +1,7 @@
 # Kurzanleitung
 
+[English](GUIDE.md)
+
 Reihenfolge: Server starten, erste Person zum Admin machen, Firmencode verteilen.
 
 ## Server
@@ -20,7 +22,7 @@ docker compose exec server /usr/local/bin/groschen-server check
 
 **Als Agent Plugin:** Dieses Repository als Quelle eintragen und „Groschen“ installieren. Die Verwaltungsseite öffnet sich mit dem Werkzeug `groschen_admin`. Der Server muss dauerhaft laufen, nicht nur während eines Chats.
 
-Alle Einstellungen stehen in der [Beschreibung des Plugins](../plugins/groschen/README.md).
+Alle Einstellungen stehen in der [Beschreibung des Plugins](../plugins/groschen/README.de.md).
 
 ### Erste Person
 
@@ -36,7 +38,7 @@ Ohne Ziel wird nichts gesichert. Auf der Verwaltungsseite unter „Server“ ein
 
 Die Sicherung ist nicht verschlüsselt und enthält auch den Schlüssel des Servers. Das Ziel sollte nur für die zugänglich sein, die alle Belege sehen dürfen.
 
-Zurückspielen: siehe [Beschreibung des Plugins](../plugins/groschen/README.md#sicherung-zurückspielen). Die Geräte verbinden sich danach von selbst wieder und schicken nach, was seit der Sicherung dazukam.
+Zurückspielen: siehe [Beschreibung des Plugins](../plugins/groschen/README.de.md#sicherung-zurückspielen). Die Geräte verbinden sich danach von selbst wieder und schicken nach, was seit der Sicherung dazukam.
 
 ## Windows
 
@@ -48,7 +50,7 @@ Belege kommen so hinein: Dateien oder Outlook-Anhänge ins Fenster ziehen, mit S
 
 ## iPhone
 
-Die App gibt es noch nicht im App Store. Wie sie sich bauen und für TestFlight vorbereiten lässt, steht in [`TESTFLIGHT.md`](TESTFLIGHT.md).
+Die App gibt es noch nicht im App Store. Wie sie sich bauen und für TestFlight vorbereiten lässt, steht in [`TESTFLIGHT.de.md`](TESTFLIGHT.de.md).
 
 Der Plus-Knopf bietet Foto, Datei und Diktat. Aus Mail, Dateien und anderen Apps kommen Belege über „Teilen“ nach Groschen, auch ohne Netz.
 

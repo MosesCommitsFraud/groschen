@@ -1,0 +1,32 @@
+# Was nur an einem echten Windows-PC zu prüfen ist
+
+[English](WINDOWS-TEST.md)
+
+Installer, Start, Update und Deinstallation prüft die CI, ebenso die Oberfläche als Bildschirmfotos und das Ablegen
+mit nachgebauten Outlook-Daten. Der Rest braucht einen Menschen, Windows 10 und 11 je einmal.
+
+## Installieren
+- [ ] Installer aus dem Browser starten. SmartScreen warnt, weil er nicht signiert ist: „Weitere Informationen“, „Trotzdem ausführen“.
+- [ ] Beim nächsten Stand erscheint oben „Aktualisieren“; danach ist die App mit der neuen Version wieder da.
+- [ ] Ein Link `groschen:GR1-…` öffnet die App mit dem Code.
+
+## Fenster
+- [ ] Maus über „Maximieren“ zeigt die Anordnungen (Windows 11), Win+Pfeiltasten und Ziehen an den Rand gehen.
+- [ ] Zwei Bildschirme mit verschiedener Skalierung: Schrift bleibt beim Verschieben scharf.
+- [ ] Hell und dunkel in Windows umstellen, die App folgt sofort.
+
+## Hinzufügen
+- [ ] PDF-Anhang aus dem klassischen Outlook in die Liste ziehen; mehrere auf einmal; einen auf einen offenen Beleg.
+- [ ] Dasselbe aus dem neuen Outlook und aus Outlook im Browser.
+- [ ] Bildschirmausschnitt (Win+Umschalt+S) mit Strg+V einfügen.
+- [ ] HEIC-Foto vom iPhone (Windows 10 braucht dafür die HEIF-Erweiterung).
+- [ ] Foto eines Belegs mit Umlauten: Mit deutschem Windows stimmen sie im erkannten Text.
+
+## Diktat
+- [ ] Strg+D: Windows fragt nach dem Mikrofon, Pegel schlägt aus, Text erscheint beim Sprechen.
+- [ ] Mikrofon in den Windows-Einstellungen sperren: Die Meldung sagt, was zu tun ist.
+
+## Alle Belege (Admin)
+- [ ] „Alle“ fragt nach Windows Hello. Abbrechen lässt „Meine“ stehen.
+- [ ] Ohne eingerichtetes Windows Hello geht es ohne Frage weiter.
+- [ ] Nach einem Neustart der App steht wieder „Meine“ da.

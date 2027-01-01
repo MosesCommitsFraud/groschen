@@ -3,7 +3,7 @@
   "name": "groschen",
   "displayName": "Groschen",
   "version": "0.1.14",
-  "description": "Spesen der Firma: Belege von Handy und PC, gelesen von der eigenen KI",
+  "description": "Company expenses: receipts from phone and PC, read by your own AI",
   "homepage": "https://github.com/MosesCommitsFraud/groschen",
   "repository": "https://github.com/MosesCommitsFraud/groschen",
   "license": "MIT",

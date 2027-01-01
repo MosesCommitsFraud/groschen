@@ -1,5 +1,5 @@
 # docker compose -f compose.example.yml up -d
-# Firmencode: docker compose -f compose.example.yml exec server /usr/local/bin/groschen-server company-code
+# Company code: docker compose -f compose.example.yml exec server /usr/local/bin/groschen-server company-code
 services:
   server:
     image: ghcr.io/mosescommitsfraud/groschen:0.1.14
