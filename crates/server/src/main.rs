@@ -132,6 +132,7 @@ async fn try_out(code: &str) -> Result<()> {
 }
 
 fn main() -> Result<()> {
+    groschen_reading::isolate();
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let mut file = std::env::var_os("GROSCHEN_CONFIG").map(PathBuf::from);
     if let Some(i) = args.iter().position(|a| a == "--config") {
@@ -181,18 +182,25 @@ async fn run(command: &str, args: &[String], config: Config) -> Result<()> {
     match command {
         "serve" => {
             let Some(_lock) = lock(&config.data)? else { bail!("ein anderer Server benutzt {} schon", config.data.display()) };
-            let (router, _server) = server::start(config.clone(), store, reader(&config)).await?;
+            let (router, _server) = server::start(config.clone(), store.clone(), reader(&config)).await?;
             log(format_args!("ready, id {}", router.endpoint().id()));
             stop_signal().await;
             log(format_args!("stopping"));
+            store.stops_well().ok();
             router.shutdown().await.ok();
         }
         "mcp" => {
             let running = State::new(Running::Elsewhere);
             let devices = tokio::spawn(answer_devices(config.clone(), store.clone(), running.clone()));
-            let tools = Tools { config, store, running };
+            let here = running.clone();
+            let tools = Tools { config, store: store.clone(), running };
             // a platform ends it by closing the input, docker by a signal
-            tokio::select! { r = tools.run() => r?, _ = stop_signal() => {} }
+            let ended = tokio::select! { r = tools.run() => r, _ = stop_signal() => Ok(()) };
+            // another one of these may be the one that reads
+            if here.is(Running::Here) {
+                store.stops_well().ok();
+            }
+            ended?;
             devices.abort();
         }
         "backup" => {

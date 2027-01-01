@@ -201,3 +201,19 @@ async fn without_an_ai_the_reason_is_shown() {
     let st = a.until(|s| s.receipts[0].status == Status::Open).await;
     assert_eq!(st.receipts[0].reading.problem, "Es ist keine KI eingerichtet.");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_receipt_the_server_dies_of_is_given_up() {
+    let ai = slow(0);
+    let mut s = TestServer::with(ai.clone()).await;
+    let a = s.app("Anna", false).await;
+    a.client.add(vec![picture(1, 1000)], "", vec![]).unwrap();
+    for n in 1..=3 {
+        until(async || ai.started.load(Ordering::SeqCst) == n).await;
+        s.stop().await;
+        s.start().await;
+    }
+    let st = a.until(|s| s.receipts[0].status == Status::Open).await;
+    assert!(st.receipts[0].reading.problem.starts_with("Beim Auslesen ist der Server mehrmals ausgefallen"));
+    assert_eq!((ai.started.load(Ordering::SeqCst), s.store.queued().unwrap()), (3, 0));
+}

@@ -2,11 +2,10 @@
 
 use image::codecs::jpeg::JpegEncoder;
 use image::imageops::{self, FilterType};
-use image::{DynamicImage, GrayImage, ImageDecoder, ImageReader, RgbImage};
+use image::{DynamicImage, GrayImage, ImageDecoder, ImageError, ImageFormat, ImageReader, RgbImage};
 use std::io::Cursor;
 use std::panic::catch_unwind;
 
-const MAX_FILE: usize = 40 * 1024 * 1024;
 /// Of one picture when it is unpacked; 50 megapixels of a photo.
 const MAX_BYTES: u64 = 160 * 1024 * 1024;
 /// What is kept of it.
@@ -27,34 +26,37 @@ pub struct Prepared {
     pub codes: Vec<String>,
 }
 
-/// None when it is not a picture that can be read.
-pub fn prepare(data: &[u8], most_parts: usize, codes: bool) -> Option<Prepared> {
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Refused {
+    TooLarge,
+    Broken,
+}
+
+pub fn prepare(data: &[u8], most_parts: usize, codes: bool) -> Result<Prepared, Refused> {
     catch_unwind(|| {
         let img = load(data)?;
         let found = if codes { read_codes(&img) } else { vec![] };
-        Some(Prepared { parts: parts(&img, most_parts), codes: found })
+        Ok(Prepared { parts: parts(&img, most_parts), codes: found })
     })
-    .ok()
-    .flatten()
+    .unwrap_or(Err(Refused::Broken))
 }
 
-fn load(data: &[u8]) -> Option<RgbImage> {
-    if data.len() > MAX_FILE {
-        return None;
-    }
-    let mut reader = ImageReader::new(Cursor::new(data)).with_guessed_format().ok()?;
+fn refused(e: ImageError) -> Refused {
+    if matches!(e, ImageError::Limits(_)) { Refused::TooLarge } else { Refused::Broken }
+}
+
+fn load(data: &[u8]) -> Result<RgbImage, Refused> {
+    let mut reader = ImageReader::new(Cursor::new(data)).with_guessed_format().map_err(|_| Refused::Broken)?;
     let mut limits = image::Limits::default();
-    limits.max_alloc = Some(MAX_BYTES * 2);
-    limits.max_image_width = Some(30_000);
-    limits.max_image_height = Some(30_000);
+    limits.max_alloc = Some(MAX_BYTES + MAX_BYTES / 4);
     reader.limits(limits);
-    let mut decoder = reader.into_decoder().ok()?;
-    let most = if is_progressive(data) { MAX_BYTES / 2 } else { MAX_BYTES };
-    if decoder.total_bytes() > most {
-        return None;
+    let twice = reader.format() == Some(ImageFormat::WebP) || is_progressive(data);
+    let mut decoder = reader.into_decoder().map_err(refused)?;
+    if decoder.total_bytes() > if twice { MAX_BYTES / 2 } else { MAX_BYTES } {
+        return Err(Refused::TooLarge);
     }
     let turn = decoder.orientation().ok();
-    let mut img = DynamicImage::from_decoder(decoder).ok()?;
+    let mut img = DynamicImage::from_decoder(decoder).map_err(refused)?;
     let (w, h) = (img.width() as f64, img.height() as f64);
     let scale = (MAX_PIXELS / (w * h)).sqrt();
     if scale < 1. {
@@ -71,10 +73,10 @@ fn load(data: &[u8]) -> Option<RgbImage> {
     if let Some(t) = turn {
         img.apply_orientation(t);
     }
-    Some(img.into_rgb8())
+    Ok(img.into_rgb8())
 }
 
-/// These JPEGs have to be held in memory twice while they are unpacked.
+/// These JPEGs are held in memory more than once while they are unpacked, like every WebP.
 fn is_progressive(data: &[u8]) -> bool {
     let mut at = 2;
     while let Some([0xff, kind, a, b]) = data.get(at..at + 4) {
@@ -228,10 +230,10 @@ mod tests {
 
     #[test]
     fn nonsense_is_refused() {
-        assert!(prepare(b"", 6, true).is_none() && prepare(b"\xff\xd8\xff\xe0abc", 6, true).is_none());
+        assert!(prepare(b"", 6, true).is_err() && prepare(b"\xff\xd8\xff\xe0abc", 6, true).is_err());
         // claims to be 30000 x 30000
         let mut bmp = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR\0\0\x75\x30\0\0\x75\x30\x08\x02\0\0\0".to_vec();
         bmp.extend([0; 40]);
-        assert!(prepare(&bmp, 6, true).is_none());
+        assert!(prepare(&bmp, 6, true).is_err());
     }
 }
