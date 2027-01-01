@@ -1,6 +1,6 @@
 # Plan
 
-Stand: 01.01.2027. Noch kein App-Code. Dieses Dokument gilt für alles, was gebaut wird, und wird bei jeder Änderung nachgezogen. Kurzfassung der Arbeitsregeln: [`CLAUDE.md`](../CLAUDE.md).
+Stand: 01.01.2027. Server, Auslesen, Pauschalen und Ausgabe stehen, die Apps sind im Bau. Dieses Dokument gilt für alles, was gebaut wird, und wird bei jeder Änderung nachgezogen. Kurzfassung der Arbeitsregeln: [`CLAUDE.md`](../CLAUDE.md).
 
 ## Ziel
 
@@ -20,11 +20,12 @@ Foto machen oder Datei teilen, fertig. Die KI auf dem eigenen Server liest aus, 
 |---|---|
 | Vertrauen | Der Server darf Belege lesen, weil KI und Admins sie sehen müssen. Die Übertragung ist verschlüsselt |
 | Datenhaltung | Der Server hat den gültigen Stand, Geräte haben eine Kopie und einen Postausgang |
-| Originale | Unveränderliche Dateien, benannt nach SHA-256. SQLite enthält nur die Daten dazu |
+| Originale | Unveränderliche Dateien, benannt nach SHA-256. SQLite enthält nur die Daten dazu. Nie geprüfte, gelöschte Belege verschwinden nach 30 Tagen |
 | KI | Jedes Modell mit OpenAI-kompatibler Schnittstelle. Leere Einstellung = das Modell, das gerade läuft. Nie ein bestimmtes Modell voraussetzen |
 | Zugang von unterwegs | Gerät → iroh → Server → KI. Die Geräte sprechen nie direkt mit der KI. Ausgehend, verschlüsselt, direkt oder über ein Relay. Kein VPN, kein offener Port |
 | Anmeldung | Kein Konto, kein Passwort. Das gekoppelte Gerät ist die Anmeldung |
 | Gemeinsamer Code | Ein Kern in Rust für Server, Desktop und iPhone |
+| Aufbewahrung | 8 Jahre ab Ende des Jahres, in dem der Beleg entstand oder zuletzt geprüft wurde, je nachdem, was später ist |
 
 ## Anmeldung und Rechte
 
@@ -132,16 +133,16 @@ Der Reihe nach. Jeder endet lauffähig, mit Tests, neuer Version und aktualisier
 ### 1. Gerüst
 
 - [ ] Workspace, Bauprofile und CI für Windows, Server und iPhone
-- [ ] Server mit Datenbank, Kopplung, Personen, Geräten und Rollen
-- [ ] Verbindung über iroh, auch aus einem fremden Netz
-- [ ] Verwaltungsseite und Image
+- [x] Server mit Datenbank, Kopplung, Personen, Geräten und Rollen
+- [x] Verbindung über iroh, auch aus einem fremden Netz (geprüft nur über das Relay, ohne direkten Weg)
+- [x] Verwaltungsseite und Image
 - [ ] Leere Apps für Windows und iPhone, die sich koppeln lassen, mit gemeinsamen Farben und Icon
 
 *Fertig, wenn Tests belegen, dass niemand fremde Belege abrufen kann und ein unbestätigtes oder gesperrtes Gerät nichts bekommt.*
 
 ### 2. Belege rein
 
-- [ ] Ablage der Originale mit Prüfwert
+- [x] Ablage der Originale mit Prüfwert
 - [ ] Postausgang auf iPhone und Desktop
 - [ ] iPhone: Foto mit mehreren Seiten, Datei, Teilen-Erweiterung
 - [ ] Windows: Hineinziehen aus Explorer und Outlook
@@ -150,7 +151,7 @@ Der Reihe nach. Jeder endet lauffähig, mit Tests, neuer Version und aktualisier
 
 ### 3. Auslesen
 
-- [ ] Warteschlange und KI-Aufruf mit Bild, mit Rückfall auf reinen Text
+- [x] Warteschlange und KI-Aufruf mit Bild, mit Rückfall auf reinen Text
 - [ ] Texterkennung auf dem iPhone, Text aus PDFs, E-Rechnungen
 - [ ] Gegenprüfung mit Markierung unsicherer Werte, TSE-QR-Code, doppelte Belege
 
@@ -168,7 +169,7 @@ Der Reihe nach. Jeder endet lauffähig, mit Tests, neuer Version und aktualisier
 
 - [ ] Alle Personen, Prüfen, Rückfrage, Erstatten
 - [ ] Herunterladen und Zusammenstellen als PDF, ZIP und Excel
-- [ ] Protokoll, Aufbewahrung, nächtliche Sicherung
+- [x] Protokoll, Aufbewahrung, nächtliche Sicherung
 
 *Fertig, wenn eine Sicherung zurückgespielt wurde.*
 
@@ -226,6 +227,8 @@ Nichts davon hält den Start auf.
 
 - [ ] Zugang zur KI in `.env.local` eintragen (`AI_BASE_URL`, `AI_API_KEY`). Spätestens für Meilenstein 3.
 - [ ] Einige echte Belege in `testbelege/` legen. Spätestens für Meilenstein 3.
-- [ ] Das Server-Image auf GitHub einmal auf öffentlich stellen, sobald es existiert. Meilenstein 1.
+- [x] Das Server-Image auf GitHub ist öffentlich abrufbar.
 - [ ] `docs/WINDOWS-TEST.md` auf einem echten Windows-PC durchgehen. Meilenstein 4.
-- [ ] Ziel für die nächtliche Sicherung nennen. Meilenstein 5.
+- [ ] Plugin auf der eigenen Plattform installieren und die Verwaltungsseite einmal öffnen. Getestet ist sie bisher nur in einer nachgebauten Umgebung.
+- [ ] Ziel für die nächtliche Sicherung auf der Verwaltungsseite eintragen. Bis dahin wird nichts gesichert.
+- [ ] Entscheiden, ob Sicherungen verschlüsselt werden sollen. Zurzeit liegen sie lesbar am Ziel, samt dem Schlüssel des Servers. Verschlüsselt bräuchte es ein Kennwort, ohne das sich nichts zurückspielen lässt.
