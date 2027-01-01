@@ -404,8 +404,10 @@ fn ticket(store: &Store, code: String, company: bool) -> Result<Ticket, Refused>
 
 /// Lets somebody in who has no device yet.
 pub fn add_person(store: &Store, name: &str) -> Result<Ticket, Refused> {
+    // nobody is created whose code could not be shown
+    let t = ticket(store, String::new(), false)?;
     let (_, code) = store.operator_add(name)?;
-    ticket(store, code, false)
+    Ok(Ticket { code, ..t })
 }
 
 /// The company's code for the administration page and the command line.
