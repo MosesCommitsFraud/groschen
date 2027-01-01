@@ -27,32 +27,24 @@ const GUTTER: f32 = 32.;
 /// A coin of the finished row across, which is 42 of the icon's 100 units.
 const COIN: f32 = 105.;
 
-/// Colours and shapes of this window. The colours all come from one; the rest of the window is the app's own theme.
+/// Colours and shapes of this window. The rest is the app's own theme.
 mod look {
     use super::*;
 
-    const COLOR: u32 = 0x1d4b3e;
-
-    /// The ground the coins lie on, the same in light and dark.
-    pub const GROUND: u32 = COLOR;
-    pub const COIN: u32 = mix(COLOR, 0xffffff, 92);
+    /// The one strong colour: the ground the coins lie on, the same in light and dark, and the main button.
+    pub const MINT: u32 = 0x35d98f;
+    const MINT_HOVER: u32 = 0x2ecb84;
+    /// White cannot be read on mint.
+    pub const ON_MINT: u32 = 0x101213;
+    pub const COIN: u32 = 0xdff8e8;
     /// Some of the coins, so that a heap is not one single area.
-    pub const COIN_BEHIND: u32 = mix(COLOR, 0xffffff, 24);
+    pub const COIN_BEHIND: u32 = 0x75e2a8;
     pub const BUTTON: f32 = 40.;
     pub const ROUND: f32 = 10.;
     pub const ROUND_AREA: f32 = 16.;
 
-    /// `a` with so many percent of `b`.
-    const fn mix(a: u32, b: u32, percent: u32) -> u32 {
-        const fn part(a: u32, b: u32, percent: u32, shift: u32) -> u32 {
-            (((a >> shift & 0xff) * (100 - percent) + (b >> shift & 0xff) * percent) / 100) << shift
-        }
-        part(a, b, percent, 16) | part(a, b, percent, 8) | part(a, b, percent, 0)
-    }
-
     pub fn tokens(t: Tokens) -> Tokens {
-        let c = |light: u32, dark: u32| -> Hsla { rgb(if t.dark { dark } else { light }).into() };
-        Tokens { accent: c(GROUND, COIN), accent_hover: c(mix(COLOR, 0xffffff, 10), 0xffffff), on_accent: c(COIN, mix(COLOR, 0, 50)), ..t }
+        Tokens { accent: rgb(MINT).into(), accent_hover: rgb(MINT_HOVER).into(), on_accent: rgb(ON_MINT).into(), ..t }
     }
 }
 
@@ -218,9 +210,9 @@ fn paint(d: &Disc, color: Hsla, origin: Point<Pixels>, window: &mut Window) {
     }
 }
 
-/// Minimise and close like the main window's, in the colour of the coins. This window has no maximise.
+/// Minimise and close like the main window's, dark on the mint. This window has no maximise.
 fn caption(id: &'static str, glyph: char, area: WindowControlArea) -> Stateful<Div> {
-    let coin: Hsla = rgb(look::COIN).into();
+    let ink: Hsla = rgb(look::ON_MINT).into();
     let close = area == WindowControlArea::Close;
     div()
         .id(id)
@@ -232,9 +224,9 @@ fn caption(id: &'static str, glyph: char, area: WindowControlArea) -> Stateful<D
         .justify_center()
         .font_family("Segoe Fluent Icons")
         .text_size(px(10.))
-        .text_color(coin)
+        .text_color(ink)
         .window_control_area(area)
-        .map(|d| if close { d.hover(|s| s.bg(rgb(0xc42b1c)).text_color(white())) } else { d.hover(move |s| s.bg(alpha(coin, 0.12))) })
+        .map(|d| if close { d.hover(|s| s.bg(rgb(0xc42b1c)).text_color(white())) } else { d.hover(move |s| s.bg(alpha(ink, 0.12))) })
         .child(glyph.to_string())
 }
 
@@ -425,7 +417,7 @@ impl Setup {
     }
 
     fn coins(&self, unit: f32) -> impl IntoElement {
-        let (ground, coin, behind): (Hsla, Hsla, Hsla) = (rgb(look::GROUND).into(), rgb(look::COIN).into(), rgb(look::COIN_BEHIND).into());
+        let (ground, coin, behind): (Hsla, Hsla, Hsla) = (rgb(look::MINT).into(), rgb(look::COIN).into(), rgb(look::COIN_BEHIND).into());
         let color = move |d: &Disc| if d.tone == Tone::Front { coin } else { behind };
         let (heap, row): (Vec<Disc>, _) = (self.coins.heap().collect(), self.coins.row(unit));
         canvas(
@@ -452,7 +444,7 @@ impl Setup {
             .flex()
             .flex_shrink_0()
             .h(px(HERO))
-            .bg(rgb(look::GROUND))
+            .bg(rgb(look::MINT))
             .overflow_hidden()
             .window_control_area(WindowControlArea::Drag)
             // a Mac window is moved by the app when it draws the bar itself
@@ -482,7 +474,7 @@ impl Setup {
             folder.h(px(20.)).child(path.text_color(t.muted))
         } else {
             folder.h(px(look::BUTTON)).pl(px(12.)).pr(px(4.)).rounded(px(look::ROUND)).bg(t.field).child(path).child(
-                button("change", Kind::Quiet, cx).h(px(32.)).rounded(px(look::ROUND - 3.)).track_focus(&self.change).child("Ändern").on_click(cx.listener(|this, _, window, cx| this.pick_dir(window, cx))),
+                button("change", Kind::Quiet, cx).h(px(32.)).rounded(px(look::ROUND - 3.)).track_focus(&self.change).focus_visible(|s| s.border_color(t.ink)).child("Ändern").on_click(cx.listener(|this, _, window, cx| this.pick_dir(window, cx))),
             )
         };
         let tick = div()
@@ -498,7 +490,8 @@ impl Setup {
             .border_color(transparent_black())
             .cursor_pointer()
             .tab_index(0)
-            .focus_visible(|s| s.border_color(t.accent))
+            // mint is too pale on white to show where the keyboard is
+            .focus_visible(|s| s.border_color(t.ink))
             .child(checkbox(self.desktop, cx))
             .child("Verknüpfung auf dem Desktop")
             .on_click(cx.listener(|this, e, _, cx| {
@@ -564,7 +557,7 @@ impl Render for Setup {
                             .items_center()
                             .gap(px(8.))
                             .child(div().flex_1().small().digits().text_color(t.faint).child(self.args.version.clone()))
-                            .when(over, |d| d.child(button("close", Kind::Plain, cx).h(px(look::BUTTON)).rounded(px(look::ROUND)).px(px(18.)).track_focus(&self.close).child("Schließen").on_click(|_, _, cx| cx.quit())))
+                            .when(over, |d| d.child(button("close", Kind::Plain, cx).h(px(look::BUTTON)).rounded(px(look::ROUND)).px(px(18.)).track_focus(&self.close).focus_visible(|s| s.border_color(t.ink)).child("Schließen").on_click(|_, _, cx| cx.quit())))
                             .when(!busy, |d| {
                                 d.child(button("main", Kind::Primary, cx).h(px(look::BUTTON)).rounded(px(look::ROUND)).px(px(22.)).child(words.main).on_click(cx.listener(|this, e, window, cx| {
                                     if !by_enter(e) {
