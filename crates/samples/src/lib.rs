@@ -58,6 +58,36 @@ pub static PARKING: Sample = sample!("parken", false, [
     "=Parkhaus Messe", "-Messeallee 1", "", "Einfahrt\t12.01.2027 09:02", "Ausfahrt\t12.01.2027 17:48", "", "*Entgelt\t18,00 EUR", "inkl. 19 % MwSt.\t2,87 EUR", "", "Münzen\t18,00 EUR",
 ]);
 
+/// With a subtotal, a discount, cash, change and a sum of savings besides the total.
+pub static MARKET: Sample = sample!("markt", false, [
+    "=Markthalle Süd", "-Kaiallee 12", "-20000 Musterhafen", "", "12.01.2027 13:12\tBon 3305", "", "Laptopständer\t39,90 A", "2 USB-Kabel 7,95\t15,90 A", "Studentenfutter\t4,28 B", "", "Zwischensumme\t60,08", "Rabatt Technik 10 %\t-5,58", "",
+    "*SUMME EUR\t54,50", "Bar\t60,00", "Rückgeld\t5,50", "", "A 19 %  42,20\t8,02", "B  7 %   4,00\t0,28", "", "Summe Ersparnis\t5,58", "Bonuspunkte gesamt\t54",
+]);
+/// A bad photo: dark, blurred, noisy.
+pub static KIOSK: Sample = sample!("kiosk", false, [
+    "=Kiosk am Kai", "-Hafenallee 40, 20000 Musterhafen", "", "14.01.2027 16:20\tNr. 0512", "", "1 Wasser 0,5 l\t1,90", "1 Zeitung\t3,20", "1 Müsliriegel\t1,80", "", "*SUMME\t6,90 EUR", "Bar\t6,90", "", "A 19 %  1,60\t0,30", "B  7 %  4,67\t0,33",
+]);
+
+/// Besides [`ALL`]: the difficult ones.
+pub static HARD: [&Sample; 2] = [&MARKET, &KIOSK];
+
+/// What the text recognition of a phone makes of [`KIOSK`].
+pub const KIOSK_MISREAD: &str = "Kiosk arn Kai\nHafena1lee 40, 20000 Musterhafen\n14.0l.2027 16:20  Nr. 0512\n1 Wasser 0,5 l  1,90\n1 Zeitung  3,20\n1 Müsliriegel  1,8O\nSUMME  8,90 EUR\nBar  6,90\nA 19 %  1,60  0,30\nB 7 %  4,67  0,33";
+
+/// An invoice, as a PDF with the XML in it (ZUGFeRD), as a PDF without, and as the two kinds of XRechnung.
+pub static INVOICE_ZUGFERD: &[u8] = include_bytes!("../files/rechnung-zugferd.pdf");
+pub static INVOICE_PDF: &[u8] = include_bytes!("../files/rechnung.pdf");
+pub static INVOICE_CII: &[u8] = include_bytes!("../files/rechnung-cii.xml");
+pub static INVOICE_UBL: &[u8] = include_bytes!("../files/rechnung-ubl.xml");
+/// The receipt [`OFFICE`] from a scanner: a PDF with nothing but a picture.
+pub static SCAN: &[u8] = include_bytes!("../files/scan.pdf");
+
+/// What is on the invoice.
+pub const INVOICE_LINES: &[&str] = &[
+    "=Seminarhaus Nordlicht", "Leuchtturmweg 7, 20000 Musterhafen", "USt-IdNr. DE000000000", "", "Beispiel Werke", "Musterstraße 1", "30000 Musterstadt", "", "*Rechnung\tRE-2027-0107", "Rechnungsdatum\t11.01.2027", "Leistungsdatum\t10.01.2027", "", "*Leistung\tNetto EUR",
+    "1 Seminar Arbeitssicherheit\t480,00", "2 Mittagessen, je 18,00\t36,00", "", "Summe netto\t516,00", "19 % USt. auf 480,00\t91,20", "7 % USt. auf 36,00\t2,52", "*Rechnungsbetrag\t609,72", "", "Bitte überweisen Sie den Betrag innerhalb von 14 Tagen.",
+];
+
 pub static ALL: [&Sample; 9] = [&TAXI, &MEAL, &BAKERY, &FUEL, &HOTEL, &TRAIN, &OFFICE, &SWISS, &PARKING];
 
 /// What a correct reading of it finds. Category, trip and the like are not on the paper.
@@ -75,6 +105,9 @@ pub fn truth(name: &str) -> Fields {
         "buero" => Fields { number: "7702".into(), ..f("Papier & Stift", "Druckerpapier, Textmarker, Ordner", 5, 4345, vec![tax(1900, 3651, 694)], Payment::Private) },
         "schweiz" => Fields { currency: "CHF".into(), ..f("Café Seeblick", "Mittagessen", 20, 3480, vec![tax(810, 3219, 261)], Payment::Private) },
         "parken" => f("Parkhaus Messe", "Parken an der Messe", 12, 1800, vec![tax(1900, 1513, 287)], Payment::Cash),
+        "markt" => Fields { number: "3305".into(), ..f("Markthalle Süd", "Laptopständer, USB-Kabel, Studentenfutter", 12, 5450, vec![tax(1900, 4220, 802), tax(700, 400, 28)], Payment::Cash) },
+        "kiosk" => Fields { number: "0512".into(), ..f("Kiosk am Kai", "Wasser, Zeitung, Müsliriegel", 14, 690, vec![tax(1900, 160, 30), tax(700, 467, 33)], Payment::Cash) },
+        "rechnung" => Fields { number: "RE-2027-0107".into(), ..f("Seminarhaus Nordlicht", "Seminar Arbeitssicherheit, Mittagessen", 11, 60972, vec![tax(1900, 48000, 9120), tax(700, 3600, 252)], Payment::Invoice) },
         _ => panic!("there is no sample {name}"),
     }
 }
@@ -99,7 +132,7 @@ mod tests {
 
     #[test]
     fn the_truth_adds_up() {
-        for s in ALL {
+        for s in ALL.into_iter().chain(HARD) {
             let f = truth(s.name);
             assert_eq!(f.taxes.iter().map(Tax::gross).sum::<i64>() + f.tip.unwrap_or(0), f.gross.unwrap(), "{}", s.name);
             assert!(s.picture.starts_with(&[0xff, 0xd8, 0xff]));

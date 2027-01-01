@@ -178,7 +178,13 @@ fn known(receipt: &Receipt, ctx: &Context) -> String {
             s += &format!("R{}: {}, {}, {} bis {}\n", i + 1, t.title, t.place, format::date(t.start.date()), format::date(t.end.date()));
         }
     }
-    let projects: Vec<&str> = ctx.lists.projects.iter().filter(|p| !p.retired).take(MAX_CHOICES).map(|p| p.name.as_str()).collect();
+    let mut projects: Vec<&str> = ctx.lists.projects.iter().filter(|p| !p.retired).take(MAX_CHOICES).map(|p| p.name.as_str()).collect();
+    // and what the person has entered lately
+    for p in ctx.earlier.iter().map(|r| r.fields.project.as_str()).filter(|p| !p.is_empty()).take(MAX_CHOICES) {
+        if !projects.contains(&p) && projects.len() < MAX_CHOICES {
+            projects.push(p);
+        }
+    }
     if !projects.is_empty() {
         s += &format!("Bekannte Kunden und Projekte: {}\n", projects.join("; "));
     }

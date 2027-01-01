@@ -249,3 +249,91 @@ impl OutputDev for Layout {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use groschen_samples::{INVOICE_LINES, INVOICE_ZUGFERD, SCAN};
+    use lopdf::{Stream, dictionary};
+
+    #[test]
+    fn labels_stay_next_to_their_amounts() {
+        let c = read(INVOICE_ZUGFERD.to_vec());
+        let lines: Vec<String> = INVOICE_LINES.iter().filter(|l| !l.is_empty()).map(|l| l.trim_start_matches(['=', '*']).replace('\t', "  ")).collect();
+        assert_eq!(c.text.trim(), lines.join("\n"));
+        assert_eq!((c.xml.len(), c.pages), (1, 1));
+        assert_eq!(read(SCAN.to_vec()).text.trim(), "");
+    }
+
+    fn with(build: impl Fn(&mut Document, ObjectId) -> Dictionary) -> Vec<u8> {
+        let mut doc = Document::with_version("1.5");
+        let pages = doc.new_object_id();
+        let page = doc.new_object_id();
+        let mut d = dictionary! { "Type" => "Page", "Parent" => pages, "MediaBox" => vec![0.into(), 0.into(), 100.into(), 100.into()] };
+        d.extend(&build(&mut doc, pages));
+        doc.objects.insert(page, Object::Dictionary(d));
+        doc.objects.entry(pages).or_insert(Object::Dictionary(dictionary! { "Type" => "Pages", "Kids" => vec![page.into()], "Count" => 1 }));
+        let root = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages });
+        doc.trailer.set("Root", root);
+        let mut out = vec![];
+        doc.save_to(&mut out).unwrap();
+        out
+    }
+
+    #[test]
+    fn hostile_files_do_no_harm() {
+        // 300 MB in 300 KB
+        let bomb = with(|doc, _| {
+            let mut z = flate2::write::ZlibEncoder::new(vec![], flate2::Compression::best());
+            let block = vec![b' '; 1 << 20];
+            (0..300).for_each(|_| std::io::Write::write_all(&mut z, &block).unwrap());
+            dictionary! { "Contents" => doc.add_object(Stream::new(dictionary! { "Filter" => "FlateDecode" }, z.finish().unwrap())) }
+        });
+        assert!(bomb.len() < 1_000_000);
+        assert_eq!(read(bomb), Content::default());
+        // a form that shows itself, once by name and once through the page
+        for own in [true, false] {
+            let circle = with(|doc, _| {
+                let form = doc.new_object_id();
+                let res = dictionary! { "XObject" => dictionary! { "F" => form } };
+                let mut d = dictionary! { "Type" => "XObject", "Subtype" => "Form", "BBox" => vec![0.into(), 0.into(), 9.into(), 9.into()] };
+                if own {
+                    d.set("Resources", res.clone());
+                }
+                doc.objects.insert(form, Object::Stream(Stream::new(d, b"/F Do".to_vec())));
+                dictionary! { "Resources" => res, "Contents" => doc.add_object(Stream::new(dictionary! {}, b"/F Do".to_vec())) }
+            });
+            assert_eq!(read(circle).text.trim(), "");
+        }
+        // pages that are their own parents
+        let family = with(|doc, pages| {
+            doc.objects.insert(pages, Object::Dictionary(dictionary! { "Type" => "Pages", "Parent" => pages, "Kids" => vec![pages.into()], "Count" => 1 }));
+            dictionary! {}
+        });
+        read(family);
+        let deep = with(|doc, _| dictionary! { "Contents" => doc.add_object(Stream::new(dictionary! {}, [b"[".repeat(200_000), b"<<".repeat(200_000), b"(".repeat(200_000)].concat())) });
+        read(deep);
+    }
+
+    #[test]
+    fn broken_files_do_no_harm() {
+        let mut seed = 1u32;
+        let mut next = move || {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (seed >> 8) as usize
+        };
+        for _ in 0..400 {
+            let mut d = INVOICE_ZUGFERD.to_vec();
+            for _ in 0..1 + next() % 6 {
+                let i = next() % d.len();
+                d[i] = next() as u8;
+            }
+            if next() % 4 == 0 {
+                d.truncate(next() % d.len());
+            }
+            read(d);
+        }
+        // none of them hangs
+        assert_eq!(STUCK.load(Ordering::Relaxed), 0);
+    }
+}
