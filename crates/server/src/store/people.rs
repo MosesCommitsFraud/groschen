@@ -443,8 +443,13 @@ impl Store {
         self.write(|tx| remove(tx, self.now(), OPERATOR, device))
     }
 
-    pub fn operator_lists(&self, l: Lists) -> Result<()> {
-        self.write(|tx| put_lists(tx, self.now(), OPERATOR, l))
+    /// Changes the lists as they are at this moment, so that nothing an admin does at the same time gets lost.
+    pub fn operator_lists(&self, change: impl FnOnce(&mut Lists) -> Result<()>) -> Result<()> {
+        self.write(|tx| {
+            let mut l = lists(tx)?;
+            change(&mut l)?;
+            put_lists(tx, self.now(), OPERATOR, l)
+        })
     }
 
     /// Somebody who does not have to wait; the code is for their first device. For the command line.
@@ -488,12 +493,14 @@ impl Store {
         })
     }
 
-    pub fn put_rates(&self, rates: Vec<Rate>) -> Result<()> {
-        if rates.len() > 5_000 || rates.iter().any(|r| r.name.trim().is_empty() || r.place.len() > 64 || r.until.is_some_and(|u| u < r.from) || [r.full, r.part, r.night].iter().any(|v| !(0..=1_000_000).contains(v))) {
-            return invalid("Ein Satz hat keinen Namen, endet vor seinem Beginn oder ist zu hoch.");
-        }
+    pub fn change_rates(&self, change: impl FnOnce(&mut Vec<Rate>) -> Result<()>) -> Result<()> {
         self.write(|tx| {
             let old: Vec<Rate> = meta(tx, "rates")?.unwrap_or_default();
+            let mut rates = old.clone();
+            change(&mut rates)?;
+            if rates.len() > 5_000 || rates.iter().any(|r| r.name.trim().is_empty() || r.place.len() > 64 || r.until.is_some_and(|u| u < r.from) || [r.full, r.part, r.night].iter().any(|v| !(0..=1_000_000).contains(v))) {
+                return invalid("Ein Satz hat keinen Namen, endet vor seinem Beginn oder ist zu hoch.");
+            }
             if old == rates {
                 return Ok(());
             }

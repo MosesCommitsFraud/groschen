@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Groschen</title>
+<!-- Shown by the platform in a frame without network (MCP Apps). Names come from outside: everything goes into the page
+     as text, never as HTML. -->
+<style>
+/* The platform passes its main colours; the steps between them are mixed from the text colour, so they fit any ground. */
+:root {
+  color-scheme: light dark;
+  --fg: var(--color-text-primary, light-dark(#1b1f1d, #eceeed));
+  --muted: var(--color-text-secondary, light-dark(#5d6461, #a3aaa7));
+  --accent: light-dark(#1d4b3e, #7fb8a4);
+  --on-accent: light-dark(#fff, #10201b);
+  --bad: var(--color-text-danger, light-dark(#a8322b, #ee8a80));
+  --warn: light-dark(#8a5a00, #e6b860);
+  --line: color-mix(in srgb, var(--fg) 11%, transparent);
+  --edge: color-mix(in srgb, var(--fg) 24%, transparent);
+  --hover: color-mix(in srgb, var(--fg) 6%, transparent);
+  --field: light-dark(#fff, rgb(255 255 255 / 5%));
+}
+* { box-sizing: border-box }
+html { background: transparent }
+body { margin: 0; padding: 4px; color: var(--fg); font: 14px/20px var(--font-sans, "Segoe UI", -apple-system, system-ui, sans-serif); -webkit-font-smoothing: antialiased }
+button, input, select { font: inherit; color: inherit; margin: 0 }
+p, h2, h3 { margin: 0 }
+h2 { font-size: 15px; font-weight: 600 }
+h3 { font-size: 14px; font-weight: 600 }
+button { height: 30px; padding: 0 11px; border: 1px solid var(--edge); border-radius: 7px; background: transparent; white-space: nowrap; cursor: pointer }
+button:hover { background: var(--hover) }
+button:disabled { opacity: .5; cursor: default }
+button.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 550 }
+button.main:hover { background: color-mix(in srgb, var(--accent) 88%, var(--fg)) }
+button.bad { color: var(--bad) }
+button.link { border-color: transparent; color: var(--muted) }
+input, select { height: 30px; width: 100%; padding: 0 8px; border: 1px solid var(--edge); border-radius: 7px; background: var(--field); min-width: 0 }
+select option { color: #1b1f1d; background: #fff }
+input[type=checkbox] { width: 16px; height: 16px; padding: 0; accent-color: var(--accent); flex: none }
+input.sum { text-align: right }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
+label { display: grid; gap: 4px; min-width: 0 }
+label > span { color: var(--muted); font-size: 13px }
+label.check { display: flex; align-items: center; gap: 8px; height: 30px }
+label.check > span { color: var(--fg); font-size: 14px }
+.top { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 22px }
+.top nav { display: flex; flex: 1; gap: 18px; overflow-x: auto; scrollbar-width: none }
+.top nav button { height: 38px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--muted); border-bottom: 2px solid transparent }
+.top nav button:hover { color: var(--fg) }
+.top nav button:focus-visible { outline-offset: -3px }
+.top nav button[aria-selected=true] { color: var(--fg); font-weight: 600; border-color: var(--accent) }
+.stack { display: grid; gap: 34px }
+.head { display: flex; align-items: center; gap: 12px; min-height: 30px; margin-bottom: 6px }
+.head h2 { flex: 1 }
+.rows > * { border-top: 1px solid var(--line) }
+.rows.first > :first-child { border-top: 0 }
+.line { display: grid; align-items: center; gap: 4px 16px; min-height: 46px; padding: 7px 0 }
+.heads { min-height: 0; padding: 5px 0; color: var(--muted); font-size: 13px; border-top: 0 }
+.people { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) 96px }
+.wait { grid-template-columns: minmax(0, 1fr) auto }
+.item, .device { grid-template-columns: minmax(0, 1fr) 96px }
+.center { grid-template-columns: 90px minmax(0, 1fr) 96px }
+.rate { grid-template-columns: minmax(0, 1fr) 76px 76px 76px 96px }
+.fact { grid-template-columns: 130px minmax(0, 1fr) auto }
+.line > :last-child:is(button) { justify-self: end }
+.num { text-align: right; font-variant-numeric: tabular-nums }
+.tab-num { font-variant-numeric: tabular-nums }
+.muted { color: var(--muted) }
+.small { font-size: 13px }
+.cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.name { font-weight: 550 }
+.mark { color: var(--accent); font-size: 13px; margin-left: 8px; font-weight: 550 }
+.mark.warn, .warn { color: var(--warn) }
+.mark.bad, .bad { color: var(--bad) }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
+.grow { flex: 1 }
+.edit { padding: 4px 0 18px; display: grid; gap: 14px }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; align-items: end }
+.ask { padding: 10px 0 14px }
+.ask p { margin-bottom: 10px }
+.note { padding: 8px 12px; margin-bottom: 18px; border-left: 3px solid var(--accent); background: var(--hover) }
+.note.bad { border-color: var(--bad) }
+.code { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 18px; align-items: start; padding: 6px 0 4px }
+.code img { display: block; width: 190px; border-radius: 6px }
+.code code { display: block; font: 12px/18px ui-monospace, Consolas, monospace; overflow-wrap: anywhere; margin-bottom: 12px; user-select: all }
+.none { padding: 12px 0; color: var(--muted) }
+@media (max-width: 560px) {
+  .people { grid-template-columns: minmax(0, 1fr) 96px }
+  .people > :nth-child(2), .people > :nth-child(3) { grid-column: 1; grid-row: auto }
+  .people > :last-child { grid-column: 2; grid-row: 1 }
+  .people.heads { display: none }
+  .wait { grid-template-columns: 1fr; padding: 10px 0 }
+  .rate { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 10px 0 }
+  .rate > :first-child { grid-column: 1 / 3 }
+  .rate > :last-child { grid-column: 3; grid-row: 1 }
+  .rate.heads > :first-child, .rate.heads > :last-child { display: none }
+  .rate .num { text-align: left }
+  .fact { grid-template-columns: 76px minmax(0, 1fr) auto }
+  .top nav { gap: 15px; justify-content: space-between }
+  .top > button { display: none }
+  .code { grid-template-columns: 1fr }
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+'use strict';
+// --- the platform around the frame (JSON-RPC over postMessage) ---
+const waiting = new Map();
+let nextId = 1;
+const post = m => parent.postMessage({ jsonrpc: '2.0', ...m }, '*');
+const ask = (method, params) => new Promise((resolve, reject) => {
+  const id = nextId++;
+  waiting.set(id, { resolve, reject });
+  post({ id, method, params });
+});
+addEventListener('message', e => {
+  const m = e.data;
+  if (e.source !== parent || !m || m.jsonrpc !== '2.0') return;
+  if (m.method === 'ui/notifications/host-context-changed') context(m.params);
+  else if (m.method === 'ui/resource-teardown') post({ id: m.id, result: {} });
+  else if (m.method && m.id !== undefined) post({ id: m.id, error: { code: -32601, message: 'unknown method' } });
+  else if (!m.method && waiting.has(m.id)) {
+    const w = waiting.get(m.id);
+    waiting.delete(m.id);
+    if (m.error) w.reject(new Error(m.error.message)); else w.resolve(m.result);
+  }
+});
+function context(c) {
+  if (!c) return;
+  if (c.theme) document.documentElement.style.colorScheme = c.theme;
+  for (const [k, v] of Object.entries(c.styles?.variables ?? {})) if (k.startsWith('--') && v) document.documentElement.style.setProperty(k, v);
+}
+async function call(name, args = {}) {
+  const r = await ask('tools/call', { name, arguments: args });
+  if (r.isError) throw new Error(r.content?.find(c => c.type === 'text')?.text ?? 'Das hat nicht geklappt.');
+  return r;
+}
+
+// --- helpers ---
+function h(tag, props, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props ?? {})) {
+    if (v === undefined || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'class') el.className = v;
+    else if (k === 'value' || k === 'checked' || k === 'disabled') el[k] = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  el.append(...children.flat(5).filter(c => c !== null && c !== undefined && c !== false && c !== ''));
+  return el;
+}
+const DAY = 86400;
+const count = (n, one, many) => `${n.toLocaleString('de')} ${n === 1 ? one : many}`;
+const euro = c => (c / 100).toLocaleString('de', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const date = d => d.split('-').reverse().join('.');
+const moment = s => new Intl.DateTimeFormat('de', { dateStyle: 'medium', timeStyle: 'short' }).format(s * 1000);
+function bytes(n) {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let i = 0;
+  while (n >= 1000 && i < units.length - 1) n /= 1024, i++;
+  return `${n.toLocaleString('de', { maximumFractionDigits: n < 10 && i ? 1 : 0 })} ${units[i]}`;
+}
+/** With the clock of the server. */
+function ago(s) {
+  if (!s) return 'nie';
+  const past = Math.max(0, state.data.now - s);
+  if (past < 120) return 'gerade eben';
+  const [unit, size] = [['year', 365 * DAY], ['month', 30 * DAY], ['day', DAY], ['hour', 3600], ['minute', 60]].find(u => past >= u[1]);
+  return new Intl.RelativeTimeFormat('de', { numeric: 'auto' }).format(-Math.floor(past / size), unit);
+}
+/** "1.234,50" in cents */
+function cents(text) {
+  const t = text.trim().replace(/\s|€/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.');
+  if (!/^\d+(\.\d{1,2})?$/.test(t)) throw new Error(`„${text}“ ist kein Betrag.`);
+  return Math.round(Number(t) * 100);
+}
+const field = (label, input) => h('label', null, h('span', null, label), input);
+const check = (label, input) => h('label', { class: 'check' }, input, h('span', null, label));
+const btn = (label, onclick, cls, more) => h('button', { type: 'button', class: cls, disabled: state.busy, onclick, ...more }, label);
+const select = (options, value, onchange, more) => {
+  const s = h('select', { ...more, onchange: e => onchange?.(e.target.value) }, options.map(([v, l]) => h('option', { value: v }, l)));
+  s.value = value;
+  return s;
+};
+const section = (title, body, action) => h('section', null, h('div', { class: 'head' }, h('h2', null, title), action), body);
+/** Enter saves. */
+const form = (save, ...children) => h('form', { class: 'edit', onsubmit: e => { e.preventDefault(); if (!state.busy) save(); } }, children);
+const submit = label => h('button', { class: 'main', disabled: state.busy }, label);
+
+// --- state ---
+const state = { tab: 'people', data: null, status: null, rates: null, code: null, open: null, ask: null, error: '', note: '', busy: false, q: '', year: '' };
+
+async function load() {
+  state.data = (await call('groschen_admin')).structuredContent;
+  if (state.tab === 'rates') state.rates = (await call('list_rates')).structuredContent.rates;
+}
+async function look() {
+  state.status = await call('groschen_status').then(r => r.structuredContent, () => null);
+  if (!state.busy && !state.open && !state.ask) render();
+}
+/** One change at a time, then the current state. What was typed stays when it fails. */
+async function run(work, note = '') {
+  if (state.busy) return;
+  Object.assign(state, { busy: true, error: '', note: '' });
+  document.querySelectorAll('#app button').forEach(b => b.disabled = true);
+  let done = false;
+  try { await work(); done = true; } catch (e) { state.error = e.message; }
+  if (done) Object.assign(state, { open: null, ask: null, note });
+  try { await load(); } catch (e) { state.error ||= e.message; }
+  state.busy = false;
+  if (done || !state.open) render(); else { message(); document.querySelectorAll('#app button').forEach(b => b.disabled = false); }
+  if (state.data?.backup?.wanted) follow();
+}
+/** A backup takes as long as it takes. */
+let following = false;
+async function follow() {
+  if (following) return;
+  following = true;
+  for (let i = 0; i < 100 && state.data?.backup?.wanted; i++) {
+    await new Promise(r => setTimeout(r, 3000));
+    if (state.busy || state.open || state.ask) continue;
+    try { await load(); render(); } catch { break; }
+  }
+  following = false;
+}
+function go(tab) {
+  Object.assign(state, { tab, open: null, ask: null, error: '', note: '', code: null });
+  render();
+  load().then(() => { if (!state.busy && !state.open && !state.ask) render(); }, e => { state.error = e.message; message(); });
+}
+const open = id => () => { Object.assign(state, { open: state.open === id ? null : id, ask: null, error: '', note: '' }); render(); };
+const wantsTo = id => () => { state.ask = id; render(); };
+const question = (id, text, label, work, note) => state.ask === id && h('div', { class: 'ask', role: 'alertdialog', 'aria-label': text }, h('p', null, text),
+  h('div', { class: 'row' }, btn(label, () => run(work, note), 'bad'), btn('Abbrechen', () => { state.ask = null; render(); }, 'cancel')));
+const toggle = id => btn(state.open === id ? 'Schließen' : 'Ändern', open(id), '', { 'aria-expanded': String(state.open === id), 'data-k': id });
+
+// --- people ---
+const centers = () => [['', 'Keine'], ...state.data.lists.cost_centers.filter(c => !c.retired).map(c => [c.id, [c.number, c.name].filter(Boolean).join(' ')])];
+const centerOf = p => { const c = state.data.lists.cost_centers.find(c => c.id === p.cost_center); return c ? [c.number, c.name].filter(Boolean).join(' ') : ''; };
+
+function waits(p) {
+  const known = state.data.people.filter(o => o.access !== 'waiting');
+  return [h('div', { class: 'line wait' },
+    h('div', null, h('div', { class: 'name cut' }, p.name), h('div', { class: 'muted small cut' }, [p.devices[0]?.name, ago(p.created)].filter(Boolean).join(', '))),
+    h('div', { class: 'row' }, btn('Bestätigen', () => run(() => call('accept_person', { person: p.id }), `${p.name} ist dabei.`), 'main'),
+      known.length > 0 && btn('Zuordnen', open(`a${p.id}`)), btn('Ablehnen', wantsTo(`r${p.id}`), 'bad'))),
+    question(`r${p.id}`, `${p.name} ablehnen? Das Gerät muss den Firmencode dann neu eingeben.`, 'Ablehnen', () => call('reject_person', { person: p.id })),
+    state.open === `a${p.id}` && assign(p, known)];
+}
+function assign(p, known) {
+  const to = select(known.map(o => [o.id, o.name]), known.find(o => o.name.toLowerCase() === p.name.toLowerCase())?.id ?? known[0].id);
+  return form(() => run(() => call('assign_person', { waiting: p.id, person: to.value }), 'Zugeordnet.'), h('div', { class: 'fields' }, field('Das Gerät gehört', to), h('div', null, submit('Zuordnen'))));
+}
+function known(p) {
+  const seen = Math.max(0, ...p.devices.map(d => d.seen ?? 0));
+  return [h('div', { class: 'line people' },
+    h('div', { class: 'cut' }, h('span', { class: 'name' }, p.name), p.admin && h('span', { class: 'mark' }, 'Admin'), p.access === 'blocked' && h('span', { class: 'mark bad' }, 'Gesperrt')),
+    h('div', { class: 'muted cut' }, centerOf(p)),
+    h('div', { class: 'muted cut' }, p.devices.length ? `${count(p.devices.length, 'Gerät', 'Geräte')}, ${ago(seen)}` : 'Kein Gerät'),
+    toggle(p.id)),
+    state.open === p.id && editPerson(p)];
+}
+function editPerson(p) {
+  const blocked = p.access === 'blocked';
+  const name = h('input', { value: p.name, maxlength: 100 }), center = select(centers(), p.cost_center ?? ''), admin = h('input', { type: 'checkbox', checked: p.admin, disabled: blocked });
+  // one that is no longer offered stays selected
+  if (p.cost_center && center.value !== p.cost_center) center.append(h('option', { value: p.cost_center }, centerOf(p))), center.value = p.cost_center;
+  const save = () => run(() => call('set_person', { person: p.id, name: name.value, cost_center: center.value, ...(admin.checked !== p.admin && { admin: admin.checked }) }), 'Gespeichert.');
+  const id = `b${p.id}`;
+  return h('div', null, form(save, h('div', { class: 'fields' }, field('Name', name), field('Kostenstelle', center), check('Admin: sieht und prüft alle Belege', admin)),
+    h('div', { class: 'row' }, submit('Speichern'), blocked ? btn('Entsperren', () => run(() => call('set_person', { person: p.id, blocked: false }), `${p.name} hat wieder Zugang.`)) : btn('Sperren', wantsTo(id), 'bad'))),
+    question(id, `${p.name} sperren? Alle Geräte verlieren sofort den Zugang. Die Belege bleiben.`, 'Sperren', () => call('set_person', { person: p.id, blocked: true }), `${p.name} ist gesperrt.`),
+    p.devices.length > 0 && h('div', { class: 'rows', style: 'margin-bottom:18px' }, p.devices.map(d => [h('div', { class: 'line device' }, h('div', { class: 'cut' }, d.name, h('span', { class: 'muted' }, ` · ${d.kind === 'Phone' ? 'Telefon' : 'Computer'}, ${ago(d.seen)}`)), btn('Entfernen', wantsTo(`d${d.id}`), 'bad')),
+      question(`d${d.id}`, `„${d.name}“ entfernen? Es verliert sofort den Zugang.`, 'Entfernen', () => call('remove_device', { device: d.id }), 'Entfernt.')])));
+}
+function people() {
+  const all = state.data.people, w = all.filter(p => p.access === 'waiting'), rest = all.filter(p => p.access !== 'waiting');
+  const show = r => { state.code = { text: r.structuredContent.code, png: r.content.find(c => c.type === 'image').data }; };
+  const reveal = async () => { try { show(await call('show_company_code')); state.error = ''; } catch (e) { state.error = e.message; } render(); };
+  return h('div', { class: 'stack' },
+    w.length > 0 && section('Warten auf Bestätigung', h('div', { class: 'rows' }, w.map(waits))),
+    section('Personen', rest.length ? h('div', { class: 'rows' }, h('div', { class: 'line heads people', 'aria-hidden': 'true' }, h('span', null, 'Name'), h('span', null, 'Kostenstelle'), h('span', null, 'Zuletzt aktiv'), h('span')), rest.map(known)) : h('p', { class: 'none' }, 'Noch niemand. Mit dem Firmencode melden sich die Ersten an.')),
+    section('Firmencode', h('div', null, state.code ? h('div', { class: 'code' }, h('img', { src: `data:image/png;base64,${state.code.png}`, alt: 'Firmencode als QR-Code' }),
+      h('div', null, h('code', null, state.code.text), h('div', { class: 'row' }, btn('Kopieren', e => copy(state.code.text, e.target)), btn('Erneuern', wantsTo('renew'), 'bad')))) : h('p', { class: 'muted' }, 'Ein Code für alle. Wer ihn eingibt, wartet hier auf Bestätigung.'),
+      question('renew', 'Firmencode erneuern? Der alte gilt dann nicht mehr. Wer schon dabei ist, bleibt.', 'Erneuern', async () => show(await call('renew_company_code')), 'Der neue Code gilt ab jetzt.')),
+      btn(state.code ? 'Verbergen' : 'Anzeigen', state.code ? () => { state.code = null; state.ask = null; render(); } : reveal)));
+}
+async function copy(text, button) {
+  try { await navigator.clipboard.writeText(text); } catch {
+    // frames may not use the clipboard directly
+    const t = h('textarea', { style: 'position:fixed;opacity:0' }, text);
+    document.body.append(t); t.select(); document.execCommand('copy'); t.remove();
+  }
+  button.textContent = 'Kopiert';
+}
+
+// --- lists ---
+function list(kind, title, one) {
+  const numbered = kind === 'cost_centers', items = state.data.lists[kind], id = `new-${kind}`;
+  const edit = i => {
+    const name = h('input', { value: i?.name ?? '', maxlength: 100 }), number = numbered && h('input', { value: i?.number ?? '', maxlength: 40 });
+    const save = () => run(() => call('change_list', { list: kind, id: i?.id ?? '', name: name.value, ...(numbered && { number: number.value }) }), 'Gespeichert.');
+    return form(save, h('div', { class: 'fields' }, numbered && field('Nummer', number), field('Name', name),
+      h('div', { class: 'row' }, submit('Speichern'), i && btn(i.retired ? 'Wieder anbieten' : 'Nicht mehr anbieten', () => run(() => call('change_list', { list: kind, id: i.id, retired: !i.retired }), 'Gespeichert.')))));
+  };
+  return section(title, h('div', null, state.open === id && edit(null), items.length ? h('div', { class: 'rows' }, [...items].sort((a, b) => a.retired - b.retired).map(i => [
+    h('div', { class: `line ${numbered ? 'center' : 'item'}` }, numbered && h('div', { class: 'tab-num cut' }, i.number), h('div', { class: `cut${i.retired ? ' muted' : ''}` }, i.name, i.retired && h('span', { class: 'small' }, ' · nicht mehr angeboten')), toggle(i.id)),
+    state.open === i.id && edit(i)])) : state.open !== id && h('p', { class: 'none' }, `Noch ${one}.`)), btn(state.open === id ? 'Abbrechen' : 'Hinzufügen', open(id)));
+}
+const lists = () => h('div', { class: 'stack' }, list('categories', 'Kategorien', 'keine Kategorie'), list('cost_centers', 'Kostenstellen', 'keine Kostenstelle'), list('projects', 'Projekte und Kunden', 'kein Projekt'));
+
+// --- rates ---
+function rates() {
+  if (!state.rates) return h('p', { class: 'muted' }, 'Lädt …');
+  const years = [...new Set(state.rates.map(r => r.from.slice(0, 4)))].sort().reverse(), now = new Date(state.data.now * 1000).getFullYear().toString();
+  const year = state.year || (years.includes(now) ? now : years[0] ?? now);
+  const body = h('div');
+  const edit = r => {
+    const inputs = { name: h('input', { value: r?.name ?? '', maxlength: 100 }), place: h('input', { value: r?.place ?? '', maxlength: 64, placeholder: 'FR-PARIS', disabled: !!r }), from: h('input', { type: 'date', value: r?.from ?? `${year}-01-01` }), until: h('input', { type: 'date', value: r?.until ?? '' }) };
+    for (const k of ['full', 'part', 'night']) inputs[k] = h('input', { class: 'sum tab-num', inputmode: 'decimal', value: r ? euro(r[k]) : '' });
+    const save = () => run(() => call('set_rate', { place: inputs.place.value, name: inputs.name.value, from: inputs.from.value, until: inputs.until.value, full: cents(inputs.full.value), part: cents(inputs.part.value), night: cents(inputs.night.value) }), 'Gespeichert.');
+    const id = r && `del-${r.place}-${r.from}`;
+    return h('div', null, form(save, h('div', { class: 'fields' }, field('Ort', inputs.name), field('Kürzel', inputs.place), field('Gilt ab', inputs.from), field('Gilt bis', inputs.until)),
+      h('div', { class: 'fields' }, field('24 Stunden, €', inputs.full), field('Über 8 Stunden, €', inputs.part), field('Übernachtung, €', inputs.night)),
+      h('div', { class: 'row' }, submit('Speichern'), r && btn('Löschen', wantsTo(id), 'bad'))),
+      r && question(id, `Satz für ${r.name} ab ${date(r.from)} löschen?`, 'Löschen', () => call('remove_rate', { place: r.place, from: r.from }), 'Gelöscht.'));
+  };
+  const fill = () => {
+    const q = state.q.trim().toLocaleLowerCase('de');
+    const shown = state.rates.filter(r => r.from <= `${year}-12-31` && (!r.until || r.until >= `${year}-01-01`) && r.name.toLocaleLowerCase('de').includes(q)).sort((a, b) => (a.place !== '') - (b.place !== '') || a.name.localeCompare(b.name, 'de') || a.from.localeCompare(b.from));
+    const twice = new Set(shown.map(r => r.place).filter((p, i, l) => l.indexOf(p) !== i));
+    body.replaceChildren(shown.length ? h('div', { class: 'rows' }, h('div', { class: 'line heads rate' }, h('span', null, 'Ort'), h('span', { class: 'num' }, '24 Std.'), h('span', { class: 'num' }, 'Über 8 Std.'), h('span', { class: 'num' }, 'Nacht'), h('span')),
+      shown.map(r => { const id = `rate-${r.place}-${r.from}`; return [h('div', { class: 'line rate' }, h('div', { class: 'cut' }, r.name, twice.has(r.place) && h('span', { class: 'muted small' }, ` · ab ${date(r.from)}`)), ...['full', 'part', 'night'].map(k => h('div', { class: 'num' }, euro(r[k]))), toggle(id)), state.open === id && edit(r)]; })) : h('p', { class: 'none' }, 'Nichts gefunden.'));
+  };
+  fill();
+  return section('Spesensätze', h('div', null, state.open === 'new-rate' && edit(null),
+    h('div', { class: 'row', style: 'margin-bottom:8px' }, h('input', { type: 'search', class: 'grow', style: 'width:auto', placeholder: 'Ort suchen', 'aria-label': 'Ort suchen', value: state.q, oninput: e => { state.q = e.target.value; fill(); } }),
+      select((years.length ? years : [now]).map(y => [y, y]), year, y => { state.year = y; state.open = null; render(); }, { 'aria-label': 'Jahr', style: 'width:auto' })), body),
+    btn(state.open === 'new-rate' ? 'Abbrechen' : 'Hinzufügen', open('new-rate')));
+}
+
+// --- server ---
+const RUNS = { yes: 'Läuft', starting: 'Startet', elsewhere: 'Läuft in einem anderen Prozess', no: 'Läuft nicht' };
+function server() {
+  const d = state.data, s = state.status, b = d.backup;
+  const fact = (label, value, more, action) => h('div', { class: 'line fact' }, h('div', { class: 'muted' }, label), h('div', null, value, more && h('div', { class: 'muted small' }, more)), action);
+  const model = (m, hint) => !s ? 'Wird geprüft …' : m.state === 'good' ? [m.text, m.plain && h('span', { class: 'muted' }, ' · ohne HTTPS, im eigenen Netz')] : m.state === 'off' ? h('span', { class: 'warn' }, hint) : h('span', { class: 'bad' }, m.text);
+  const company = () => { const name = h('input', { value: d.company, maxlength: 100 }); return form(() => run(() => call('set_company', { name: name.value }), 'Gespeichert.'), h('div', { class: 'fields' }, field('Name der Firma', name), h('div', null, submit('Speichern')))); };
+  const last = !b ? '' : b.wanted ? 'Läuft gerade' : b.done ? moment(b.done) : 'Noch keine';
+  return h('div', { class: 'stack' },
+    h('section', null, h('div', { class: 'rows first' },
+      fact('Firma', d.company || h('span', { class: 'warn' }, 'Noch kein Name'), '', toggle('company')), state.open === 'company' && company(),
+      fact('Zustand', s ? RUNS[s.running] : 'Wird geprüft …', `Version ${d.version}`),
+      fact('KI', model(s?.ai, 'Nicht eingerichtet: AI_BASE_URL fehlt'), d.queued > 0 && `${count(d.queued, 'Beleg wird', 'Belege werden')} noch gelesen`),
+      fact('Diktat', model(s?.dictation, 'Nicht eingerichtet: DICTATION_BASE_URL fehlt')),
+      fact('Speicher', bytes(d.storage.files + d.storage.database), `${count(d.storage.count, 'Datei', 'Dateien')}, Datenbank ${bytes(d.storage.database)}`))),
+    section('Sicherung', h('div', null, b ? h('div', { class: 'rows' },
+      fact('Ziel', h('span', { style: 'overflow-wrap:anywhere' }, [b.url, b.bucket, b.folder].filter(Boolean).join(' / ')), b.fixed && 'Aus den Einstellungen des Servers', toggle('backup')), state.open === 'backup' && target(b),
+      fact('Letzte', last, b.done && count(b.files, 'Datei', 'Dateien'), btn('Jetzt sichern', () => run(() => call('backup_now')), '', b.wanted && { disabled: true })),
+      b.problem && fact('Problem', h('span', { class: 'bad' }, b.problem))) : state.open === 'backup' ? target(null) : h('p', { class: 'warn' }, 'Es wird nichts gesichert.')),
+      !b && btn(state.open === 'backup' ? 'Abbrechen' : 'Einrichten', open('backup'))));
+}
+function target(b) {
+  const i = {};
+  for (const k of ['url', 'bucket', 'region', 'folder', 'user']) i[k] = h('input', { value: b?.[k] ?? '', autocomplete: 'off', spellcheck: 'false' });
+  i.url.placeholder = 'https://';
+  const keeps = b?.has_secret && !b.fixed;
+  i.secret = h('input', { type: 'password', autocomplete: 'new-password', placeholder: keeps ? 'unverändert' : '' });
+  const s3 = h('div', { class: 'fields' }, field('Bucket', i.bucket), field('Region', i.region), field('Ordner', i.folder));
+  const user = h('span'), secret = h('span');
+  const kind = select([['webdav', 'WebDAV'], ['s3', 'S3']], b?.kind ?? 'webdav', () => fit());
+  const fit = () => { const s = kind.value === 's3'; s3.hidden = !s; s3.style.display = s ? '' : 'none'; user.textContent = s ? 'Access Key' : 'Name'; secret.textContent = s ? 'Secret Key' : 'Passwort'; };
+  fit();
+  const save = () => run(() => call('set_backup', { kind: kind.value, url: i.url.value, user: i.user.value, secret: i.secret.value, ...(kind.value === 's3' && { bucket: i.bucket.value, region: i.region.value, folder: i.folder.value }) }), 'Gespeichert. Die erste Sicherung beginnt gleich.');
+  return h('div', null, form(save, h('div', { class: 'fields' }, field('Art', kind), field('Adresse', i.url)), s3, h('div', { class: 'fields' }, h('label', null, user, i.user), h('label', null, secret, i.secret)),
+    h('div', { class: 'row' }, submit('Speichern'), b && !b.fixed && btn('Nicht mehr sichern', wantsTo('no-backup'), 'bad'))),
+    question('no-backup', 'Nicht mehr sichern? Was schon gesichert ist, bleibt am Ziel.', 'Nicht mehr sichern', () => call('remove_backup'), 'Es wird nicht mehr gesichert.'));
+}
+
+const TABS = { people: ['Personen', people], lists: ['Listen', lists], rates: ['Spesensätze', rates], server: ['Server', server] };
+function message() {
+  document.getElementById('message').replaceChildren(...[state.error && h('div', { class: 'note bad', role: 'alert' }, state.error), state.note && h('div', { class: 'note', role: 'status' }, state.note)].filter(Boolean));
+}
+function render() {
+  const app = document.getElementById('app'), had = document.activeElement?.dataset?.k;
+  app.replaceChildren(
+    h('div', { class: 'top' }, h('nav', { role: 'tablist' }, Object.entries(TABS).map(([t, [name]]) => h('button', { type: 'button', role: 'tab', 'data-k': `tab-${t}`, 'aria-selected': String(t === state.tab), onclick: () => go(t) }, name))),
+      btn('Neu laden', () => { run(async () => {}); look(); }, 'link', { 'data-k': 'reload' })),
+    h('div', { id: 'message' }),
+    h('div', { role: 'tabpanel', 'aria-label': TABS[state.tab][0] }, state.data ? TABS[state.tab][1]() : !state.error && h('p', { class: 'muted' }, 'Lädt …')));
+  message();
+  // Enter must not do at once what was only asked
+  if (state.ask) document.querySelector('.ask .cancel')?.focus({ preventScroll: true });
+  else if (had) document.querySelector(`[data-k="${CSS.escape(had)}"]`)?.focus({ preventScroll: true });
+}
+
+(async () => {
+  render();
+  const r = await ask('ui/initialize', { protocolVersion: '2026-01-26', appCapabilities: {}, clientInfo: { name: 'groschen', version: '1' } });
+  context(r?.hostContext);
+  post({ method: 'ui/notifications/initialized' });
+  new ResizeObserver(() => post({ method: 'ui/notifications/size-changed', params: { width: document.body.scrollWidth, height: Math.ceil(document.body.getBoundingClientRect().height) } })).observe(document.body);
+  await run(async () => {});
+  look();
+})();
+</script>
+</body>
+</html>

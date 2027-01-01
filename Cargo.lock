@@ -1195,7 +1195,7 @@ dependencies = [
 
 [[package]]
 name = "groschen-client"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chrono",
  "groschen-link",
@@ -1210,7 +1210,7 @@ dependencies = [
 
 [[package]]
 name = "groschen-link"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "base64 0.22.1",
  "ciborium",
@@ -1232,7 +1232,7 @@ dependencies = [
 
 [[package]]
 name = "groschen-model"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chrono",
  "getrandom 0.4.4",
@@ -1243,7 +1243,7 @@ dependencies = [
 
 [[package]]
 name = "groschen-reading"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chrono",
  "flate2",
@@ -1263,7 +1263,7 @@ dependencies = [
 
 [[package]]
 name = "groschen-samples"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "chrono",
  "groschen-model",
@@ -1274,7 +1274,7 @@ dependencies = [
 
 [[package]]
 name = "groschen-server"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -1286,6 +1286,7 @@ dependencies = [
  "groschen-reading",
  "groschen-samples",
  "iroh",
+ "png",
  "qrcode",
  "reqwest",
  "rusqlite",
