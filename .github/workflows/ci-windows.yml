@@ -1,4 +1,4 @@
-# Tests the shared parts and the app on Windows.
+# Tests the shared parts on Windows, and the app where a change can reach it: that builds GPUI and takes pictures.
 name: CI Windows
 
 on:
@@ -11,20 +11,64 @@ permissions:
 
 concurrency:
   group: ci-windows-${{ github.ref }}
-  cancel-in-progress: true
+  # main finishes: its cache is what all others start from
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  CARGO_INCREMENTAL: 0
 
 jobs:
+  changes:
+    name: Was sich geändert hat
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      app: ${{ steps.look.outputs.app }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: look
+        run: |
+          app=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            # the first parent of the merge commit is main
+            files=$(git diff --name-only HEAD^1 HEAD)
+            # every pull request changes our own version in there, which means nothing
+            packages() { git show "$1:Cargo.lock" | awk '/^name = /{n=$3} /^version = /{if (n !~ /^"groschen/) print n, $3}' | sort; }
+            if ! grep -qE '^(crates/(app|client|export|intake|link|model|samples)/|assets/|scripts/screenshots|\.github/workflows/ci-windows)' <<< "$files" \
+              && [ -z "$(comm -13 <(packages HEAD^1) <(packages HEAD))" ]; then app=false; fi
+          fi
+          echo "app=$app" | tee -a "$GITHUB_OUTPUT"
+
   check:
     name: Tests (Windows)
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
           cache-on-failure: true
-      - run: cargo build -p groschen --locked
+      - run: cargo test --workspace --exclude groschen --locked
+
+  app:
+    name: Programm (Windows)
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          cache-on-failure: true
+      # both at once, or GPUI is built a second time with other features
+      - run: cargo build -p groschen --bin groschen --tests --locked
       - name: Bildschirmfotos
         shell: powershell
         run: |
@@ -37,4 +81,4 @@ jobs:
           path: bilder
           if-no-files-found: ignore
           retention-days: 14
-      - run: cargo test --workspace --locked
+      - run: cargo test -p groschen --locked

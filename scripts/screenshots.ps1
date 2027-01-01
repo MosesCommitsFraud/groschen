@@ -65,8 +65,8 @@ foreach ($v in $views) {
     $env:GROSCHEN_DEMO = $v[1]; $env:GROSCHEN_THEME = $v[2]; $env:GROSCHEN_SIZE = $v[3]; $env:GROSCHEN_VIEW = $v[4]
     $log = Join-Path $Out "$($v[0]).log"
     $p = Start-Process -FilePath $App -PassThru -RedirectStandardError $log
-    for ($i = 0; $i -lt 60; $i++) {
-        Start-Sleep -Milliseconds 500
+    for ($i = 0; $i -lt 150; $i++) {
+        Start-Sleep -Milliseconds 200
         $p.Refresh()
         if ($p.HasExited -or $p.MainWindowHandle -ne 0) { break }
     }
@@ -75,7 +75,7 @@ foreach ($v in $views) {
         if (-not $p.HasExited) { $p.Kill() }
         continue
     }
-    Start-Sleep -Seconds 4
+    Start-Sleep -Milliseconds 2500
     $size = [Shot]::Take($p.MainWindowHandle, (Join-Path (Resolve-Path $Out) "$($v[0]).png"))
     Write-Host "$($v[0]): $size"
     if ($size -match "empty") { $bad++; Get-Content $log | Write-Host }

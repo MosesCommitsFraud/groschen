@@ -400,7 +400,8 @@ impl Desk {
         let focused = i.read(cx).focus_handle(cx).is_focused(window);
         let shell = field_shell(SharedString::from(format!("field-{field:?}")), focused, Self::doubtful(r, field), cx);
         let date = field == Field::Date;
-        let input = div().flex_1().min_w_0().digits().child(Input::new(i).appearance(false).px_0().body().aria_label(field.label()));
+        let amount = matches!(field, Field::Tip | Field::Euro);
+        let input = div().flex_1().min_w_0().digits().child(Input::new(i).appearance(false).px_0().body().when(amount, |i| i.text_right()).aria_label(field.label()));
         shell
             .relative()
             .child(self.anchor(format!("field-{field:?}")))
@@ -480,8 +481,8 @@ impl Desk {
         let edit = self.may_edit(r);
         let mut d = div().flex().flex_col().gap(px(4.));
         if edit && !self.form.taxes.is_empty() {
-            let head = |text: &'static str| div().flex_1().pl(px(10.)).child(text);
-            d = d.child(div().flex().gap(px(4.)).h(px(CONTROL - 4.)).items_center().small().text_color(t.muted).child(head("Satz").w(px(70.)).flex_none()).child(head("Netto")).child(head("Steuer")));
+            let head = |text: &'static str| div().flex_1().px(px(10.)).text_right().child(text);
+            d = d.child(div().flex().gap(px(4.)).h(px(CONTROL - 4.)).items_center().small().text_color(t.muted).child(head("Satz").w(px(70.)).flex_none().text_left()).child(head("Netto")).child(head("Steuer")));
         }
         for (i, row) in self.form.taxes.iter().enumerate() {
             let Some(tax) = r.fields.taxes.get(i) else { continue };
@@ -492,7 +493,7 @@ impl Desk {
             let key = format!("tax-{i}");
             let input = |id: &str, state: &Entity<InputState>, label: &'static str| {
                 let on = state.read(cx).focus_handle(cx).is_focused(window);
-                field_shell(SharedString::from(format!("{id}-{i}")), on, Self::doubtful(r, Field::Taxes), cx).flex_1().child(div().flex_1().min_w_0().digits().child(Input::new(state).appearance(false).px_0().body().aria_label(label)))
+                field_shell(SharedString::from(format!("{id}-{i}")), on, Self::doubtful(r, Field::Taxes), cx).flex_1().child(div().flex_1().min_w_0().digits().child(Input::new(state).appearance(false).px_0().body().text_right().aria_label(label)))
             };
             let (net, amount) = (input("net", &row.net, "Netto"), input("tax", &row.tax, "Steuer"));
             d = d.child(

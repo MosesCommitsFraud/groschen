@@ -18,7 +18,7 @@ pub struct Connect {
 
 impl Connect {
     pub fn new(window: &mut Window, cx: &mut Context<Desk>) -> Self {
-        let code = cx.new(|cx| InputState::new(window, cx).placeholder("groschen:"));
+        let code = cx.new(|cx| InputState::new(window, cx).placeholder("GR1-…"));
         let name = cx.new(|cx| InputState::new(window, cx).placeholder("Vor- und Nachname"));
         let subs = [&code, &name]
             .map(|i| {
@@ -88,7 +88,8 @@ impl Desk {
             ),
             Standing::Blocked => page.child(column().child(div().title().child("Zugang gesperrt")).child(div().text_color(t.muted).child("Ein Admin hat diesen Zugang gesperrt.")).child(div().flex().child(button("other-code", Kind::Plain, cx).child("Anderer Code").on_click(cx.listener(|this, _, w, cx| this.leave(w, cx)))))),
             _ => {
-                let company = Client::look_at_code(&c.code.read(cx).value()).is_none_or(|i| i.company);
+                // one's own device knows the name already
+                let company = Client::look_at_code(&c.code.read(cx).value()).is_some_and(|i| i.company);
                 let field = |id: &'static str, label: &'static str, i: &Entity<InputState>| {
                     let on = i.read(cx).focus_handle(cx).is_focused(window);
                     div().flex().flex_col().gap(px(5.)).child(div().text_color(t.muted).child(label)).child(field_shell(id, on, false, cx).h(px(36.)).child(div().flex_1().min_w_0().child(Input::new(i).appearance(false).px_0().body().aria_label(label))))

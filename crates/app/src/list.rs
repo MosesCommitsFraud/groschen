@@ -92,12 +92,15 @@ struct Columns {
     category: bool,
     person: bool,
     merchant: bool,
+    /// Only where there is something in another currency.
+    original: bool,
 }
 
 const COL_DATE: f32 = 96.;
 const COL_CATEGORY: f32 = 150.;
 const COL_PERSON: f32 = 140.;
 const COL_STATUS: f32 = 130.;
+const COL_ORIGINAL: f32 = 100.;
 const COL_AMOUNT: f32 = 110.;
 
 impl Desk {
@@ -365,7 +368,7 @@ impl Desk {
             self.list.wide = wide;
             self.measure_rows();
         }
-        let columns = Columns { merchant: width >= 760., category: width >= 900., person: self.state.all && width >= 700. };
+        let columns = Columns { merchant: width >= 760., category: width >= 900., person: self.state.all && width >= 700., original: width >= 1000. && self.state.receipts.iter().any(|r| r.is_foreign()) };
         let words = self.filter_words();
         let filtered = !words.is_empty();
         let searching = !self.list.filter.search.trim().is_empty();
@@ -534,6 +537,17 @@ impl Desk {
         }
     }
 
+    /// The name of a photo is not what it was for, as long as somebody is still finding that out.
+    fn title_of(r: &Receipt, cx: &App) -> Div {
+        let unknown = r.status == Status::Reading && r.fields.what.is_empty() && r.fields.merchant.is_empty();
+        div().flex_1().min_w_0().truncate().when(unknown, |d| d.text_color(cx.look().muted)).child(if unknown { "Neuer Beleg".to_string() } else { r.title().to_string() })
+    }
+
+    /// What the receipt itself says, where the list shows euros.
+    fn original(r: &Receipt) -> Option<String> {
+        r.fields.gross.filter(|_| r.is_foreign() && r.euro().is_some()).map(|g| format::money(g, r.currency()))
+    }
+
     fn mark(&self, r: &Receipt, cx: &App) -> Option<Div> {
         self.remark(r, cx).map(|(color, text)| div().flex().items_center().gap(px(6.)).min_w_0().child(dot(color)).child(div().truncate().child(text)))
     }
@@ -552,7 +566,7 @@ impl Desk {
                 div()
                     .flex_1()
                     .min_w_0()
-                    .child(div().flex().gap(px(12.)).child(div().flex_1().min_w_0().truncate().child(r.title().to_string())).child(div().digits().child(Self::amount_of(r))))
+                    .child(div().flex().gap(px(12.)).child(Self::title_of(r, cx)).child(div().digits().child(Self::amount_of(r))))
                     .child(
                         div()
                             .flex()
@@ -562,7 +576,8 @@ impl Desk {
                             .pt(px(1.))
                             .child(div().flex_1().min_w_0().truncate().child(second))
                             .when(self.state.unsent.contains(&r.id), |d| d.child(icon("cloud-arrow-up").size(px(14.))))
-                            .children(self.mark(r, cx)),
+                            .children(self.mark(r, cx))
+                            .children(Self::original(r).map(|o| div().digits().child(o))),
                     ),
             )
     }
@@ -574,11 +589,12 @@ impl Desk {
         base.h(px(ONE_LINE))
             .gap(px(16.))
             .child(day(div().w(px(COL_DATE)).flex_shrink_0().digits().text_color(t.muted).child(format::date(d))))
-            .child(div().flex_1().min_w_0().truncate().child(r.title().to_string()))
+            .child(Self::title_of(r, cx))
             .when(c.merchant, |x| x.child(div().flex_1().min_w_0().truncate().text_color(t.muted).child(if r.title() == r.fields.merchant { String::new() } else { r.fields.merchant.clone() })))
             .when(c.person, |x| x.child(cell(COL_PERSON, self.state.person_name(&r.person).into())))
             .when(c.category, |x| x.child(cell(COL_CATEGORY, self.state.lists.category(&r.fields.category).unwrap_or("").into())))
             .child(div().w(px(COL_STATUS)).flex_shrink_0().flex().items_center().gap(px(8.)).text_color(t.muted).children(self.mark(r, cx)).when(self.state.unsent.contains(&r.id), |d| d.child(icon("cloud-arrow-up").size(px(14.)))))
+            .when(c.original, |x| x.child(div().w(px(COL_ORIGINAL)).flex_shrink_0().text_right().text_color(t.muted).digits().children(Self::original(r))))
             .child(div().w(px(COL_AMOUNT)).flex_shrink_0().text_right().digits().child(Self::amount_of(r)))
     }
 }

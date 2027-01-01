@@ -12,8 +12,11 @@ pub struct Assets;
 
 impl AssetSource for Assets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
-        if path == "app/icon.svg" {
-            return Ok(Some(Cow::Borrowed(include_bytes!("../../../assets/icon.svg"))));
+        match path {
+            "app/icon.svg" => return Ok(Some(Cow::Borrowed(include_bytes!("../../../assets/icon.svg")))),
+            // up to 32 points: two coins, so that the gaps stay open
+            "app/icon-small.svg" => return Ok(Some(Cow::Borrowed(include_bytes!("../../../assets/icon-klein.svg")))),
+            _ => {}
         }
         let path = match path {
             "icons/close.svg" | "icons/circle-x.svg" => "icons/x.svg",

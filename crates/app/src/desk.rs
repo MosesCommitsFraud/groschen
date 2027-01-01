@@ -495,7 +495,7 @@ impl Desk {
             .window_control_area(WindowControlArea::Drag)
             .when(mac, |d| d.on_click_bar())
             .pl(px(if mac && !window.is_fullscreen() { 84. } else { EDGE }))
-            .when(!mac, |d| d.child(img("app/icon.svg").size(px(18.)).flex_shrink_0()).child(div().strong().child("Groschen")))
+            .when(!mac, |d| d.child(img("app/icon-small.svg").size(px(18.)).flex_shrink_0()).child(div().strong().child("Groschen")))
             .when(self.state.standing == Standing::Ready, |d| d.child(self.tabs(cx)))
             .child(div().flex_1().h_full())
             .when(offline, |d| d.child(div().id("offline").occlude().flex().items_center().gap(px(6.)).text_color(t.muted).child(icon("cloud-slash")).child("Offline").tip("Änderungen werden übertragen, sobald der Server erreichbar ist")))
