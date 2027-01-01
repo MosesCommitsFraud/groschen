@@ -1,0 +1,21 @@
+[package]
+name = "groschen-whole"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# Only a test: everything together, from the picture on a device to the finished settlement. On its own, so that the
+# server and the export do not need each other.
+[dev-dependencies]
+groschen-client.workspace = true
+groschen-export.workspace = true
+groschen-link.workspace = true
+groschen-model.workspace = true
+groschen-reading.workspace = true
+groschen-samples.workspace = true
+groschen-server = { path = "../server" }
+chrono.workspace = true
+iroh.workspace = true
+serde_json.workspace = true
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "time"] }
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }

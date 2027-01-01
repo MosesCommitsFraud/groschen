@@ -1,6 +1,6 @@
 # Plan
 
-Stand: 01.01.2027. Server, Desktop-App und Auslesen stehen als Vorabversion, am iPhone fehlen letzte Punkte. Getestet ist alles nur mit erfundenen Belegen und nachgebauter KI. Dieses Dokument gilt für alles, was gebaut wird, und wird bei jeder Änderung nachgezogen. Kurzfassung der Arbeitsregeln: [`CLAUDE.md`](../CLAUDE.md).
+Stand: 01.01.2027. Alle Meilensteine sind gebaut, Server und Windows-Installer als Vorabversion veröffentlicht. Getestet ist alles nur mit erfundenen Belegen und nachgebauter KI, auf keinem echten iPhone und keinem Windows-PC mit Bildschirm. Was dafür noch fehlt, steht unter [Offen](#offen). Dieses Dokument gilt für alles, was gebaut wird, und wird bei jeder Änderung nachgezogen. Kurzfassung der Arbeitsregeln: [`CLAUDE.md`](../CLAUDE.md).
 
 ## Ziel
 
@@ -182,9 +182,10 @@ Der Reihe nach. Jeder endet lauffähig, mit Tests, neuer Version und aktualisier
 
 ### 7. Verteilung
 
-- [ ] Windows-Installer mit Updates, Mac-App, Server-Image
+- [x] Windows-Installer mit Updates, Server-Image
+- [x] Mac-App: `scripts/mac-app.sh` baut App und Disk-Image für Apple-Chips. Nur für den eigenen Mac signiert, ohne Updates und nicht veröffentlicht
 - [x] Kurzanleitung für Server und Apps
-- [ ] TestFlight vorbereitet, aber nicht hochgeladen
+- [x] TestFlight vorbereitet, aber nicht hochgeladen: [`TESTFLIGHT.md`](TESTFLIGHT.md)
 
 *Fertig, wenn Installation und Update auf einem frischen Windows durchlaufen.*
 
@@ -212,7 +213,8 @@ TestFlight und App Store, kostenpflichtige Dienste, Änderungen an anderen Proje
 ### Prüfen
 
 - Windows wird über GitHub Actions gebaut und getestet. Jeder Pull Request an der Desktop-App legt Bildschirmfotos ab, die vor dem Mergen angesehen werden.
-- iPhone im Simulator ansehen, hell und dunkel.
+- iPhone: Die CI geht die Vorschau mit dem Finger durch und legt Bilder ab, hell und dunkel.
+- `crates/whole` prüft die ganze Strecke: Beleg ohne Netz erfassen, lesen, prüfen, exportieren, erstatten.
 - Was die CI nicht zeigen kann (Windows Hello, Ziehen aus Outlook, Mikrofon), kommt als kurze Liste in `docs/WINDOWS-TEST.md`.
 - Getestet wird mit erzeugten Belegen und einer nachgebauten KI. Mit echter KI nur, wenn ein Zugang in `.env.local` steht.
 
@@ -229,6 +231,8 @@ Nichts davon hält den Start auf.
 - [ ] Einige echte Belege in `testbelege/` legen und mit `cargo run -p groschen-reading --example try -- <Datei>` ausprobieren.
 - [x] Das Server-Image auf GitHub ist öffentlich abrufbar.
 - [ ] `docs/WINDOWS-TEST.md` auf einem echten Windows-PC durchgehen.
+- [ ] `ios/Config/Local.xcconfig` mit Team und Bundle-ID anlegen und die Liste in `docs/TESTFLIGHT.md` auf einem echten iPhone durchgehen. Hochladen nur von Hand.
+- [ ] Entscheiden, ob Installer und Mac-App signiert werden sollen. Das kostet jährlich; ohne warnt Windows bei der Installation.
 - [ ] Eine Musterabrechnung mit Reise von einer Steuerfachkraft ansehen lassen, und die Excel-Datei einmal in echtem Excel öffnen.
 - [ ] Plugin auf der eigenen Plattform installieren und die Verwaltungsseite einmal öffnen. Getestet ist sie bisher nur in einer nachgebauten Umgebung.
 - [ ] Ziel für die nächtliche Sicherung auf der Verwaltungsseite eintragen. Bis dahin wird nichts gesichert.
