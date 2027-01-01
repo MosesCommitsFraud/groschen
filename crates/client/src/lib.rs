@@ -376,6 +376,13 @@ impl Client {
         Ticket::parse(text).map(|t| CodeInfo { company: t.company })
     }
 
+    /// Whether this device belonged to another server than the one of this code. Joining then deletes what is in
+    /// [`State::unsent`]; the person should be asked first.
+    pub fn is_other_server(&self, code: &str) -> bool {
+        let new = Ticket::parse(code);
+        lock(&self.inner).server.as_ref().zip(new).is_some_and(|(s, t)| s.id != t.server.id)
+    }
+
     /// Connects with the server of a code. `name`: the person's, only for the company's code.
     ///
     /// A device that an admin has removed keeps what it has not sent, and sends it when it joins the same server

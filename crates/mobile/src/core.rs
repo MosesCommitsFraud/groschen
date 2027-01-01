@@ -97,6 +97,8 @@ fn load(files: Vec<NewFile>) -> Result<Vec<groschen_client::NewFile>, CoreError>
 pub struct CodeInfo {
     /// The company's code: ask for the person's name. Otherwise it is from another device of the same person.
     pub company: bool,
+    /// It is from another server than before: what that one does not have yet would be deleted.
+    pub other_server: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
@@ -259,7 +261,7 @@ impl Core {
 
     /// None: not one of Groschen's codes, or incomplete.
     pub fn look_at_code(&self, text: &str) -> Option<CodeInfo> {
-        Client::look_at_code(text).map(|c| CodeInfo { company: c.company })
+        Client::look_at_code(text).map(|c| CodeInfo { company: c.company, other_server: self.client.is_other_server(text) })
     }
 
     /// `name`: the person's, only for the company's code.

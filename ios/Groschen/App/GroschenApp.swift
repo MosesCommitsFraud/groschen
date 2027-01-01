@@ -87,7 +87,8 @@ private struct Connected: ViewModifier {
             .onChange(of: phase, initial: true) { _, now in
                 store.core.setActive(active: now != .background)
                 switch now {
-                case .active: store.takeIn()
+                // inactive: open, but under a question of the system
+                case .active, .inactive: store.takeIn()
                 case .background: Background.begin(store)
                 default: break
                 }

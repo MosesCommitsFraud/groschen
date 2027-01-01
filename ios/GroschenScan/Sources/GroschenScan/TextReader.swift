@@ -8,6 +8,8 @@ public struct ReadPage: Sendable, Equatable {
     public var text: String
     /// Contents of QR codes.
     public var codes: [String]
+    /// The iPhone could not look at it, which says nothing about what is there.
+    public var hasFailed = false
 
     public init(text: String = "", codes: [String] = []) {
         (self.text, self.codes) = (text, codes)
@@ -28,21 +30,25 @@ public enum TextReader {
         // print on a very long page would become too small to be read: piece by piece, each line in the piece whose
         // middle part it lies in
         let (step, lap) = (size.width * 2, size.width * 0.3)
-        var pieces: [Piece] = []
+        var pieces: [Piece] = [], hasFailed = false
         var top: CGFloat = 0
         while true {
             let isLast = top + step + lap >= size.height
             let part = CGRect(x: 0, y: top, width: size.width, height: isLast ? size.height - top : step)
             guard let image = top == 0 && isLast ? page : page.cropping(to: part) else { break }
             let (from, to) = (top == 0 ? 0 : top + lap / 2, isLast ? size.height : top + step - lap / 2)
-            pieces += await lines(image).compactMap { p in
+            let found = await lines(image)
+            if found == nil { hasFailed = true }
+            pieces += (found ?? []).compactMap { p in
                 let box = p.box.offsetBy(dx: 0, dy: top)
                 return box.midY >= from && box.midY < to ? Piece(text: p.text, box: box) : nil
             }
             if isLast { break }
             top += step - lap
         }
-        return ReadPage(text: layOut(pieces), codes: codes)
+        var page = ReadPage(text: layOut(pieces), codes: codes)
+        page.hasFailed = hasFailed
+        return page
     }
 
     private static func codes(_ page: CGImage) async -> [String] {
@@ -57,14 +63,23 @@ public enum TextReader {
         return Array(Set(found)).sorted()
     }
 
-    private static func lines(_ image: CGImage) async -> [Piece] {
+    /// nil: it did not work.
+    private static func lines(_ image: CGImage) async -> [Piece]? {
         var request = RecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.recognitionLanguages = [Locale.Language(identifier: "de-DE"), Locale.Language(identifier: "en-US")]
         // numbers and names of shops are no words; correcting them only does harm
         request.usesLanguageCorrection = false
         let size = CGSize(width: image.width, height: image.height)
-        return ((try? await ImageRequestHandler(image).perform(request)) ?? []).compactMap { o in
+        var found = try? await ImageRequestHandler(image).perform(request)
+        if found == nil {
+            // in the background the graphics processor is not to be had
+            for (stage, devices) in request.supportedComputeStageDevices {
+                if let cpu = devices.first(where: { if case .cpu = $0 { true } else { false } }) { request.setComputeDevice(cpu, for: stage) }
+            }
+            found = try? await ImageRequestHandler(image).perform(request)
+        }
+        return found?.compactMap { o in
             o.topCandidates(1).first.map { Piece(text: $0.string, box: o.boundingBox.toImageCoordinates(size, origin: .upperLeft)) }
         }
     }

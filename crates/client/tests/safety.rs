@@ -180,6 +180,9 @@ async fn a_removed_device_keeps_what_only_it_has() {
     a.restart().await;
     let st = a.client.state();
     assert!(st.receipts.is_empty() && !old.exists(), "nothing to be seen any more");
+    let other = TestServer::new().await;
+    assert!(st.unsent.len() == 1 && a.client.is_other_server(&other.ticket().to_text()), "can be said before it is deleted");
+    assert!(!a.client.is_other_server(&s.ticket().to_text()) && !a.client.is_other_server("GR1-"));
     a.client.join(&s.ticket().to_text(), "Anna").await.unwrap();
     s.let_in(&a.client.state().me.id, false);
     a.until(|s| s.standing == Standing::Ready && s.unsent.is_empty()).await;
