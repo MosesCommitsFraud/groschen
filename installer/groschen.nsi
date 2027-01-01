@@ -67,32 +67,41 @@ Var noDesktop
 !macroend
 !define Step "!insertmacro Step"
 
+; One installation at a time. Gives up when another one is at work.
+Var mutex
+!macro TakeMutex
+  System::Call 'kernel32::CreateMutex(p 0, i 1, t "groschen-setup") p .r1 ?e'
+  Pop $0
+  StrCpy $mutex $1
+  ${If} $0 == 183
+    MessageBox MB_OK|MB_ICONEXCLAMATION "Die Installation von ${APP} läuft bereits." /SD IDOK
+    SetErrorLevel 3
+    Abort
+  ${EndIf}
+!macroend
+
 ; The app's own window. Comes back only when that window could not open.
 Function SetupWindow
   InitPluginsDir
   ; only the program, and by its full name: the working directory never becomes the folder NSIS removes at the end
   File "/oname=$PLUGINSDIR\${EXE}" "${STAGE_DIR}\${EXE}"
+  ; the window only waits for the person, and an update of the app must not fail because of that: the silent installer
+  ; it starts takes the mutex itself
+  System::Call 'kernel32::CloseHandle(p $mutex)'
   ExecWait '"$PLUGINSDIR\${EXE}" --setup "$EXEPATH" "$INSTDIR" "${VERSION}"'
   ClearErrors
   ${If} ${FileExists} "$PLUGINSDIR\ui-opened"
     SetErrorLevel 0
     Quit
   ${EndIf}
+  !insertmacro TakeMutex
 FunctionEnd
 
 Function .onInit
   SetShellVarContext current
   ReadEnvStr $progressFile "GROSCHEN_SETUP_PROGRESS"
   ReadEnvStr $noDesktop "GROSCHEN_SETUP_NO_DESKTOP"
-  System::Call 'kernel32::CreateMutex(p 0, i 1, t "groschen-setup") p .r1 ?e'
-  Pop $0
-  ; under the setup window the installer that opened it holds the mutex
-  ${If} $0 == 183
-  ${AndIf} $progressFile == ""
-    MessageBox MB_OK|MB_ICONEXCLAMATION "Die Installation von ${APP} läuft bereits." /SD IDOK
-    SetErrorLevel 3
-    Abort
-  ${EndIf}
+  !insertmacro TakeMutex
   ${GetParameters} $R0
   StrCpy $updated "0"
   ClearErrors
@@ -157,8 +166,12 @@ Section "Install"
   ${Step} "links"
   CreateShortCut "$SMPROGRAMS\${APP}.lnk" "$INSTDIR\${EXE}"
   ${If} $updated == "0"
-  ${AndIf} $noDesktop != "1"
-    CreateShortCut "$DESKTOP\${APP}.lnk" "$INSTDIR\${EXE}"
+    ${If} $noDesktop == "1"
+      ; the tick was taken off in the setup window, which also goes for a shortcut that was there
+      Delete "$DESKTOP\${APP}.lnk"
+    ${Else}
+      CreateShortCut "$DESKTOP\${APP}.lnk" "$INSTDIR\${EXE}"
+    ${EndIf}
   ${EndIf}
 
   WriteRegStr HKCU "${LINK_KEY}" "" "URL:Groschen"

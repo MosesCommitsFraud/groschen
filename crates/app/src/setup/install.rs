@@ -255,6 +255,7 @@ fn run(setup: &Path, dir: &Path, desktop: bool, state: &Mutex<Progress>) -> Resu
         Some(0) if target.metadata().is_ok_and(|m| m.len() == full) => Ok(()),
         Some(0) => Err("Die Installation ist unvollständig. Bitte erneut versuchen.".into()),
         Some(2) => Err(STILL_RUNNING.into()),
+        Some(3) => Err("Groschen wird gerade schon installiert. Bitte kurz warten und erneut versuchen.".into()),
         code => Err(format!("Die Installation wurde nicht abgeschlossen (Code {}).", code.unwrap_or(-1))),
     }
 }

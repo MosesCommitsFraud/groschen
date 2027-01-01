@@ -179,13 +179,18 @@ if ($ui) {
     $window = $ui.MainWindowHandle
     Start-Sleep 2
     Check "picture: update" (Picture "installer-4-update" $window)
-    Check "a second installation beside it gives up" ((Setup $new.FullName @("--updated")) -eq 3)
     Check "Escape closes the window" (Press $window 0x1B { $ui.HasExited })
     Check "installer exits without an error" ($hand.WaitForExit(15000) -and $hand.ExitCode -eq 0)
 }
 # what is still there would be in the way of the update below
 Stop-Setup
 Check "starts nothing" (-not (Running))
+Check "old version stays" ((Installed) -eq "0.0.1")
+
+Step "Install while another installation is at work"
+$mutex = New-Object System.Threading.Mutex($true, "groschen-setup")
+Check "gives up" ((Setup $new.FullName @("--updated")) -eq 3)
+$mutex.Dispose()
 Check "old version stays" ((Installed) -eq "0.0.1")
 
 Step "Start"

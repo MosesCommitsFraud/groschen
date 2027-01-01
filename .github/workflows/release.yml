@@ -8,8 +8,10 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    # not Cargo.toml and Cargo.lock: every pull request changes the version in them
+    # every pull request changes the version in the last two: "changes" looks whether the app has changed
     paths:
+      - Cargo.toml
+      - Cargo.lock
       - crates/app/**
       - crates/client/**
       - crates/export/**
@@ -38,8 +40,57 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # against the last release and not the last push, so that a release that failed is made up for by the next push
+  changes:
+    name: Something new to release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      app: ${{ steps.look.outputs.app }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          app=true
+          last=$(gh release list --limit 100 --json tagName,isDraft --jq '.[] | select(.isDraft | not) | .tagName' | { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sort -V | tail -1)
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ -n "$last" ]; then
+            files=$(git diff --name-only "$last" HEAD)
+            # our own version means nothing
+            packages() { git show "$1:Cargo.lock" | awk '/^name = /{n=$3} /^version = /{if (n !~ /^"groschen/) print n, $3}' | sort; }
+            settings() { git show "$1:Cargo.toml" | grep -v '^version = '; }
+            if ! grep -qE '^(crates/(app|client|export|intake|link|model|samples)/|assets/|installer/|\.github/workflows/release)' <<< "$files" \
+              && [ "$(packages "$last")" = "$(packages HEAD)" ] && [ "$(settings "$last")" = "$(settings HEAD)" ]; then app=false; fi
+          fi
+          echo "since ${last:-the beginning}"
+          echo "app=$app" | tee -a "$GITHUB_OUTPUT"
+
+  # a pull request has this in CI Windows
+  test:
+    name: Tests
+    needs: changes
+    if: github.event_name != 'pull_request' && needs.changes.outputs.app == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+      - run: cargo test --workspace --locked
+
   build:
     name: Build installer
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: windows-latest
     timeout-minutes: 90
     outputs:
@@ -107,7 +158,7 @@ jobs:
 
   publish:
     name: Publish
-    needs: [build, try]
+    needs: [build, try, test]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
