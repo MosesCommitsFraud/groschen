@@ -138,6 +138,9 @@ pub async fn start(config: Config, store: Arc<Store>, reader: Arc<dyn Reader>) -
         }
     }));
     tokio::spawn(endpoint.closed().run_until(reading::run(Arc::downgrade(&server), reader)));
+    if server.config.exchange_rates {
+        tokio::spawn(endpoint.closed().run_until(reading::exchange(Arc::downgrade(&server))));
+    }
     tokio::spawn(endpoint.closed().run_until(backup::nightly(Arc::downgrade(&server))));
     let s = Arc::downgrade(&server);
     tokio::spawn(endpoint.closed().run_until(async move {

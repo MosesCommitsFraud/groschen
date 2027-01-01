@@ -13,7 +13,7 @@ mod snapshot;
 pub use files::ROOM;
 pub use keep::{Purged, kept_until};
 pub use people::CODE_MINUTES;
-pub use queue::{Context, Job};
+pub use queue::{EXCHANGE, Job};
 pub use snapshot::make_valid;
 
 use groschen_link::proto::{DeviceKind, ErrorCode};

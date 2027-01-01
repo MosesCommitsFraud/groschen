@@ -6,7 +6,7 @@ use groschen_link::proto::{DeviceKind, NewDevice};
 use groschen_link::{Link, Ticket, net};
 use groschen_model::{Access, Person, new_id};
 use groschen_server::config::Config;
-use groschen_server::reading::{NoReader, Reader};
+use groschen_server::reading::{Ai, Reader};
 use groschen_server::server::{self, Server};
 use groschen_server::store::Store;
 use iroh::protocol::Router;
@@ -40,7 +40,7 @@ pub struct TestServer {
 
 impl TestServer {
     pub async fn new() -> Self {
-        Self::with(Arc::new(NoReader)).await
+        Self::with(Arc::new(Ai(None))).await
     }
 
     pub async fn with(reader: Arc<dyn Reader>) -> Self {

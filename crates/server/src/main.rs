@@ -4,7 +4,7 @@ use groschen_link::{Link, Ticket, ai, net};
 use groschen_model::{Access, file_id};
 use groschen_server::backup;
 use groschen_server::config::Config;
-use groschen_server::reading::NoReader;
+use groschen_server::reading::Ai;
 use groschen_server::server::{self, log};
 use groschen_server::store::{CODE_MINUTES, Store};
 use serde_json::json;
@@ -33,7 +33,7 @@ groschen-server [--config groschen.toml] <Befehl>
 Person: Name oder Anfang der Kennung aus „people“.
 
 Einstellungen: AI_BASE_URL, AI_MODEL, AI_API_KEY, AI_SCHEMA_IN_PROMPT, AI_CA_CERT, DICTATION_BASE_URL,
-DICTATION_MODEL, DICTATION_API_KEY, RELAY_URL, READING_AT_ONCE, GROSCHEN_DATA, GROSCHEN_ADMIN_TOOLS,
+DICTATION_MODEL, DICTATION_API_KEY, RELAY_URL, READING_AT_ONCE, EXCHANGE_RATES, GROSCHEN_DATA, GROSCHEN_ADMIN_TOOLS,
 BACKUP_KIND (webdav, s3), BACKUP_URL, BACKUP_BUCKET, BACKUP_REGION, BACKUP_FOLDER, BACKUP_USER, BACKUP_SECRET";
 
 /// Two servers on the same data would answer with the same identity and lose devices to each other.
@@ -179,7 +179,8 @@ async fn run(command: &str, args: &[String], config: Config) -> Result<()> {
     match command {
         "serve" => {
             let Some(_lock) = lock(&config.data)? else { bail!("ein anderer Server benutzt {} schon", config.data.display()) };
-            let (router, _server) = server::start(config, store, Arc::new(NoReader)).await?;
+            let reader = Arc::new(Ai(config.has_ai().then(|| config.ai.clone())));
+            let (router, _server) = server::start(config, store, reader).await?;
             log(format_args!("ready, id {}", router.endpoint().id()));
             stop_signal().await;
             log(format_args!("stopping"));

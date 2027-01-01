@@ -35,6 +35,9 @@ relay_url = ""
 # Belege, die die KI gleichzeitig liest. [READING_AT_ONCE]
 reading_at_once = 1
 
+# Wechselkurse der Europäischen Zentralbank, einmal am Tag. false = der Betrag in Euro wird von Hand eingetragen. [EXCHANGE_RATES]
+exchange_rates = true
+
 # false blendet die Verwaltungsseite aus. [GROSCHEN_ADMIN_TOOLS]
 admin_tools = true
 

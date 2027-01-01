@@ -20,6 +20,8 @@ pub struct Config {
     pub admin_tools: bool,
     /// Receipts the AI reads at the same time.
     pub reading_at_once: usize,
+    /// Whether to fetch the exchange rates of the European Central Bank once a day.
+    pub exchange_rates: bool,
     /// Where to back up, unless the administration page says otherwise.
     pub backup: Option<Target>,
 }
@@ -39,6 +41,7 @@ struct File {
     relay_url: String,
     admin_tools: Option<bool>,
     reading_at_once: Option<usize>,
+    exchange_rates: Option<bool>,
     backup: Option<Target>,
 }
 
@@ -105,6 +108,7 @@ impl Config {
             reach,
             relay,
             admin_tools: env("GROSCHEN_ADMIN_TOOLS").map(|v| switch("GROSCHEN_ADMIN_TOOLS", &v)).transpose()?.or(f.admin_tools).unwrap_or(true),
+            exchange_rates: env("EXCHANGE_RATES").map(|v| switch("EXCHANGE_RATES", &v)).transpose()?.or(f.exchange_rates).unwrap_or(true),
             reading_at_once: env("READING_AT_ONCE")
                 .map(|v| v.parse().with_context(|| format!("READING_AT_ONCE muss eine Zahl sein, nicht „{v}“")))
                 .transpose()?
