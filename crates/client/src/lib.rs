@@ -9,10 +9,10 @@ mod disk;
 mod sync;
 
 use disk::Disk;
-use groschen_link::proto::{Admin, Device, LogEntry, Me, NewDevice, PersonDevices, files_of};
+use groschen_link::proto::{Account, Admin, AiState, Device, LogEntry, Me, NewDevice, PersonDevices, Stored, files_of};
 use groschen_link::{Address, Link, LinkError, Ticket, net};
 use groschen_model::rules::{self, Refusal};
-use groschen_model::{Access, Action, Actor, Change, FileRef, Lists, NewReceipt, Op, Page, Person, Rate, Receipt, Trip, file_id, new_id};
+use groschen_model::{Access, Action, Actor, Change, FileRef, Item, Lists, NewReceipt, Op, Page, Person, Rate, Receipt, Trip, file_id, new_id};
 use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;
 use std::path::{Path, PathBuf};
@@ -64,6 +64,8 @@ pub trait Secrets: Send + Sync {
 }
 
 const DEVICE_KEY: &str = "device-key";
+/// The key for the worst case, on the device that had it made.
+const RECOVERY_KEY: &str = "recovery-key";
 
 /// Where this device stands with its server.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -81,6 +83,10 @@ pub enum Standing {
 #[derive(Debug, Clone, Default)]
 pub struct State {
     pub standing: Standing,
+    /// There never was a server, or the device has left it: everything is kept here and sent once there is one.
+    pub alone: bool,
+    /// When the last exchange worked, since the start.
+    pub synced: Option<i64>,
     /// Whether the last exchange with the server worked.
     pub online: bool,
     /// An exchange is going on.
@@ -98,6 +104,8 @@ pub struct State {
     pub people: Vec<Person>,
     pub lists: Lists,
     pub rates: Vec<Rate>,
+    /// Ids of the categories made here that the server does not have yet.
+    pub own_categories: BTreeSet<String>,
     /// Receipts and trips with changes the server does not have yet.
     pub unsent: BTreeSet<String>,
     /// What the server did not accept. The change is gone; the person should know.
@@ -185,6 +193,9 @@ struct Inner {
     orphans: BTreeSet<String>,
     online: bool,
     syncing: bool,
+    synced: Option<i64>,
+    /// Categories made here that the server does not have yet.
+    own_categories: Vec<Item>,
 }
 
 pub struct Client {
@@ -536,6 +547,124 @@ impl Client {
         Ok(())
     }
 
+    /// What the server keeps for this person.
+    pub async fn account(self: &Arc<Self>) -> Result<Account, ClientError> {
+        if self.demo {
+            return Ok(demo::account(&self.state()));
+        }
+        self.ask(|l| async move { l.account().await }).await
+    }
+
+    /// The recovery key, if it was made on this device.
+    pub fn recovery_key(&self) -> Option<String> {
+        self.config.secrets.read(RECOVERY_KEY).and_then(|k| String::from_utf8(k).ok())
+    }
+
+    /// Makes a new one; the old one is then worth nothing.
+    pub async fn new_recovery_key(self: &Arc<Self>) -> Result<String, ClientError> {
+        let key = if self.demo { demo::ticket(false) } else { self.ask(|l| async move { l.new_recovery_key().await }).await? };
+        // where it cannot be stored, it is still shown this once
+        self.config.secrets.write(RECOVERY_KEY, Some(key.as_bytes()));
+        Ok(key)
+    }
+
+    /// Deletes what the server may delete of this person, and everything here. All devices are removed.
+    pub async fn delete_all(self: &Arc<Self>) -> Result<(), ClientError> {
+        if !self.demo {
+            self.ask(|l| async move { l.delete_all().await }).await?;
+        }
+        self.leave().await
+    }
+
+    pub async fn ai_state(self: &Arc<Self>) -> Result<AiState, ClientError> {
+        if self.demo {
+            return Ok(demo::ai(&self.state()));
+        }
+        self.ask(|l| async move { l.ai().await }).await
+    }
+
+    /// Whether the AI reads one's own receipts.
+    pub async fn set_ai(self: &Arc<Self>, on: bool) -> Result<(), ClientError> {
+        if self.demo {
+            lock(&self.inner).me.ai = on;
+            self.redraw();
+            return Ok(());
+        }
+        self.ask(move |l| async move { l.set_ai(on).await }).await?;
+        self.wake.notify_one();
+        Ok(())
+    }
+
+    /// Whether data goes directly or over a relay; None without a connection.
+    pub async fn is_direct(&self) -> Option<bool> {
+        let l = self.link.lock().await.clone()?;
+        l.is_direct().await
+    }
+
+    /// A new category. Offered at once, and for everybody as soon as the server has it.
+    pub fn add_category(&self, name: &str, icon: &str) -> Result<String, ClientError> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err(ClientError::Message("Die Kategorie braucht einen Namen.".into()));
+        }
+        let item = Item { id: new_id(), name: name.into(), icon: icon.into(), retired: false };
+        let id = item.id.clone();
+        self.change_own(|own| own.push(item))?;
+        self.wake.notify_one();
+        Ok(id)
+    }
+
+    /// Changes one that is there. Those the server has are changed for everybody, which only an admin may do.
+    pub async fn change_category(self: &Arc<Self>, new: Item) -> Result<(), ClientError> {
+        if new.name.trim().is_empty() {
+            return Err(ClientError::Message("Die Kategorie braucht einen Namen.".into()));
+        }
+        if lock(&self.inner).own_categories.iter().any(|c| c.id == new.id) {
+            return self.change_own(|own| own.iter_mut().filter(|c| c.id == new.id).for_each(|c| *c = new.clone()));
+        }
+        let mut lists = self.state().lists.clone();
+        lists.categories.iter_mut().filter(|c| c.id == new.id).for_each(|c| *c = new.clone());
+        if self.demo {
+            lock(&self.inner).lists = lists;
+            self.redraw();
+            return Ok(());
+        }
+        self.admin(Admin::PutLists { lists }).await
+    }
+
+    fn change_own(&self, f: impl FnOnce(&mut Vec<Item>)) -> Result<(), ClientError> {
+        {
+            let mut i = lock(&self.inner);
+            let mut own = i.own_categories.clone();
+            f(&mut own);
+            lock(&self.disk).set_json("own_categories", &own).map_err(broken)?;
+            i.own_categories = own;
+        }
+        self.redraw();
+        Ok(())
+    }
+
+    /// What the files here take, and how much of that can be fetched again.
+    pub fn room(&self) -> (Stored, Stored) {
+        let keep = self.only_here();
+        let (mut all, free) = lock(&self.disk).room(&keep).unwrap_or_default();
+        all.receipts = self.state().receipts.len() as u64;
+        (all, if self.demo { Stored::default() } else { free })
+    }
+
+    /// Removes the files the server has as well. They are fetched again when they are opened.
+    pub fn free_room(&self) -> Result<(), ClientError> {
+        if self.demo {
+            return Ok(());
+        }
+        let keep = self.only_here();
+        lock(&self.disk).empty(&keep).map_err(broken)
+    }
+
+    fn only_here(&self) -> BTreeSet<String> {
+        sync::only_here(&lock(&self.inner))
+    }
+
     /// The code to give to new colleagues.
     pub async fn company_code(self: &Arc<Self>) -> Result<String, ClientError> {
         if self.demo {
@@ -568,6 +697,13 @@ struct Shown {
     receipts: BTreeMap<String, Receipt>,
     trips: BTreeMap<String, Trip>,
     unsent: BTreeSet<String>,
+}
+
+/// Until the server has sent its own, those it starts with; and what was added here.
+fn lists(i: &Inner) -> Lists {
+    let mut l = if i.lists.categories.is_empty() { Lists { categories: Lists::preset().categories, ..i.lists.clone() } } else { i.lists.clone() };
+    l.add_categories(&i.own_categories);
+    l
 }
 
 fn apply(i: &Inner, s: &mut Shown, op: &Op) -> Result<(), Refusal> {
@@ -606,19 +742,21 @@ fn try_out(i: &Inner, s: &Shown, op: &Op) -> Result<(), Refusal> {
 
 fn shown(i: &Inner) -> State {
     let mut s = shown_all(i);
-    let me = i.me.person.clone();
-    if me.is_none() {
+    let (me, alone) = (i.me.person.clone(), i.server.is_none());
+    if me.is_none() && !alone {
         // what a removed device has not sent is kept, but not for everybody to see
         (s.receipts, s.trips) = Default::default();
     }
     State {
         standing: match me.as_ref().map(|p| p.access) {
-            _ if i.server.is_none() => Standing::New,
+            _ if alone => Standing::New,
             None => Standing::New,
             Some(Access::Waiting) => Standing::Waiting,
             Some(Access::Blocked) => Standing::Blocked,
             Some(Access::Active) => Standing::Ready,
         },
+        alone,
+        synced: i.synced,
         online: i.online,
         syncing: i.syncing,
         company: i.me.company.clone(),
@@ -633,8 +771,9 @@ fn shown(i: &Inner) -> State {
             .collect(),
         trips: s.trips.into_values().filter(|t| t.deleted.is_none()).collect(),
         people: i.people.values().cloned().collect(),
-        lists: i.lists.clone(),
-        rates: i.rates.clone(),
+        lists: lists(i),
+        own_categories: i.own_categories.iter().map(|c| c.id.clone()).collect(),
+        rates: if i.rates.is_empty() { groschen_model::rates::preset() } else { i.rates.clone() },
         unsent: s.unsent,
         failures: i.failures.clone(),
         all: i.all && me.as_ref().is_some_and(|p| p.admin),

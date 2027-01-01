@@ -106,7 +106,7 @@ In den Einstellungen des ersten Geräts ein weiteres hinzufügen und den QR-Code
 
 ## Gerät verloren
 
-Ein Admin entfernt es unter „Personen“, oder man selbst in den Einstellungen eines anderen eigenen Geräts. Meldet sich die Person mit einem neuen Gerät über den Firmencode an, ordnet der Admin es der vorhandenen Person zu („Ist schon dabei“).
+Ein Admin entfernt es unter „Personen“, oder man selbst in den Einstellungen eines anderen eigenen Geräts. Meldet sich die Person mit einem neuen Gerät über den Firmencode an, ordnet der Admin es der vorhandenen Person zu („Ist schon dabei“). Wer auf dem iPhone einen Wiederherstellungsschlüssel erstellt hat (Einstellungen, „Geräte“), fügt ihn statt eines Codes ein und braucht keinen Admin.
 
 ## Wer sieht was
 

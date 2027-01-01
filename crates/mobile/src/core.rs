@@ -1,9 +1,9 @@
 //! The object behind the app.
 
 use crate::edit::{self, FieldText, TaxEntry};
-use crate::view::{self, Choices, Field, Home, Overview, Query, ReceiptInfo};
-use groschen_client::link::proto::{DeviceKind, NewDevice};
-use groschen_client::model::{Action, NewReceipt, format, overview};
+use crate::view::{self, CalendarMonth, Category, Choices, Field, Home, Overview, Query, ReceiptInfo};
+use groschen_client::link::proto::{Admin, DeviceKind, NewDevice};
+use groschen_client::model::{Action, Item, NewReceipt, format, overview};
 use groschen_client::{Client, ClientError, Config, Standing};
 use std::sync::Arc;
 
@@ -119,6 +119,50 @@ pub struct DeviceInfo {
     pub this: bool,
 }
 
+/// Receipts and their files, at the server or here.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct Stored {
+    pub receipts: u64,
+    pub files: u64,
+    /// "2,4 MB"
+    pub size: String,
+    pub bytes: u64,
+}
+
+impl From<groschen_client::link::proto::Stored> for Stored {
+    fn from(s: groschen_client::link::proto::Stored) -> Self {
+        Self { receipts: s.receipts, files: s.files, size: format::size(s.bytes), bytes: s.bytes }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct AccountInfo {
+    /// When the recovery key was made, in seconds since 1970.
+    pub recovery: Option<i64>,
+    pub own: Stored,
+    /// Of everybody, for admins.
+    pub all: Option<Stored>,
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct AiInfo {
+    pub there: bool,
+    pub on: bool,
+    pub model: String,
+    /// What an admin can choose from; empty for everybody else.
+    pub models: Vec<String>,
+    /// Why it does not answer; empty = it does.
+    pub problem: String,
+}
+
+/// What is on this device.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct Room {
+    pub all: Stored,
+    /// Can be removed here, because the server has it as well.
+    pub free: Stored,
+}
+
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct HistoryLine {
     pub at: i64,
@@ -171,6 +215,27 @@ impl Core {
     /// What can be picked for the fields of a receipt.
     pub fn choices(&self) -> Choices {
         view::choices(&self.client.state())
+    }
+
+    /// The month this day ("2027-01-13") is in. None: that is no day.
+    pub fn calendar(&self, day: &str) -> Option<CalendarMonth> {
+        Some(view::calendar(&self.client.state(), day.parse().ok()?))
+    }
+
+    /// All of them, those no longer offered included.
+    pub fn categories(&self) -> Vec<Category> {
+        view::categories(&self.client.state())
+    }
+
+    /// Returns its id. `icon`: the name of a Phosphor icon.
+    pub fn add_category(&self, name: &str, icon: &str) -> Result<String, CoreError> {
+        Ok(self.client.add_category(name, icon)?)
+    }
+
+    /// For everybody; only an admin may do that, or whoever has just made it.
+    pub async fn change_category(&self, category: Category) -> Result<(), CoreError> {
+        let Category { id, name, icon, retired, .. } = category;
+        Ok(self.client.change_category(Item { id, name: name.trim().into(), icon, retired }).await?)
     }
 
     // ---- changing things: visible at once, sent as soon as there is a way
@@ -310,6 +375,54 @@ impl Core {
             DeviceInfo { id: d.id, name: d.name, is_phone, seen: d.seen, this: if demo { is_phone } else { d.this } }
         };
         Ok(self.client.devices().await?.into_iter().map(info).collect())
+    }
+
+    pub async fn account(&self) -> Result<AccountInfo, CoreError> {
+        let a = self.client.account().await?;
+        Ok(AccountInfo { recovery: a.recovery, own: a.own.into(), all: a.all.map(Into::into) })
+    }
+
+    /// The recovery key, if it was made on this device.
+    pub fn recovery_key(&self) -> Option<String> {
+        self.client.recovery_key()
+    }
+
+    /// The one before is then worth nothing.
+    pub async fn new_recovery_key(&self) -> Result<String, CoreError> {
+        Ok(self.client.new_recovery_key().await?)
+    }
+
+    /// Deletes everything that does not have to be kept, at the server and here, and removes all devices.
+    pub async fn delete_all(&self) -> Result<(), CoreError> {
+        Ok(self.client.delete_all().await?)
+    }
+
+    pub async fn ai(&self) -> Result<AiInfo, CoreError> {
+        let a = self.client.ai_state().await?;
+        Ok(AiInfo { there: a.there, on: a.on, model: a.model, models: a.models, problem: a.problem })
+    }
+
+    pub async fn set_ai(&self, on: bool) -> Result<(), CoreError> {
+        Ok(self.client.set_ai(on).await?)
+    }
+
+    /// For everybody; only for admins.
+    pub async fn set_model(&self, model: String) -> Result<(), CoreError> {
+        Ok(self.client.admin(Admin::SetModel { model }).await?)
+    }
+
+    pub fn room(&self) -> Room {
+        let (all, free) = self.client.room();
+        Room { all: all.into(), free: free.into() }
+    }
+
+    pub fn free_room(&self) -> Result<(), CoreError> {
+        Ok(self.client.free_room()?)
+    }
+
+    /// Whether data goes directly to the server or over a relay; None without a connection.
+    pub async fn is_direct(&self) -> Option<bool> {
+        self.client.is_direct().await
     }
 
     pub async fn remove_device(&self, id: String) -> Result<(), CoreError> {

@@ -45,10 +45,10 @@ receipt,travel,invoice,reimbursement,scanner,business trip,per diem,self-hosted,
 
 ## Description (4000)
 
-2146 characters.
+2180 characters.
 
 ```text
-Groschen is an expense app for companies that keep their receipts on a server of their own. Your company runs this server itself. Without it you cannot submit anything. You can still look around: “Ansehen ohne Server” (look without a server) on the first page shows the app with made-up receipts.
+Groschen is an expense app for companies that keep their receipts on a server of their own. Your company runs this server itself. Without it you can collect your expenses on the iPhone, and they are sent as soon as it is paired. “Vorschau mit Beispielen” (preview with samples) in the settings shows the app with made-up receipts.
 
 The app is in German only. It is made for companies in Germany, with German per diem rates and tax.
 
@@ -95,11 +95,11 @@ NO LOGIN
 There is no account and no sign-in. A device is paired once with a code from the company, and an admin of that company approves it. We do not run a server for users, so there is no demo account or code we could give you.
 
 SEEING EVERYTHING WITHOUT A SERVER
-1. Start the app. On the first page tap "Ansehen ohne Server" (the third button).
-2. The overview "Ausgaben" opens with made-up receipts of a made-up person. In this mode the app talks to no server.
+1. Start the app. In the bar at the bottom tap the gear icon and switch on "Vorschau mit Beispielen".
+2. The first icon in the bar now shows made-up receipts of a made-up person. In this mode the app talks to no server.
 3. Tap a receipt to see its pages and values. All values can be changed.
-4. The plus button at the bottom right offers "Foto" (camera with automatic capture), "Datei", "Diktat" and "Ohne Beleg" (entry by hand). A receipt added in this mode stays at "Wird gelesen", because no server reads it. Open it and enter the amount, the date and what it was by hand. "Diktat" records and then returns a fixed sample sentence.
-5. Suitcase icon at the top: trips with the meal allowance. Gear icon: settings. "Vorschau beenden" there ends this mode.
+4. The plus in the middle of the bar is for a new expense: type an amount, or tap "Scannen" (camera with automatic capture). The microphone at the top is for dictation, "Datei" is in the menu beside it. A receipt added in this mode stays at "Wird gelesen", because no server reads it. Open it and enter the amount, the date and what it was by hand. "Diktat" records and then returns a fixed sample sentence.
+5. Calendar icon: what was spent on which day. Suitcase icon: trips with the meal allowance. The switch in the settings ends this mode. Without it the app is empty and can be used on its own.
 6. Share extension: share a picture or PDF from Photos, Files or Mail and choose Groschen. The file waits on the device until the app is paired. It does not show up in the preview.
 
 WHERE DATA GOES
@@ -135,6 +135,6 @@ These are suggestions. You make these declarations to Apple, so read them first 
 
 ## What is still missing before submitting
 
-- Screenshots. Best taken from “Ansehen ohne Server”, where only made-up receipts are shown. `ios/walk.py "iPhone 18 Pro" <folder>` saves some. English uses the German ones if it has none of its own.
+- Screenshots. Best taken with “Vorschau mit Beispielen” switched on, where only made-up receipts are shown. `ios/walk.py "iPhone 18 Pro" <folder>` saves some. English uses the German ones if it has none of its own.
 - An uploaded build, see [`TESTFLIGHT.md`](TESTFLIGHT.md).
 - If Apple wants access in spite of the notes, a reachable server with a company code is needed for the time of the review. The code then only goes into App Store Connect, never into this repo.

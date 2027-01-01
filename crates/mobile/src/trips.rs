@@ -198,7 +198,7 @@ pub fn rows(s: &State) -> Vec<TripRow> {
             refund: euro(a.refund),
             status: t.status,
             status_label: t.status.label().into(),
-            unsent: s.unsent.contains(&t.id),
+            unsent: !s.alone && s.unsent.contains(&t.id),
         })
         .collect()
 }
@@ -235,7 +235,7 @@ fn info(s: &State, trip: &Trip) -> TripInfo {
         closed: trip.status.is_closed(),
         status: trip.status,
         status_label: trip.status.label().into(),
-        unsent: s.unsent.contains(&trip.id),
+        unsent: !s.alone && s.unsent.contains(&trip.id),
         question: trip.question.clone(),
         answer: trip.answer.clone(),
         period: period(trip, today),
@@ -303,6 +303,6 @@ impl Core {
 
     /// Everything there is a rate for, Germany first.
     pub fn places(&self) -> Vec<Choice> {
-        rates::places(&self.client.state().rates, chrono::Local::now().date_naive()).into_iter().map(|p| Choice { id: p.id, name: p.name }).collect()
+        rates::places(&self.client.state().rates, chrono::Local::now().date_naive()).into_iter().map(|p| Choice { id: p.id, name: p.name, icon: String::new() }).collect()
     }
 }

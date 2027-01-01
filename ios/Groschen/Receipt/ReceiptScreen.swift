@@ -33,7 +33,7 @@ struct ReceiptScreen: View {
                     ToolbarItem(placement: .topBarTrailing) {
                         // more for this receipt: another page, a file, or something said
                         Menu("Ergänzen", glyph: .plus) {
-                            ForEach([CaptureKind.photo, .file, .dictation]) { kind in
+                            ForEach(CaptureKind.allCases.filter { $0 != .dictation || store.home.dictation }) { kind in
                                 Button(kind.label, glyph: kind.glyph) { capture.start(kind, for: id) }
                             }
                         }

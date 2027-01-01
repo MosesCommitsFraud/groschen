@@ -21,9 +21,10 @@ struct ReceiptValues: View {
     let change: (ReceiptStep) -> Void
 
     var body: some View {
-        let choices = store.choices, needsGuests = receipt.field(.category).raw == "bewirtung"
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 0) {
+        let needsGuests = receipt.field(.category).raw == "bewirtung", isOpen = !receipt.closed
+        VStack(alignment: .leading, spacing: 14) {
+            Panel(isOn: isOpen) {
+                row(.what, .text(.what))
                 row(.merchant, .text(.merchant))
                 row(.date, .date, isRequired: true)
                 row(.category, .category)
@@ -31,12 +32,13 @@ struct ReceiptValues: View {
                 row(.occasion, .text(.occasion))
                 row(.payment, .payment)
             }
-            VStack(alignment: .leading, spacing: 0) {
+            Panel(isOn: isOpen) {
                 row(.trip, .trip)
                 row(.project, .project)
-                if !choices.costCenters.isEmpty || !receipt.field(.costCenter).raw.isEmpty { row(.costCenter, .costCenter) }
+                // for whoever checks it; here only if something is odd about it
+                if !receipt.field(.costCenter).doubt.isEmpty { row(.costCenter, .costCenter) }
             }
-            VStack(alignment: .leading, spacing: 0) {
+            Panel(isOn: isOpen) {
                 row(taxes, .taxes)
                 row(.tip, .amount(.tip))
                 row(.currency, .currency)
@@ -55,7 +57,7 @@ struct ReceiptValues: View {
 
     private func row(_ field: FieldInfo, _ step: ReceiptStep, isRequired: Bool = false) -> some View {
         let isOpen = !receipt.closed, isMissing = isRequired && field.raw.isEmpty && receipt.coin != .reading
-        return ValueRow(label: field.field == .project ? "Projekt" : field.label, text: field.text, prompt: isMissing ? "Fehlt noch" : "Leer", isNeeded: isOpen && (isMissing || !field.doubt.isEmpty),
+        return ValueRow(label: field.field == .project ? "Projekt" : field.label, text: field.text, prompt: isMissing ? "Fehlt noch" : "Hinzufügen", isNeeded: isOpen && (isMissing || !field.doubt.isEmpty),
                         action: isOpen ? { change(step) } : nil)
     }
 
@@ -88,7 +90,7 @@ struct ReceiptStepSheet: View {
         case .trip:
             ChoiceStep(title: "Reise", choices: with(.trip, choices.trips), current: receipt.field(.trip).raw, glyph: { $0.isEmpty ? .close : .suitcase }) { save(.trip, $0) }
         case .project:
-            PickerSheet(title: "Kunde oder Projekt", choices: choices.projects.map { Choice(id: $0.name, name: $0.name) }, current: receipt.field(.project).text, allowsNew: true, none: "Keine Angabe") { save(.project, $0) }
+            PickerSheet(title: "Kunde oder Projekt", choices: choices.projects.map { Choice(id: $0.name, name: $0.name, icon: "") }, current: receipt.field(.project).text, allowsNew: true, none: "Keine Angabe") { save(.project, $0) }
         case .costCenter:
             PickerSheet(title: "Kostenstelle", choices: with(.costCenter, choices.costCenters), current: receipt.field(.costCenter).raw, none: "Keine Angabe") { save(.costCenter, $0) }
         case .currency:
@@ -106,7 +108,7 @@ struct ReceiptStepSheet: View {
     private func with(_ f: Field, _ choices: [Choice]) -> [Choice] {
         let field = receipt.field(f)
         guard !field.raw.isEmpty, !choices.contains(where: { $0.id == field.raw }) else { return choices }
-        return [Choice(id: field.raw, name: field.text.isEmpty ? "Unbekannt" : field.text)] + choices
+        return [Choice(id: field.raw, name: field.text.isEmpty ? "Unbekannt" : field.text, icon: receipt.icon)] + choices
     }
 
     private static func payment(_ id: String) -> Glyph {

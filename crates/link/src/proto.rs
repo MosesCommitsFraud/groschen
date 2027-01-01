@@ -1,6 +1,6 @@
 //! The messages between device and server: CBOR, each with its length in front. Every request has its own stream.
 
-use groschen_model::{Access, FileRef, Lists, LogLine, Op, Outcome, Person, Rate, Receipt, Trip};
+use groschen_model::{Access, FileRef, Item, Lists, LogLine, Op, Outcome, Person, Rate, Receipt, Trip};
 use iroh::endpoint::{RecvStream, SendStream};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
@@ -61,6 +61,18 @@ pub enum Request {
     Log { id: String },
     /// Turns a recording (WAV) into text.
     Transcribe { #[serde(with = "serde_bytes")] audio: Vec<u8>, language: Option<String> },
+    /// What the server keeps for this person.
+    Account,
+    /// A new key with which the person gets back in when all devices are lost. The one before no longer works.
+    NewRecoveryKey,
+    /// Deletes everything of this person that does not have to be kept, and removes all of their devices.
+    DeleteAll,
+    /// How the AI is doing, and whether this person uses it.
+    Ai,
+    /// Whether the AI reads this person's receipts.
+    SetAi { on: bool },
+    /// New categories for everybody. Those whose id is there already stay as they are.
+    AddCategories { categories: Vec<Item> },
     Admin(Admin),
 }
 
@@ -80,6 +92,8 @@ pub enum Admin {
     PutLists { lists: Lists },
     /// The company's code as [`crate::Ticket`] text.
     CompanyCode,
+    /// The model that reads the receipts of everybody. Empty = the one from the settings of the server.
+    SetModel { model: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -112,7 +126,43 @@ pub enum Reply {
     Log(Vec<LogEntry>),
     Text { text: String },
     People(Vec<PersonDevices>),
+    Account(Account),
+    Ai(AiState),
     Error { code: ErrorCode, text: String },
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Account {
+    /// When the recovery key was made; None = there is none.
+    pub recovery: Option<i64>,
+    pub own: Stored,
+    /// Of everybody, for admins.
+    pub all: Option<Stored>,
+}
+
+/// Receipts at the server, without deleted ones, and their files.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Stored {
+    pub receipts: u64,
+    pub files: u64,
+    pub bytes: u64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AiState {
+    /// The server has one.
+    pub there: bool,
+    /// This person uses it.
+    pub on: bool,
+    /// The model that is used.
+    pub model: String,
+    /// What can be chosen, for admins.
+    pub models: Vec<String>,
+    /// Why it does not answer; empty = it does.
+    pub problem: String,
 }
 
 /// What the server makes of this device.
@@ -222,6 +272,12 @@ impl Request {
             Self::GetPiece { .. } => "get-piece",
             Self::Log { .. } => "log",
             Self::Transcribe { .. } => "transcribe",
+            Self::Account => "account",
+            Self::NewRecoveryKey => "new-recovery-key",
+            Self::DeleteAll => "delete-all",
+            Self::Ai => "ai",
+            Self::SetAi { .. } => "set-ai",
+            Self::AddCategories { .. } => "add-categories",
             Self::Admin(a) => match a {
                 Admin::People => "people",
                 Admin::Accept { .. } => "accept",
@@ -231,6 +287,7 @@ impl Request {
                 Admin::RemoveDevice { .. } => "remove-any-device",
                 Admin::PutLists { .. } => "put-lists",
                 Admin::CompanyCode => "company-code",
+                Admin::SetModel { .. } => "set-model",
             },
         }
     }

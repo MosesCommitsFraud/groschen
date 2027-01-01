@@ -108,7 +108,7 @@ In the settings of the first device, add another one and scan the QR code there 
 
 ## Lost device
 
-An admin removes it under “Personen”, or you do it yourself in the settings of another device of yours. If the person signs in with a new device using the company code, the admin assigns it to the existing person (“Ist schon dabei”).
+An admin removes it under “Personen”, or you do it yourself in the settings of another device of yours. If the person signs in with a new device using the company code, the admin assigns it to the existing person (“Ist schon dabei”). Whoever has made a recovery key on the iPhone (settings, “Geräte”) pastes it instead of a code and needs no admin.
 
 ## Who sees what
 

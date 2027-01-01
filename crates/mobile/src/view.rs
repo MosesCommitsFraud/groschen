@@ -3,7 +3,9 @@
 use crate::edit::payment_id;
 use groschen_client::State;
 use groschen_client::model::overview::{self, Filter, GroupBy, Sum};
-use groschen_client::model::{HintKind, Item, Receipt, format};
+use groschen_client::model::{HintKind, Receipt, format};
+use chrono::{Datelike, NaiveDate};
+use std::collections::BTreeMap;
 
 pub type Field = groschen_client::model::Field;
 pub type Payment = groschen_client::model::Payment;
@@ -70,6 +72,11 @@ pub enum Field {
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct Home {
     pub standing: Standing,
+    /// No server yet: everything stays on this device until there is one.
+    pub alone: bool,
+    /// Seconds since 1970, of the last exchange since the start.
+    pub synced: Option<i64>,
+    pub admin: bool,
     pub online: bool,
     pub syncing: bool,
     pub name: String,
@@ -86,6 +93,11 @@ pub struct Home {
     pub to_fill: Vec<String>,
     /// What the person still gets back, of everything.
     pub open: String,
+    /// Everything there is, and that of this month.
+    pub total: Total,
+    pub month: Total,
+    /// "Januar"
+    pub month_name: String,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
@@ -161,6 +173,8 @@ pub struct ReceiptRow {
     pub problem: String,
     /// Id of its category; empty = none.
     pub category: String,
+    /// Name of the Phosphor icon that stands for it.
+    pub icon: String,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
@@ -213,6 +227,8 @@ pub struct ReceiptInfo {
     pub closed: bool,
     pub status: Status,
     pub status_label: String,
+    /// Name of the Phosphor icon that stands for its category.
+    pub icon: String,
     pub unsent: bool,
     pub problem: String,
     pub question: String,
@@ -234,6 +250,8 @@ pub struct ReceiptInfo {
 pub struct Choice {
     pub id: String,
     pub name: String,
+    /// Name of a Phosphor icon; only categories have one.
+    pub icon: String,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
@@ -256,8 +274,12 @@ pub fn home(s: &State, demo: bool) -> Home {
     questions.sort();
     let mut to_fill: Vec<_> = own(s).filter(|r| r.is_to_fill()).collect();
     to_fill.sort_by_key(|r| (std::cmp::Reverse(r.created), &r.id));
+    let today = today();
     Home {
         standing: s.standing,
+        alone: s.alone,
+        synced: s.synced,
+        admin: s.me.admin,
         online: s.online,
         syncing: s.syncing,
         name: s.me.name.clone(),
@@ -270,7 +292,91 @@ pub fn home(s: &State, demo: bool) -> Home {
         questions,
         to_fill: to_fill.into_iter().map(|r| r.id.clone()).collect(),
         open: format::money(overview::sum(own(s)).open, "EUR"),
+        total: total(&overview::sum(own(s))),
+        month: total(&overview::sum(own(s).filter(|r| same_month(overview::day_of(r), today)))),
+        month_name: format::month(today).split(' ').next().unwrap_or("").into(),
     }
+}
+
+fn same_month(a: NaiveDate, b: NaiveDate) -> bool {
+    (a.year(), a.month()) == (b.year(), b.month())
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct CalendarDay {
+    /// "2027-01-13"
+    pub date: String,
+    /// Whole euros, without the sign: there is little room. Empty while no amount is known.
+    pub euro: String,
+    /// "Mi, 13. Januar"
+    pub name: String,
+    pub total: Total,
+    /// One of its receipts waits for the person.
+    pub attention: bool,
+}
+
+/// What was spent on one kind of thing.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct Share {
+    pub id: String,
+    pub name: String,
+    pub icon: String,
+    pub total: Total,
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct CalendarMonth {
+    /// "Januar 2027"
+    pub name: String,
+    pub total: Total,
+    /// Only those on which something was spent.
+    pub days: Vec<CalendarDay>,
+    /// The largest first.
+    pub categories: Vec<Share>,
+}
+
+/// `day`: any one of the month.
+pub fn calendar(s: &State, day: NaiveDate) -> CalendarMonth {
+    let list: Vec<&Receipt> = own(s).filter(|r| same_month(overview::day_of(r), day)).collect();
+    let mut days = BTreeMap::<NaiveDate, Vec<&Receipt>>::new();
+    for r in &list {
+        days.entry(overview::day_of(r)).or_default().push(r);
+    }
+    let groups = overview::group(&list, GroupBy::Category, &s.lists, &s.trips, |_| String::new());
+    CalendarMonth {
+        name: format::month(day),
+        total: total(&overview::sum(list.iter().copied())),
+        days: days
+            .into_iter()
+            .map(|(d, l)| {
+                let sum = overview::sum(l.iter().copied());
+                CalendarDay {
+                    date: d.to_string(),
+                    euro: if sum.unknown == sum.count { String::new() } else { format::money((sum.euro + 50).div_euclid(100) * 100, "EUR").split(',').next().unwrap_or("").into() },
+                    name: format::day(d, d),
+                    total: total(&sum),
+                    attention: l.iter().any(|r| r.is_to_fill() || r.status == Status::Question || r.needs_attention() && !r.status.is_closed()),
+                }
+            })
+            .collect(),
+        categories: groups.into_iter().map(|g| Share { icon: s.lists.icon(&g.key).into(), name: if g.key.is_empty() { "Ohne Kategorie".into() } else { g.name }, id: g.key, total: total(&g.sum) }).collect(),
+    }
+}
+
+/// A category as it is edited.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct Category {
+    pub id: String,
+    pub name: String,
+    pub icon: String,
+    /// No longer offered.
+    pub retired: bool,
+    /// By this person: an admin may change all of them, everybody those they have just made.
+    pub editable: bool,
+}
+
+pub fn categories(s: &State) -> Vec<Category> {
+    s.lists.categories.iter().map(|c| Category { id: c.id.clone(), name: c.name.clone(), icon: s.lists.icon(&c.id).into(), retired: c.retired, editable: s.me.admin || s.own_categories.contains(&c.id) }).collect()
 }
 
 fn total(s: &Sum) -> Total {
@@ -321,10 +427,11 @@ pub(crate) fn row(s: &State, r: &Receipt) -> ReceiptRow {
         amount,
         status: r.status,
         status_label: r.status.label().into(),
-        unsent: s.unsent.contains(&r.id),
+        unsent: !s.alone && s.unsent.contains(&r.id),
         attention: r.needs_attention() && !r.status.is_closed(),
         problem: r.reading.problem.clone(),
         category: r.fields.category.clone(),
+        icon: s.lists.icon(&r.fields.category).into(),
     }
 }
 
@@ -368,7 +475,8 @@ pub fn receipt(s: &State, r: &Receipt) -> ReceiptInfo {
         closed: r.status.is_closed(),
         status: r.status,
         status_label: r.status.label().into(),
-        unsent: s.unsent.contains(&r.id),
+        icon: s.lists.icon(&r.fields.category).into(),
+        unsent: !s.alone && s.unsent.contains(&r.id),
         problem: r.reading.problem.clone(),
         question: r.question.clone(),
         answer: r.answer.clone(),
@@ -385,14 +493,14 @@ pub fn receipt(s: &State, r: &Receipt) -> ReceiptInfo {
 }
 
 pub fn choices(s: &State) -> Choices {
-    let items = |l: &[Item]| l.iter().filter(|i| !i.retired).map(|i| Choice { id: i.id.clone(), name: i.name.clone() }).collect();
+    let plain = |id: String, name: String| Choice { id, name, icon: String::new() };
     let mut trips: Vec<_> = s.trips.iter().filter(|t| t.person == s.me.id).collect();
     trips.sort_by_key(|t| std::cmp::Reverse(t.start));
     Choices {
-        categories: items(&s.lists.categories),
-        cost_centers: s.lists.cost_centers.iter().filter(|c| !c.retired).map(|c| Choice { id: c.id.clone(), name: c.label() }).collect(),
-        projects: items(&s.lists.projects),
-        trips: trips.into_iter().map(|t| Choice { id: t.id.clone(), name: t.title.clone() }).collect(),
-        payments: Payment::ALL.into_iter().filter(|p| *p != Payment::Unknown).map(|p| Choice { id: payment_id(p).into(), name: p.label().into() }).collect(),
+        categories: s.lists.categories.iter().filter(|c| !c.retired).map(|c| Choice { icon: s.lists.icon(&c.id).into(), ..plain(c.id.clone(), c.name.clone()) }).collect(),
+        cost_centers: s.lists.cost_centers.iter().filter(|c| !c.retired).map(|c| plain(c.id.clone(), c.label())).collect(),
+        projects: s.lists.projects.iter().filter(|p| !p.retired).map(|p| plain(p.id.clone(), p.name.clone())).collect(),
+        trips: trips.into_iter().map(|t| plain(t.id.clone(), t.title.clone())).collect(),
+        payments: Payment::ALL.into_iter().filter(|p| *p != Payment::Unknown).map(|p| plain(payment_id(p).into(), p.label().into())).collect(),
     }
 }

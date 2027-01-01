@@ -2,7 +2,7 @@
 
 [Deutsch](PRIVACY.de.md)
 
-As of 1 January 2027. Applies to the iPhone app, the desktop app for Windows and Mac, and the server. The apps are in German; their labels are quoted here as they appear on screen.
+As of 2 January 2027. Applies to the iPhone app, the desktop app for Windows and Mac, and the server. The apps are in German; their labels are quoted here as they appear on screen.
 
 ## In short
 
@@ -77,9 +77,10 @@ You can refuse any of them. The rest of the app keeps working.
 ## Deleting
 
 - **One receipt:** in the receipt under “Mehr”, then “Löschen”. This works as long as it has not been checked.
-- **Everything on the iPhone:** settings, “Verbindung trennen”. The receipts on the iPhone and the key are deleted, and the device is signed off at the server. The receipts stay on the server.
+- **Everything on the iPhone:** settings, “Geräte”, “Dieses iPhone trennen”. The receipts on the iPhone and the key are deleted, and the device is signed off at the server. The receipts stay on the server.
 - **Everything on the computer:** settings, “Gerät trennen”. When you uninstall it on Windows, Groschen asks whether to delete the receipts on the computer as well.
-- **On the server:** Ask your company. The provider of the apps has no access to its server.
+- **Your receipts on the server:** settings on the iPhone, “Geräte”, “Alles auf dem Server löschen”. Receipts and trips that have not been checked disappear for good after 30 days, and all your devices are signed off. Checked receipts stay as long as your company has to keep them.
+- **Anything else on the server:** Ask your company. The provider of the apps has no access to its server.
 
 ## Crash reports and App Store
 

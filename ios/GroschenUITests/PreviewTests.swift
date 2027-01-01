@@ -310,8 +310,7 @@ final class PreviewTests: Walk {
     }
 
     func testTrip() {
-        startPreview(at: "Eintragen")
-        tap(app.buttons["Reisen"])
+        startPreview(at: "Reisen")
         snap("reisen")
         audit("Reisen")
         tap(row("Messe Musterstadt"))
@@ -347,15 +346,28 @@ final class PreviewTests: Walk {
     func testConnect() {
         // what a test puts there itself does not arrive
         startPreview(["-clipboard", "GR1-KAPUTT"], at: "Einstellungen")
-        XCTAssert(thing("BUERO-PC").waitForExistence(timeout: 10))
         snap("einstellungen")
         audit("Einstellungen")
-        tap(app.buttons["Weiteres Gerät verbinden"])
+        tap(app.buttons["Geräte"])
+        XCTAssert(thing("BUERO-PC").waitForExistence(timeout: 10))
+        snap("geraete")
+        audit("Geräte")
+        tap(app.buttons["Gerät hinzufügen"])
         XCTAssert(thing("QR-Code zum Verbinden").waitForExistence(timeout: 10))
         snap("geraet-verbinden")
         audit("Gerät verbinden")
         tap(app.buttons["Schließen"])
-        tap(app.buttons["Vorschau beenden"])
+        tap(app.buttons["Schlüssel erstellen"])
+        XCTAssert(thing("Wiederherstellungsschlüssel").waitForExistence(timeout: 10))
+        snap("schluessel")
+        tap(app.buttons["Schließen"])
+        tap(app.buttons["Alles auf dem Server löschen"])
+        snap("alles-loeschen")
+        tap(app.alerts.buttons["Abbrechen"])
+        back()
+
+        endPreview()
+        tap(app.buttons["Geräte"])
         XCTAssert(app.buttons["Code einfügen"].waitForExistence(timeout: 10))
         snap("verbinden")
         audit("Verbinden")
@@ -372,6 +384,81 @@ final class PreviewTests: Walk {
         snap("code-scannen")
         tap(app.buttons["Schließen"])
         XCTAssert(app.buttons["Code scannen"].waitForExistence(timeout: 10))
+    }
+
+    /// The samples go, and what is there is one's own.
+    private func endPreview() {
+        let preview = app.switches["Vorschau mit Beispielen"]
+        reach(preview)
+        XCTAssertEqual(value(preview), "1")
+        preview.switches.firstMatch.exists ? preview.switches.firstMatch.tap() : preview.tap()
+        wait("the preview is over") { self.value(preview) == "0" }
+        snap("ohne-vorschau")
+    }
+
+    func testCalendar() {
+        startPreview(at: "Kalender")
+        snap("monat")
+        audit("Kalender")
+        XCTAssert(thing(with: "Januar").exists)
+        tap(row("Fr, 15. Januar"))
+        XCTAssert(row("2 Übernachtungen").waitForExistence(timeout: 5))
+        snap("tag")
+        tap(row("2 Übernachtungen"))
+        XCTAssert(app.navigationBars["Beleg"].waitForExistence(timeout: 10))
+        back()
+        tap(row("Fr, 15. Januar"))
+        tap(row("Übernachtung, 1 Beleg"))
+        XCTAssert(thing(with: "Übernachtung, Januar").waitForExistence(timeout: 5))
+        XCTAssert(row("2 Übernachtungen").exists)
+        snap("wofuer")
+        audit("Ausgaben")
+        back()
+        tap(app.buttons["Vorheriger Monat"])
+        XCTAssert(thing(with: "Dezember").waitForExistence(timeout: 5))
+        snap("davor")
+        tap(app.buttons["Heute"])
+        XCTAssert(thing(with: "Januar").waitForExistence(timeout: 5))
+    }
+
+    /// A category of one's own, from the settings to a receipt.
+    func testCategories() {
+        startPreview(at: "Einstellungen")
+        tap(app.buttons["KI"])
+        XCTAssert(thing(with: "Liest deine Belege").waitForExistence(timeout: 10))
+        snap("ki")
+        audit("KI")
+        back()
+        tap(app.buttons["Speicher"])
+        XCTAssert(thing(with: "Belege auf dem Server").waitForExistence(timeout: 10))
+        snap("speicher")
+        audit("Speicher")
+        back()
+        tap(app.buttons["Kategorien"])
+        snap("kategorien")
+        audit("Kategorien")
+        tap(app.navigationBars.buttons["Neue Kategorie"])
+        XCTAssertFalse(app.buttons["Anlegen"].isEnabled)
+        type("Blumen", into: field("Name"))
+        tap(app.buttons["Geschenk"])
+        snap("neu")
+        audit("Neue Kategorie")
+        tap(app.buttons["Anlegen"])
+        reach(thing("Blumen"))
+        snap("angelegt")
+        back()
+
+        open("Eintragen")
+        enter("12")
+        tap(app.buttons["Weiter"])
+        tap(app.buttons["Blumen"])
+        snap("wofuer")
+        tap(save)
+        XCTAssert(app.buttons["Fertig"].waitForExistence(timeout: 10))
+        tap(app.buttons["Fertig"])
+        open("Belege")
+        reach(row("Blumen"))
+        snap("in-der-liste")
     }
 
     /// An iPhone that belonged to another server and still has two things for it. The launch argument sets that up.
@@ -440,13 +527,12 @@ final class PreviewTests: Walk {
         for name in ["Händler", "Teilnehmer", "Anlass"] { reach(app.buttons[name]) }
         snap("beleg-mitte")
         audit("Beleg, Mitte")
-        for name in ["Bezahlt mit", "Steuer", "Währung", "Reise", "Projekt", "Kostenstelle"] { reach(app.buttons[name]) }
+        for name in ["Bezahlt mit", "Steuer", "Währung", "Reise", "Projekt"] { reach(app.buttons[name]) }
         snap("beleg-unten")
         audit("Beleg, unten")
         back()
 
-        open("Eintragen")
-        tap(app.buttons["Reisen"])
+        open("Reisen")
         snap("reisen")
         tap(row("Messe Musterstadt"))
         snap("reise-oben")
@@ -459,18 +545,24 @@ final class PreviewTests: Walk {
         snap("reise-unten")
         audit("Reise, unten")
         back()
-        back()
+
+        open("Kalender")
+        snap("kalender")
+        audit("Kalender")
 
         open("Einstellungen")
         snap("einstellungen")
         audit("Einstellungen")
-        tap(app.buttons["Weiteres Gerät verbinden"])
-        XCTAssert(thing("QR-Code zum Verbinden").waitForExistence(timeout: 10))
-        snap("geraet-verbinden")
-        audit("Gerät verbinden")
-        tap(app.buttons["Schließen"])
-        tap(app.buttons["Vorschau beenden"])
-        for name in ["Code scannen", "Code einfügen", "Ansehen ohne Server"] { reach(app.buttons[name]) }
+        for page in ["Geräte", "KI", "Speicher", "Kategorien"] {
+            tap(app.buttons[page])
+            XCTAssert(app.navigationBars[page].waitForExistence(timeout: 10))
+            snap(page)
+            audit(page)
+            back()
+        }
+        endPreview()
+        tap(app.buttons["Geräte"])
+        for name in ["Code scannen", "Code einfügen"] { reach(app.buttons[name]) }
         snap("verbinden")
         audit("Verbinden")
     }

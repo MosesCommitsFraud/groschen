@@ -36,8 +36,11 @@ final class Session {
         store = UserDefaults.standard.bool(forKey: "demo") ? Result { try Store.demo() } : Result { try Store.open() }
     }
 
-    func startPreview() { store = Result { try Store.demo() } }
-    func endPreview() { store = Result { try Store.open() } }
+    /// The preview is switched on and off in the settings, and there the app stays.
+    private(set) var firstPage = Navigator.Page.entry
+
+    func startPreview() { (firstPage, store) = (.settings, Result { try Store.demo() }) }
+    func endPreview() { (firstPage, store) = (.settings, Result { try Store.open() }) }
 }
 
 private struct StartView: View {
@@ -47,6 +50,7 @@ private struct StartView: View {
         switch session.store {
         case .success(let store):
             StandingView()
+                .modifier(PairingHost())
                 .overlay { ShareCardForScreenshot() }
                 .modifier(Connected(store: store))
                 .modifier(LockCover())
@@ -62,14 +66,17 @@ private struct StartView: View {
 
 /// Where this iPhone stands with the company's server.
 private struct StandingView: View {
+    @Environment(Session.self) private var session
     @Environment(Store.self) private var store
 
     var body: some View {
-        switch store.home.demo ? .ready : store.home.standing {
-        case .new: ConnectScreen()
-        case .waiting: WaitingScreen(isBlocked: false)
-        case .blocked: WaitingScreen(isBlocked: true)
-        case .ready: RootView()
+        let home = store.home
+        if home.demo || home.alone && !Launch.isRemoved || home.standing == .ready || home.standing == .waiting {
+            RootView(first: session.firstPage)
+        } else if home.standing == .blocked {
+            BlockedScreen()
+        } else {
+            RemovedScreen()
         }
     }
 }
@@ -77,7 +84,6 @@ private struct StandingView: View {
 /// Tells the core about the world around it, and the person what went wrong.
 private struct Connected: ViewModifier {
     @Environment(\.scenePhase) private var phase
-    @Environment(Session.self) private var session
     let store: Store
 
     func body(content: Content) -> some View {
@@ -95,12 +101,6 @@ private struct Connected: ViewModifier {
                 case .background: Background.begin(store)
                 default: break
                 }
-            }
-            .onChange(of: session.link) { _, link in
-                // the connect page takes it itself
-                guard link != nil, store.home.demo || store.home.standing != .new else { return }
-                session.link = nil
-                store.failure = store.home.demo ? "Beende zuerst die Vorschau in den Einstellungen." : "Dieses iPhone ist schon verbunden."
             }
             .task {
                 for await _ in Network.changes() { store.core.networkChanged() }

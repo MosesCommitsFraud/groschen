@@ -25,7 +25,7 @@ Uploading is done by hand only. No script and no CI does it.
 |---|---|
 | Encryption | Apple asks with every build. The app encrypts the connection to the server with standard methods (TLS 1.3), but with its own library in addition to the one in iOS. The answer is a declaration to Apple and belongs to the owner of the app. Once it is settled, it goes into `ios/project.yml` as `ITSAppUsesNonExemptEncryption` |
 | Data collected | None. Receipts only go to the company's own server |
-| Sign-in for review | Not needed: “Ansehen ohne Server” shows everything with made-up receipts |
+| Sign-in for review | Not needed: “Vorschau mit Beispielen” in the settings shows everything with made-up receipts |
 | For testing | Scan a receipt, change values, create a trip, share from Mail or Files |
 
 The texts of the store page, the notes for the reviewers and suggestions for Apple's questions are in [`APPSTORE.md`](APPSTORE.md).

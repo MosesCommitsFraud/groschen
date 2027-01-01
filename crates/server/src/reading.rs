@@ -32,7 +32,9 @@ pub struct Ai(pub Option<AiServer>);
 impl Reader for Ai {
     fn read<'a>(&'a self, receipt: &'a Receipt, files: &'a dyn Files, context: &'a Context) -> Answer<'a> {
         Box::pin(async move {
-            groschen_reading::read(receipt, files, context, self.0.as_ref()).await
+            // an admin may have chosen another model than the settings name
+            let ai = self.0.as_ref().filter(|_| !context.without_ai).map(|a| if context.model.is_empty() { a.clone() } else { AiServer { model: context.model.clone(), ..a.clone() } });
+            groschen_reading::read(receipt, files, context, ai.as_ref()).await
         })
     }
 }

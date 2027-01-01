@@ -29,13 +29,12 @@ class Walk: XCTestCase {
 
     /// It starts where an amount is entered; most of the tests begin with the receipts.
     func startPreview(_ arguments: [String] = [], largest: Bool = false, at page: String = "Belege") {
-        launch(arguments, largest: largest)
-        tap(app.buttons["Ansehen ohne Server"])
+        launch(["-demo", "YES"] + arguments, largest: largest)
         XCTAssert(app.buttons["Scannen"].waitForExistence(timeout: 20), "the page for the amount is not there")
         if page != "Eintragen" { open(page) }
     }
 
-    /// One of the three in the bar.
+    /// One of the five in the bar.
     func open(_ page: String) { tap(app.tabBars.buttons[page]) }
 
     // ---- finding

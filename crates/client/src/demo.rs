@@ -2,7 +2,7 @@
 
 use crate::{Client, Inner, State, apply, lock, shown_all};
 use chrono::NaiveDate;
-use groschen_link::proto::{Device, DeviceKind, LogEntry, Me, PersonDevices};
+use groschen_link::proto::{Account, AiState, Device, DeviceKind, LogEntry, Me, PersonDevices, Stored};
 use groschen_link::{Address, Reach, Ticket, net};
 use groschen_model::format::money;
 use groschen_model::receipt::{Hint, HintKind, Reading};
@@ -33,7 +33,7 @@ fn person(id: &str, name: &str, admin: bool, cost_center: &str) -> Person {
 pub fn inner(admin: bool, ai: bool) -> Inner {
     let lists = Lists {
         cost_centers: [("k1", "1000", "Vertrieb"), ("k2", "2000", "Entwicklung")].map(|(id, number, name)| CostCenter { id: id.into(), number: number.into(), name: name.into(), retired: false }).into(),
-        projects: ["Messe Musterstadt", "Nordwerk"].map(|n| Item { id: n.into(), name: n.into(), retired: false }).into(),
+        projects: ["Messe Musterstadt", "Nordwerk"].map(|n| Item { id: n.into(), name: n.into(), ..Default::default() }).into(),
         ..Lists::preset()
     };
     let anna = person(ANNA, "Anna Beispiel", admin, "k1");
@@ -169,6 +169,15 @@ pub fn log(s: &State, id: &str) -> Vec<LogEntry> {
         l.push(line(r.created, who(Field::Gross), "Betrag", money(g, &r.fields.currency)));
     }
     l
+}
+
+pub fn account(s: &State) -> Account {
+    let of = |l: Vec<&Receipt>| Stored { receipts: l.len() as u64, files: l.iter().map(|r| r.files.len() as u64).sum(), bytes: l.iter().flat_map(|r| &r.files).map(|f| f.size).sum() };
+    Account { recovery: None, own: of(s.receipts.iter().filter(|r| r.person == s.me.id).collect()), all: s.me.admin.then(|| of(s.receipts.iter().collect())) }
+}
+
+pub fn ai(s: &State) -> AiState {
+    AiState { there: true, on: s.ai, model: "beispiel-modell".into(), models: if s.me.admin { vec!["beispiel-modell".into(), "kleines-modell".into()] } else { vec![] }, problem: String::new() }
 }
 
 pub fn devices() -> Vec<Device> {
