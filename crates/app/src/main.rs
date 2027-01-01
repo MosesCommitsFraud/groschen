@@ -3,6 +3,7 @@
 
 mod add;
 mod assets;
+mod compose;
 mod connect;
 mod desk;
 mod fields;
@@ -13,9 +14,11 @@ mod platform;
 mod popup;
 mod prefs;
 mod preview;
+mod record;
 #[cfg(test)]
 mod tests;
 mod theme;
+mod trips;
 mod ui;
 
 use futures::StreamExt as _;
@@ -94,6 +97,7 @@ fn main() {
         }
         theme::install(theme::Tokens::of(prefs.theme, cx.window_appearance()), cx);
         desk::bind_keys(cx);
+        crate::compose::bind_keys(cx);
         cx.on_window_closed(|cx, _| {
             if cx.windows().is_empty() {
                 cx.quit();

@@ -41,6 +41,7 @@ async fn open(cx: &mut TestAppContext, admin: bool) -> App1 {
         gpui_kit::init(cx);
         install(Tokens::of(Choice::Light, WindowAppearance::Light), cx);
         desk::bind_keys(cx);
+        crate::compose::bind_keys(cx);
         let options = WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds(point(px(0.), px(0.)), size(px(1400.), px(1000.))))), ..Default::default() };
         gpui_kit::open_window(options, cx, move |window, cx| cx.new(|cx| Desk::new(client, changed, Prefs::default(), window, cx)))
     });

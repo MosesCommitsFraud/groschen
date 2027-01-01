@@ -61,6 +61,8 @@ impl Preview {
         match self.view.as_str() {
             "list" => d.open(None, window, cx),
             "filter" => d.list.filter_open = true,
+            "compose" => d.compose(crate::compose::Purpose::New, true, window, cx),
+            "trip" => d.go(crate::desk::Page::Trips, window, cx),
             "drop" => (d.hover, d.posed) = (Some(crate::add::Hover { receipt: d.open.clone() }), true),
             "invoice" => d.take_in(vec![Incoming::Data { name: "Rechnung 2027-118.xml".into(), data: INVOICE.into() }], None, window, cx),
             "question" | "foreign" | "doubt" => {

@@ -1,5 +1,6 @@
 //! The values of the open receipt, changed where they stand.
 
+use crate::compose::Purpose;
 use crate::desk::Desk;
 use crate::popup::Choice;
 use crate::theme::{BAR, CONTROL, EDGE, Look as _, Type as _};
@@ -12,7 +13,7 @@ use groschen_client::link::proto::LogEntry;
 use groschen_model::{Action, Change, Field, HintKind, Payment, Receipt, Status, Tax, format};
 use std::collections::BTreeMap;
 
-const LABEL: f32 = 130.;
+pub const LABEL: f32 = 130.;
 
 pub struct TaxRow {
     pub rate: u32,
@@ -678,7 +679,22 @@ impl Desk {
                     .child(select(Field::CostCenter, self, cx))
                     .when(self.state.me.admin && self.state.people.len() > 1, |d| d.child(select(Field::Person, self, cx))),
             )
-            .when(!r.spoken.is_empty(), |d| d.child(rule(cx)).child(group().child(div().flex().child(div().w(px(LABEL)).flex_shrink_0().text_color(t.muted).child("Diktiert")).child(div().flex_1().min_w_0().child(r.spoken.clone())))))
+            .when(!r.spoken.is_empty() || (self.state.ai && self.may_edit(r)), |d| {
+                let id = r.id.clone();
+                let more = self.state.ai && self.may_edit(r);
+                d.child(rule(cx)).child(group().child(
+                    div().flex().child(div().w(px(LABEL)).flex_shrink_0().pt(px(5.)).text_color(t.muted).child("Notiz")).child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .when(!r.spoken.is_empty(), |d| d.child(div().px(px(10.)).pt(px(5.)).pb(px(4.)).child(r.spoken.clone())))
+                            .when(more, |d| d.child(div().flex().child(button("add-words", Kind::Quiet, cx).child(icon("microphone")).child("Ergänzen").on_click(cx.listener(move |this, _, w, cx| {
+                                let dictate = this.state.dictation;
+                                this.compose(Purpose::Add(id.clone()), dictate, w, cx)
+                            }))))),
+                    ),
+                ))
+            })
             .child(rule(cx))
             .child(self.history(cx))
     }
@@ -733,7 +749,7 @@ impl Desk {
 }
 
 /// A value that cannot be changed: without the field around it, in the same place.
-fn plain(text: String) -> Div {
+pub fn plain(text: String) -> Div {
     div().min_h(px(CONTROL)).flex().items_center().px(px(10.)).min_w_0().child(if text.is_empty() { "–".into() } else { text })
 }
 

@@ -41,6 +41,7 @@ pub fn inner(admin: bool) -> Inner {
         me: Me { person: Some(anna.clone()), company: "Musterfirma".into(), ai: true, dictation: true, version: env!("CARGO_PKG_VERSION").into() },
         online: true,
         lists,
+        rates: groschen_model::rates::preset(),
         ..Default::default()
     };
     i.people.insert(ANNA.into(), anna);
@@ -64,6 +65,22 @@ pub fn inner(admin: bool) -> Inner {
         ..Default::default()
     };
     i.trips.insert(TRIP.into(), trip);
+    if admin {
+        let trip = Trip {
+            id: "000000000000000000000TR1P1".into(),
+            person: BEN.into(),
+            title: "Kundenbesuch".into(),
+            place: "Musterdorf".into(),
+            rate: "CH".into(),
+            start: NaiveDate::from_ymd_opt(2027, 1, 19).and_then(|d| d.and_hms_opt(6, 40, 0)).unwrap_or_default(),
+            end: NaiveDate::from_ymd_opt(2027, 1, 20).and_then(|d| d.and_hms_opt(19, 0, 0)).unwrap_or_default(),
+            cost_center: "k2".into(),
+            status: Status::Checked,
+            created: at(20, 10),
+            ..Default::default()
+        };
+        i.trips.insert(trip.id.clone(), trip);
+    }
     for (n, (s, who, status, category, on_trip, occasion)) in [
         (&samples::TAXI, ANNA, Status::Checked, "fahrt", false, "Kundentermin"),
         (&samples::MEAL, ANNA, Status::Question, "bewirtung", true, "Abendessen nach der Messe"),

@@ -3,6 +3,7 @@
 use crate::fields::Form;
 use crate::list::ListState;
 use crate::picture::Viewer;
+use crate::compose::Purpose;
 use crate::popup::{Choice, Popup};
 use crate::prefs::Prefs;
 use crate::theme::{self, BAR, EDGE, Look as _, TITLE_BAR, Type as _, alpha};
@@ -19,7 +20,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
-actions!(desk, [Find, Add, Files, Paste, Cancel, Remove, Check, TakeBack, All, Up, Down, UpMore, DownMore, PageUp, PageDown, First, Last, NextPage, PreviousPage, Enter]);
+actions!(desk, [Find, Add, Dictate, Files, Paste, Cancel, Remove, Check, TakeBack, All, Up, Down, UpMore, DownMore, PageUp, PageDown, First, Last, NextPage, PreviousPage, Enter]);
 
 /// Strg, and ⌘ on a Mac.
 macro_rules! main_key {
@@ -27,6 +28,7 @@ macro_rules! main_key {
         if cfg!(target_os = "macos") { concat!("cmd-", $k) } else { concat!("ctrl-", $k) }
     };
 }
+pub(crate) use main_key;
 
 pub fn bind_keys(cx: &mut App) {
     let list = Some("List && !Input");
@@ -34,6 +36,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new(main_key!("f"), Find, Some("Desk")),
         KeyBinding::new(main_key!("n"), Add, Some("Desk")),
         KeyBinding::new(main_key!("o"), Files, Some("Desk")),
+        KeyBinding::new(main_key!("d"), Dictate, Some("Desk")),
         KeyBinding::new(main_key!("v"), Paste, Some("Desk && !Input")),
         KeyBinding::new(main_key!("enter"), Check, Some("Desk")),
         KeyBinding::new("escape", Cancel, Some("Desk")),
@@ -86,6 +89,14 @@ pub fn room(width: f32) -> Room {
     }
 }
 
+/// What the window shows below its title bar.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Page {
+    #[default]
+    Receipts,
+    Trips,
+}
+
 pub struct Desk {
     pub client: Arc<Client>,
     pub state: Arc<State>,
@@ -99,6 +110,8 @@ pub struct Desk {
     /// The receipt shown beside the list.
     pub open: Option<String>,
     pub form: Form,
+    pub page: Page,
+    pub trips: crate::trips::TripForm,
     pub viewer: Entity<Viewer>,
     pub popup: Option<Popup>,
     pub toast: Option<Toast>,
@@ -110,6 +123,7 @@ pub struct Desk {
     pub hover: Option<crate::add::Hover>,
     /// Files being read and converted.
     pub preparing: usize,
+    pub compose: Option<crate::compose::Compose>,
     pub connect: crate::connect::Connect,
     /// A state made up for a screenshot, which the client knows nothing of.
     pub posed: bool,
@@ -150,6 +164,8 @@ impl Desk {
             search,
             open: None,
             form: Form::new(window, cx),
+            page: Page::default(),
+            trips: crate::trips::TripForm::new(window, cx),
             viewer: cx.new(|_| Viewer::new(client.clone())),
             popup: None,
             toast: None,
@@ -157,6 +173,7 @@ impl Desk {
             anchors: Default::default(),
             resizing: None,
             hover: None,
+            compose: None,
             preparing: 0,
             connect: crate::connect::Connect::new(window, cx),
             client,
@@ -201,7 +218,26 @@ impl Desk {
             self.open = None;
         }
         self.show_open(window, cx);
+        self.fill_trip(window, cx);
         cx.notify();
+    }
+
+    pub fn go(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
+        self.take_all(window, cx);
+        self.take_trip(window, cx);
+        self.page = page;
+        if page == Page::Trips && self.open_trip().is_none() && room(window.viewport_size().width.into()) != Room::One {
+            let first = self.state.trips.iter().filter(|t| t.deleted.is_none()).max_by_key(|t| t.start).map(|t| t.id.clone());
+            self.show_trip(first, window, cx);
+        }
+        window.focus(if page == Page::Receipts { &self.list_focus } else { &self.focus }, cx);
+        cx.notify();
+    }
+
+    /// From another page.
+    pub fn go_to_receipt(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
+        self.go(Page::Receipts, window, cx);
+        self.show_new(id, window, cx);
     }
 
     pub fn today(&self) -> NaiveDate {
@@ -224,6 +260,7 @@ impl Desk {
     /// The window is about to close.
     pub fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.take_all(window, cx);
+        self.take_trip(window, cx);
         if self.client.is_demo() {
             return;
         }
@@ -360,6 +397,14 @@ impl Desk {
 
     /// Esc: step by step back to the list.
     fn cancel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.page != Page::Receipts {
+            if self.page == Page::Trips && self.trips.open.is_some() && room(window.viewport_size().width.into()) == Room::One {
+                self.show_trip(None, window, cx);
+            } else {
+                self.go(Page::Receipts, window, cx);
+            }
+            return;
+        }
         if self.undo_typing(window, cx) {
             return;
         }
@@ -451,14 +496,41 @@ impl Desk {
             .when(mac, |d| d.on_click_bar())
             .pl(px(if mac && !window.is_fullscreen() { 84. } else { EDGE }))
             .when(!mac, |d| d.child(img("app/icon.svg").size(px(18.)).flex_shrink_0()).child(div().strong().child("Groschen")))
+            .when(self.state.standing == Standing::Ready, |d| d.child(self.tabs(cx)))
             .child(div().flex_1().h_full())
             .when(offline, |d| d.child(div().id("offline").occlude().flex().items_center().gap(px(6.)).text_color(t.muted).child(icon("cloud-slash")).child("Offline").tip("Änderungen werden übertragen, sobald der Server erreichbar ist")))
             .when(self.preparing > 0, |d| d.child(div().flex().items_center().gap(px(6.)).text_color(t.muted).child(spinner(16., t.muted)).child(if self.preparing == 1 { "Datei wird vorbereitet".to_string() } else { format!("{} Dateien werden vorbereitet", self.preparing) })))
             .when(self.state.standing == Standing::Ready, |d| {
-                d.child(button("add", Kind::Primary, cx).relative().child(self.anchor("add")).occlude().child(icon("plus").size(px(14.))).child("Beleg").tip(if mac { "Beleg hinzufügen (⌘N)" } else { "Beleg hinzufügen (Strg+N)" }).on_click(cx.listener(|this, _, w, cx| this.open_add(w, cx))))
+                d.when(self.state.dictation, |d| d.child(icon_button("dictate-new", "microphone", if mac { "Beleg diktieren (⌘D)" } else { "Beleg diktieren (Strg+D)" }, cx).occlude().on_click(cx.listener(|this, _, w, cx| this.compose(Purpose::New, true, w, cx)))))
+                    .child(button("add", Kind::Primary, cx).relative().child(self.anchor("add")).occlude().child(icon("plus").size(px(14.))).child("Beleg").tip(if mac { "Beleg hinzufügen (⌘N)" } else { "Beleg hinzufügen (Strg+N)" }).on_click(cx.listener(|this, _, w, cx| this.open_add(w, cx))))
             })
             .child(div().w(px(if mac { EDGE - 8. } else { 4. })).flex_shrink_0())
             .when(!mac, |d| d.child(caption(window.is_maximized(), cx)))
+    }
+
+    fn tabs(&self, cx: &mut Context<Self>) -> Div {
+        let t = cx.look().clone();
+        let pages = [(Page::Receipts, "Belege"), (Page::Trips, "Reisen")];
+        div().flex().h_full().when(!cfg!(target_os = "macos"), |d| d.ml(px(14.))).children(pages.into_iter().enumerate().map(|(i, (page, name))| {
+            let on = self.page == page;
+            div()
+                .id(("page", i))
+                .occlude()
+                .relative()
+                .flex()
+                .h_full()
+                .items_center()
+                .px(px(10.))
+                .cursor_pointer()
+                .tab_index(0)
+                .role(Role::Tab)
+                .text_color(if on { t.ink } else { t.muted })
+                .hover(|s| s.text_color(t.ink))
+                .focus_visible(|s| s.bg(t.field_hover))
+                .when(on, |d| d.strong().child(div().absolute().left(px(10.)).right(px(10.)).bottom(px(-1.)).h(px(2.)).bg(t.accent)))
+                .child(name)
+                .on_click(cx.listener(move |this, _, w, cx| this.go(page, w, cx)))
+        }))
     }
 
     fn picture_bar(&self, cx: &mut Context<Self>) -> Div {
@@ -521,7 +593,10 @@ impl Desk {
             Status::Checked => d.child(set("refund", Kind::Primary, "Erstattet", Status::Refunded, cx)).child(set("reopen", Kind::Plain, "Wieder öffnen", Status::Open, cx)),
             Status::Refunded => d.child(set("reopen", Kind::Plain, "Wieder öffnen", Status::Open, cx)),
             Status::Reading => return None,
-            _ => d.child(set("check", Kind::Primary, "Geprüft", Status::Checked, cx).tip(if cfg!(target_os = "macos") { "⌘↵" } else { "Strg+Enter" })),
+            s => d.child(set("check", Kind::Primary, "Geprüft", Status::Checked, cx).tip(if cfg!(target_os = "macos") { "⌘↵" } else { "Strg+Enter" })).when(s == Status::Open, |d| {
+                let id = r.id.clone();
+                d.child(button("ask", Kind::Plain, cx).child("Rückfrage").on_click(cx.listener(move |this, _, w, cx| this.compose(Purpose::Question(vec![id.clone()]), false, w, cx))))
+            }),
         })
     }
 
@@ -661,6 +736,11 @@ impl Render for Desk {
                 })
             }))
             .on_action(cx.listener(|this, _: &Add, w, cx| this.open_add(w, cx)))
+            .on_action(cx.listener(|this, _: &Dictate, w, cx| {
+                if this.state.dictation && this.compose.is_none() {
+                    this.compose(Purpose::New, true, w, cx)
+                }
+            }))
             .on_action(cx.listener(|this, _: &Files, w, cx| this.choose_files(w, cx)))
             .on_action(cx.listener(|this, _: &Paste, w, cx| {
                 this.paste(w, cx);
@@ -721,7 +801,12 @@ impl Render for Desk {
                 this.drop_files(w.mouse_position().x.into(), files, w, cx);
             }))
             .child(self.title_bar(window, cx))
-            .map(|d| if ready { d.child(self.panes(window, cx)) } else { d.child(self.render_connect(window, cx)) })
+            .map(|d| match self.page {
+                _ if !ready => d.child(self.render_connect(window, cx)),
+                Page::Receipts => d.child(self.panes(window, cx)),
+                Page::Trips => d.child(self.render_trips(window, cx)),
+            })
+            .children(self.render_compose(window, cx))
             .children(self.render_hover(window, cx))
             .children(self.render_popup(window, cx))
             .children(self.render_toast(cx))

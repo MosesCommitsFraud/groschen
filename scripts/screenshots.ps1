@@ -11,6 +11,7 @@ using System.Runtime.InteropServices;
 public static class Shot {
     [StructLayout(LayoutKind.Sequential)] public struct Rect { public int L, T, R, B; }
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out Rect r);
+    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int what, out Rect r, int size);
     [DllImport("user32.dll")] static extern bool PrintWindow(IntPtr h, IntPtr dc, uint flags);
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
     // 2 = also what the graphics card has drawn
@@ -24,7 +25,9 @@ public static class Shot {
                 g.ReleaseHdc(dc);
                 if (!ok) throw new Exception("PrintWindow");
             }
-            b.Save(file, ImageFormat.Png);
+            // without the invisible frame for resizing
+            Rect v; DwmGetWindowAttribute(h, 9, out v, 16);
+            using (var c = b.Clone(new Rectangle(v.L - r.L, v.T - r.T, v.R - v.L, v.B - v.T), b.PixelFormat)) c.Save(file, ImageFormat.Png);
             // a window that has drawn nothing is one single colour
             var first = b.GetPixel(b.Width / 2, 5);
             bool empty = true;
@@ -47,6 +50,11 @@ $views = @(
     @("mittel", "person", "light", "1000x760", "question"),
     @("schmal-liste", "person", "light", "480x760", "list"),
     @("schmal-beleg", "person", "dark", "480x760", "doubt"),
+    @("reise-hell", "admin", "light", "1440x900", "trip"),
+    @("reise-dunkel", "person", "dark", "1200x800", "trip"),
+    @("ablegen", "person", "light", "1440x900", "drop"),
+    @("diktat", "person", "dark", "1200x800", "compose"),
+    @("e-rechnung", "person", "light", "1440x900", "invoice"),
     @("leer", "person", "light", "1100x760", "empty"),
     @("verbinden", "person", "light", "1100x760", "connect"),
     @("warten", "person", "dark", "1100x760", "waiting")
