@@ -5,13 +5,14 @@ use crate::check::{self, Judged, Origin, Paper};
 use crate::hints::{About, hints};
 use crate::till::{self, Till};
 use crate::xml::{self, Invoice};
-use crate::{Context, Files, Problem, pdf, picture, text};
+use crate::picture::{Prepared, Refused};
+use crate::{Context, Files, Problem, apart, pdf, picture, text};
 use groschen_link::ai::{AiAnswer, AiError, AiServer, Picture, Question};
 use groschen_model::rules::{self, Found};
 use groschen_model::{Field, Mark, Receipt};
 use serde_json::Value;
 use std::time::{Duration, Instant};
-use tokio::sync::Semaphore;
+use tokio::sync::{Semaphore, SemaphorePermit};
 
 /// Small models on small machines take their time, above all with pictures.
 const PATIENCE: Duration = Duration::from_secs(300);
@@ -21,7 +22,13 @@ const MAX_PICTURES: usize = 6;
 /// A PDF with text needs its pictures only for the layout.
 const WITH_TEXT: usize = 2;
 
-/// Pictures and PDFs are unpacked one at a time, whatever the server is doing: there is not much memory.
+/// Larger ones are not even loaded.
+const MAX_FILE: u64 = 40 * 1024 * 1024;
+const TOO_LARGE: &str = "Die Datei ist zu groß zum Auslesen.";
+const TOO_MANY_PIXELS: &str = "Das Bild hat zu viele Bildpunkte zum Auslesen.";
+const UNREADABLE: &str = "Diese Datei lässt sich nicht lesen.";
+
+/// Files are loaded and unpacked one at a time, whatever the server is doing: there is not much memory.
 static ONE: Semaphore = Semaphore::const_new(1);
 
 #[derive(Default)]
@@ -32,11 +39,59 @@ struct Material {
     invoice: Option<Invoice>,
     /// Files that are not there.
     missing: bool,
+    /// Why there is nothing from a file.
+    refused: Option<&'static str>,
+}
+
+impl Material {
+    fn look(&mut self, p: Result<Prepared, Refused>) -> usize {
+        let p = p.unwrap_or_else(|e| {
+            self.refused = Some(if e == Refused::TooLarge { TOO_MANY_PIXELS } else { UNREADABLE });
+            Prepared::default()
+        });
+        self.add_codes(&p.codes);
+        let n = p.parts.len();
+        self.pictures.extend(p.parts);
+        n
+    }
+
+    fn add_codes(&mut self, codes: &[String]) {
+        for t in codes.iter().filter_map(|c| till::parse(c)) {
+            if !self.tills.contains(&t) {
+                self.tills.push(t);
+            }
+        }
+    }
 }
 
 async fn heavy<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Option<T> {
-    let _one = ONE.acquire().await.ok()?;
+    let one = ONE.acquire().await.ok()?;
+    run(one, work).await
+}
+
+/// Nobody else gets his turn before the work has really ended, even if nobody waits for it any more.
+async fn run<T: Send + 'static>(one: SemaphorePermit<'static>, work: impl FnOnce() -> T + Send + 'static) -> Option<T> {
+    let work = move || {
+        let _one = one;
+        work()
+    };
     tokio::task::spawn_blocking(work).await.ok()
+}
+
+/// What is in a file that the person has handed in.
+enum Inside {
+    Pdf(Option<pdf::Content>),
+    Xml(Option<Invoice>),
+    Picture(Result<Prepared, Refused>),
+    /// Not looked at: the device has sent its pages.
+    Other,
+}
+
+/// None: it is not there.
+async fn open(files: &dyn Files, id: &str, work: impl FnOnce(Vec<u8>) -> Inside + Send + 'static) -> Option<Inside> {
+    let one = ONE.acquire().await.ok()?;
+    let data = files.load(id)?;
+    run(one, move || work(data)).await
 }
 
 fn is_pdf(data: &[u8]) -> bool {
@@ -59,23 +114,27 @@ async fn gather(receipt: &Receipt, files: &dyn Files) -> Material {
             m.paper.text.push('\n');
         }
     };
-    let add_codes = |m: &mut Material, codes: &[String]| {
-        for t in codes.iter().filter_map(|c| till::parse(c)) {
-            if !m.tills.contains(&t) {
-                m.tills.push(t);
-            }
-        }
-    };
     for (i, f) in receipt.files.iter().enumerate() {
-        add_codes(&mut m, &f.codes);
+        m.add_codes(&f.codes);
         let look = m.tills.is_empty();
         // every file gets its share, so that a long first one does not hide the others
         let mut room = ((MAX_PICTURES - m.pictures.len().min(MAX_PICTURES)) / (receipt.files.len() - i).min(MAX_PICTURES)).max(usize::from(m.pictures.len() < MAX_PICTURES));
         let mut text_done = false;
-        match files.load(&f.id) {
+        let bare = f.pages.is_empty();
+        let work = move |data: Vec<u8>| match () {
+            _ if is_pdf(&data) => Inside::Pdf(apart::read(data)),
+            _ if is_xml(&data) => Inside::Xml(xml::parse(&data)),
+            _ if bare => Inside::Picture(picture::prepare(&data, room, look)),
+            _ => Inside::Other,
+        };
+        let inside = if f.size > MAX_FILE { Some(Inside::Other) } else { open(files, &f.id, work).await };
+        match inside {
             None => m.missing = true,
-            Some(data) if is_pdf(&data) => {
-                let c = heavy(move || pdf::read(data)).await.unwrap_or_default();
+            Some(Inside::Pdf(c)) => {
+                if c.is_none() {
+                    m.refused = Some(UNREADABLE);
+                }
+                let c = c.unwrap_or_default();
                 if m.invoice.is_none() {
                     m.invoice = c.xml.iter().find_map(|x| xml::parse(x));
                 }
@@ -86,18 +145,10 @@ async fn gather(receipt: &Receipt, files: &dyn Files) -> Material {
                     room = room.min(WITH_TEXT);
                 }
             }
-            Some(data) if is_xml(&data) => {
-                if m.invoice.is_none() {
-                    m.invoice = heavy(move || xml::parse(&data)).await.flatten();
-                }
-            }
-            Some(data) if f.pages.is_empty() => {
-                if let Some(p) = heavy(move || picture::prepare(&data, room, look)).await.flatten() {
-                    add_codes(&mut m, &p.codes);
-                    m.pictures.extend(p.parts);
-                }
-            }
-            Some(_) => {}
+            Some(Inside::Xml(i)) => m.invoice = m.invoice.take().or(i),
+            Some(Inside::Picture(p)) => _ = m.look(p),
+            Some(Inside::Other) if f.size > MAX_FILE => m.refused = Some(TOO_LARGE),
+            Some(Inside::Other) => {}
         }
         if !text_done {
             add_text(&mut m, &f.text, false);
@@ -107,15 +158,14 @@ async fn gather(receipt: &Receipt, files: &dyn Files) -> Material {
         let keep = |i: usize| n <= room || i + 1 < room || i + 1 == n;
         let mut left = room;
         for (_, p) in f.pages.iter().enumerate().filter(|(i, _)| room > 0 && keep(*i)) {
-            let Some(data) = files.load(&p.id) else {
-                m.missing = true;
+            if p.size > MAX_FILE {
+                m.refused = Some(TOO_LARGE);
                 continue;
-            };
+            }
             let (share, look) = (if n == 1 { left } else { left.min(1) }, m.tills.is_empty());
-            if let Some(p) = heavy(move || picture::prepare(&data, share, look)).await.flatten() {
-                add_codes(&mut m, &p.codes);
-                left -= p.parts.len().min(left);
-                m.pictures.extend(p.parts);
+            match open(files, &p.id, move |data| Inside::Picture(picture::prepare(&data, share, look))).await {
+                Some(Inside::Picture(p)) => left -= m.look(p).min(left),
+                _ => m.missing = true,
             }
         }
     }
@@ -222,7 +272,7 @@ pub async fn read(receipt: &Receipt, files: &dyn Files, ctx: &Context, ai: Optio
         return Ok(found(receipt, ctx, j, model, &about));
     }
     if m.pictures.is_empty() && m.paper.text.is_empty() && m.tills.is_empty() {
-        return Err(if m.missing { Problem::Later("Die Datei ist noch nicht vollständig da.".into()) } else { Problem::Never("Diese Datei lässt sich nicht lesen.".into()) });
+        return Err(if m.missing { Problem::Later("Die Datei ist noch nicht vollständig da.".into()) } else { Problem::Never(m.refused.unwrap_or(UNREADABLE).into()) });
     }
     // the code of the till alone is worth something
     let by_code = || {

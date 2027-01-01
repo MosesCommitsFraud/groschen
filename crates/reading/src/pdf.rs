@@ -1,7 +1,7 @@
 //! The text and the embedded files of a PDF.
 //!
-//! PDFs come from strangers and the parsers are not made for hostile ones: they run in a thread of their own with a
-//! time limit, a panic only costs the text, and what would fill the memory is refused before.
+//! PDFs come from strangers and the parsers are not made for hostile ones. What is easy to tell is refused before; the
+//! rest is up to the limits of the process this runs in, see `apart`. In the tests it is only a thread with a time limit.
 
 use flate2::read::ZlibDecoder;
 use lopdf::{Dictionary, Document, Object, ObjectId};
@@ -11,11 +11,12 @@ use std::io::Read;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
-const MAX_SIZE: usize = 40 * 1024 * 1024;
+pub const MAX_SIZE: usize = 40 * 1024 * 1024;
 /// Of everything packed in the file together.
 const MAX_UNPACKED: u64 = 120 * 1024 * 1024;
 const MAX_PAGES: usize = 40;
 const MAX_CHARS: usize = 200_000;
+/// Of all embedded files together.
 const MAX_XML: usize = 10 * 1024 * 1024;
 const TIME: Duration = Duration::from_secs(20);
 
@@ -31,24 +32,26 @@ pub struct Content {
 /// A thread that ran out of time cannot be stopped; a few of them are the most there may be.
 static STUCK: AtomicUsize = AtomicUsize::new(0);
 
-/// Empty when the file is broken, encrypted or dangerous.
-pub fn read(data: Vec<u8>) -> Content {
+/// None when the file is broken, encrypted or dangerous.
+pub fn read(data: Vec<u8>) -> Option<Content> {
     if data.len() > MAX_SIZE || STUCK.load(Ordering::Relaxed) >= 2 {
-        return Content::default();
+        return None;
     }
     let (tx, rx) = std::sync::mpsc::channel();
     STUCK.fetch_add(1, Ordering::Relaxed);
-    let work = move || {
-        let done = std::panic::catch_unwind(|| inner(&data)).ok().flatten();
+    std::thread::spawn(move || {
+        let done = here(data);
         STUCK.fetch_sub(1, Ordering::Relaxed);
         tx.send(done).ok();
-    };
+    });
+    rx.recv_timeout(TIME).ok().flatten()
+}
+
+/// Without a time limit.
+pub fn here(data: Vec<u8>) -> Option<Content> {
+    let work = move || std::panic::catch_unwind(|| inner(&data)).ok().flatten();
     // deeply nested files need a deep stack
-    if std::thread::Builder::new().name("pdf".into()).stack_size(32 * 1024 * 1024).spawn(work).is_err() {
-        STUCK.fetch_sub(1, Ordering::Relaxed);
-        return Content::default();
-    }
-    rx.recv_timeout(TIME).ok().flatten().unwrap_or_default()
+    std::thread::Builder::new().name("pdf".into()).stack_size(32 * 1024 * 1024).spawn(work).ok()?.join().ok().flatten()
 }
 
 fn inner(data: &[u8]) -> Option<Content> {
@@ -75,6 +78,7 @@ fn inner(data: &[u8]) -> Option<Content> {
             out.text.push_str(&page.text());
         }
         if out.text.len() > MAX_CHARS {
+            out.text.truncate(out.text.floor_char_boundary(MAX_CHARS));
             break;
         }
     }
@@ -122,7 +126,7 @@ fn embedded(doc: &Document) -> Vec<Vec<u8>> {
         let Some(Object::Dictionary(ef)) = d.get(b"EF").ok().and_then(deref) else { continue };
         let Some(Object::Stream(s)) = ef.get(b"UF").or(ef.get(b"F")).ok().and_then(deref) else { continue };
         let content = if s.is_compressed() { s.decompressed_content().unwrap_or_default() } else { s.content };
-        if content.len() <= MAX_XML && content.iter().take(200).any(|b| *b == b'<') && !out.contains(&content) && out.len() < 5 {
+        if out.iter().map(Vec::len).sum::<usize>() + content.len() <= MAX_XML && content.iter().take(200).any(|b| *b == b'<') && !out.contains(&content) && out.len() < 5 {
             out.push(content);
         }
     }
@@ -258,11 +262,11 @@ mod tests {
 
     #[test]
     fn labels_stay_next_to_their_amounts() {
-        let c = read(INVOICE_ZUGFERD.to_vec());
+        let c = read(INVOICE_ZUGFERD.to_vec()).unwrap();
         let lines: Vec<String> = INVOICE_LINES.iter().filter(|l| !l.is_empty()).map(|l| l.trim_start_matches(['=', '*']).replace('\t', "  ")).collect();
         assert_eq!(c.text.trim(), lines.join("\n"));
         assert_eq!((c.xml.len(), c.pages), (1, 1));
-        assert_eq!(read(SCAN.to_vec()).text.trim(), "");
+        assert_eq!(read(SCAN.to_vec()).unwrap().text.trim(), "");
     }
 
     fn with(build: impl Fn(&mut Document, ObjectId) -> Dictionary) -> Vec<u8> {
@@ -290,7 +294,7 @@ mod tests {
             dictionary! { "Contents" => doc.add_object(Stream::new(dictionary! { "Filter" => "FlateDecode" }, z.finish().unwrap())) }
         });
         assert!(bomb.len() < 1_000_000);
-        assert_eq!(read(bomb), Content::default());
+        assert_eq!(read(bomb), None);
         // a form that shows itself, once by name and once through the page
         for own in [true, false] {
             let circle = with(|doc, _| {
@@ -303,7 +307,7 @@ mod tests {
                 doc.objects.insert(form, Object::Stream(Stream::new(d, b"/F Do".to_vec())));
                 dictionary! { "Resources" => res, "Contents" => doc.add_object(Stream::new(dictionary! {}, b"/F Do".to_vec())) }
             });
-            assert_eq!(read(circle).text.trim(), "");
+            assert_eq!(read(circle).unwrap().text.trim(), "");
         }
         // pages that are their own parents
         let family = with(|doc, pages| {

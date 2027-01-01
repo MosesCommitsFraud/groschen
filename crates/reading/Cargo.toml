@@ -22,6 +22,9 @@ flate2 = "1"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 rqrr = { version = "0.12", default-features = false, features = ["std"] }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+rustix = { version = "1", features = ["process"] }
+
 [dev-dependencies]
 groschen-samples.workspace = true
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util"] }

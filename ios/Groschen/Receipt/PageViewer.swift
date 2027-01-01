@@ -52,18 +52,22 @@ private struct ZoomablePage: View {
     }
 }
 
-private struct ZoomView: UIViewRepresentable {
+/// The whole picture first; two fingers or a double tap bring it closer.
+struct ZoomView: UIViewRepresentable {
     let image: CGImage
+    var margin: CGFloat = 0
 
-    func makeUIView(context: Context) -> ZoomScrollView { ZoomScrollView(image: image) }
+    func makeUIView(context: Context) -> ZoomScrollView { ZoomScrollView(image: image, margin: margin) }
     func updateUIView(_ view: ZoomScrollView, context: Context) {}
 }
 
-private final class ZoomScrollView: UIScrollView, UIScrollViewDelegate {
+final class ZoomScrollView: UIScrollView, UIScrollViewDelegate {
     private let picture: UIImageView
+    private let margin: CGFloat
     private var fitted = CGSize.zero
 
-    init(image: CGImage) {
+    init(image: CGImage, margin: CGFloat) {
+        self.margin = margin
         picture = UIImageView(image: UIImage(cgImage: image))
         super.init(frame: .zero)
         delegate = self
@@ -85,7 +89,7 @@ private final class ZoomScrollView: UIScrollView, UIScrollViewDelegate {
         super.layoutSubviews()
         if bounds.size != fitted, bounds.width > 0, let size = picture.image?.size {
             fitted = bounds.size
-            let room = bounds.inset(by: safeAreaInsets).size
+            let room = bounds.inset(by: safeAreaInsets).insetBy(dx: margin, dy: margin).size
             minimumZoomScale = min(room.width / size.width, room.height / size.height)
             // a long receipt is only legible at the full width or more
             maximumZoomScale = max(minimumZoomScale * 6, bounds.width / size.width * 3)

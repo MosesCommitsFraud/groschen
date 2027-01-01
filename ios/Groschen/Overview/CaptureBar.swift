@@ -26,6 +26,7 @@ enum CaptureKind: CaseIterable, Identifiable {
 
 /// Search and plus, in one line over the list. The plus grows into its menu.
 struct CaptureBar: View {
+    @Environment(Capture.self) private var capture
     @Binding var search: String
     @FocusState private var searching: Bool
     @State private var open = false
@@ -36,24 +37,32 @@ struct CaptureBar: View {
             // the menu hangs on this corner and may be larger than the bar
             Color.clear
                 .frame(width: Metrics.control, height: Metrics.control)
-                .overlay(alignment: .bottomTrailing) { PlusMenu(open: $open) }
+                .overlay(alignment: .bottomTrailing) { PlusMenu(open: $open) { capture.start($0) } }
         }
         .padding(.horizontal, Metrics.margin)
         .padding(.bottom, 4)
         .background {
-            if open {
-                // anything beside the menu closes it
-                Color.black.opacity(0.001)
-                    .frame(width: 2000, height: 4000)
-                    .onTapGesture { open = false }
-                    .accessibilityHidden(true)
-            }
+            MenuCurtain(open: $open)
         }
         .animation(.bouncy(duration: 0.4, extraBounce: 0.05), value: open)
         .onAppear {
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "plus") { open = true }
             #endif
+        }
+    }
+}
+
+/// Anything beside the open menu closes it.
+private struct MenuCurtain: View {
+    @Binding var open: Bool
+
+    var body: some View {
+        if open {
+            Color.black.opacity(0.001)
+                .frame(width: 2000, height: 4000)
+                .onTapGesture { open = false }
+                .accessibilityHidden(true)
         }
     }
 }
@@ -91,6 +100,7 @@ private struct SearchField: View {
 /// The plus and its menu are the same piece of glass: one turns into the other.
 private struct PlusMenu: View {
     @Binding var open: Bool
+    let pick: (CaptureKind) -> Void
     @Namespace private var glass
 
     var body: some View {
@@ -98,7 +108,10 @@ private struct PlusMenu: View {
             if open {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(CaptureKind.allCases.reversed()) { kind in
-                        Button { open = false } label: {
+                        Button {
+                            open = false
+                            pick(kind)
+                        } label: {
                             Label(kind.label, systemImage: kind.icon)
                                 .labelStyle(MenuRowLabel())
                                 .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
