@@ -4,6 +4,7 @@ import SwiftUI
 /// The start of the app: what was spent, by month.
 struct OverviewScreen: View {
     @Environment(Store.self) private var store
+    @Environment(Capture.self) private var capture
     @State private var filters = Filters()
 
     var body: some View {
@@ -29,7 +30,9 @@ struct OverviewScreen: View {
         .refreshable { await store.sync() }
         .navigationTitle("Ausgaben")
         .navigationBarTitleDisplayMode(.inline)
-        .safeAreaBar(edge: .bottom) { CaptureBar(search: $filters.search) }
+        .safeAreaBar(edge: .bottom) {
+            if capture.dictation.isActive { DictationBar(dictation: capture.dictation) } else { CaptureBar(search: $filters.search) }
+        }
     }
 }
 

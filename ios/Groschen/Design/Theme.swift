@@ -24,7 +24,7 @@ extension ShapeStyle where Self == Color {
     static var onAccent: Color { .onAccent }
 }
 
-enum Metrics {
+nonisolated enum Metrics {
     /// From the edge of the screen to the text, everywhere.
     static let margin: CGFloat = 20
     /// Round glass buttons and the fields beside them.

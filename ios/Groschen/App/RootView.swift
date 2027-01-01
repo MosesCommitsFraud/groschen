@@ -14,6 +14,7 @@ final class Navigator {
 struct RootView: View {
     @Environment(Store.self) private var store
     @State private var navigator = Navigator()
+    @State private var capture = Capture()
 
     var body: some View {
         @Bindable var store = store
@@ -25,7 +26,9 @@ struct RootView: View {
                     }
                 }
         }
+        .modifier(CaptureHost(capture: capture))
         .environment(navigator)
+        .environment(capture)
         // above the bar with the search and the plus
         .overlay(alignment: .bottom) { ToastView().padding(.bottom, Metrics.control + 16) }
         .alert("Das hat nicht geklappt", isPresented: Binding { store.failure != nil } set: { if !$0 { store.failure = nil } }) {
@@ -33,12 +36,20 @@ struct RootView: View {
         } message: {
             Text(store.failure ?? "")
         }
-        .onAppear(perform: openForScreenshot)
+        .onAppear {
+            capture.dictation.transcribe = { [core = store.core] in try await core.transcribe(wav: $0) }
+            store.takeIn()
+            openForScreenshot()
+        }
     }
 
     /// Launch argument for screenshots: `-open tankstelle` opens the first receipt a search finds.
     private func openForScreenshot() {
         #if DEBUG
+        if let kind = UserDefaults.standard.string(forKey: "capture") {
+            let receipt = UserDefaults.standard.string(forKey: "open").flatMap { store.overview(.all(search: $0)).months.first?.rows.first?.id }
+            capture.start(["photo": .photo, "file": .file, "dictation": .dictation][kind] ?? .byHand, for: receipt)
+        }
         guard let wanted = UserDefaults.standard.string(forKey: "open"), navigator.path.isEmpty else { return }
         let found = store.overview(.all(search: wanted)).months.first?.rows.first
         if let found { navigator.path = [.receipt(found.id)] }

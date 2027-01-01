@@ -4,6 +4,7 @@ import SwiftUI
 struct ReceiptScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(Store.self) private var store
+    @Environment(Capture.self) private var capture
     let id: String
     @State private var shown: ShownPage?
     @State private var showsHistory = false
@@ -24,6 +25,16 @@ struct ReceiptScreen: View {
             .navigationTitle(receipt.statusLabel)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                if !receipt.closed {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        // more for this receipt: another page, a file, or something said
+                        Menu("Ergänzen", systemImage: "plus") {
+                            ForEach([CaptureKind.photo, .file, .dictation]) { kind in
+                                Button(kind.label, systemImage: kind.icon) { capture.start(kind, for: id) }
+                            }
+                        }
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu("Mehr", systemImage: "ellipsis") {
                         ShareOriginals(files: receipt.files)
@@ -39,6 +50,9 @@ struct ReceiptScreen: View {
                         }
                     }
                 }
+            }
+            .safeAreaBar(edge: .bottom) {
+                if capture.dictation.isActive { DictationBar(dictation: capture.dictation) }
             }
             .fullScreenCover(item: $shown) { page in
                 PageViewer(pages: receipt.files.flatMap(\.pictures), start: page.id)

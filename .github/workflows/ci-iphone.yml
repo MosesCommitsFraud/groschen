@@ -41,6 +41,15 @@ jobs:
       - run: ios/build-core.sh
       - run: xcodegen
         working-directory: ios
+      - name: Test finding and reading pages
+        working-directory: ios/GroschenScan
+        run: swift test --scratch-path ../build/scan
+      - name: Test in the simulator
+        working-directory: ios
+        run: |
+          device=$(xcrun simctl list devices available | grep -m1 -oE "iPhone [^(]+\([0-9A-F-]{36}\)" | grep -oE "[0-9A-F-]{36}")
+          xcodebuild test -quiet -project Groschen.xcodeproj -scheme Groschen -derivedDataPath build/dd \
+            -destination "id=$device" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO
       - name: Build for simulator and iPhone
         working-directory: ios
         run: |

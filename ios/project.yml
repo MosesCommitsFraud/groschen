@@ -22,14 +22,20 @@ packages:
   # the Rust core. The scheme below builds it; run ios/build-core.sh once before opening the project for the first time
   GroschenCore:
     path: GroschenCore
+  # from a shot to a page, without any surface; tested with `swift test`
+  GroschenScan:
+    path: GroschenScan
 targets:
   Groschen:
     type: application
     platform: iOS
     sources:
       - path: Groschen
+      - path: Shared
     dependencies:
       - package: GroschenCore
+      - package: GroschenScan
+        products: [GroschenScan, GroschenStage]
     preBuildScripts:
       - name: Rust core is up to date
         basedOnDependencyAnalysis: false
@@ -51,14 +57,29 @@ targets:
         CFBundleDisplayName: Groschen
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        GroschenAppGroup: $(GROSCHEN_APP_GROUP)
+        NSCameraUsageDescription: Die Kamera nimmt deine Belege auf.
+        NSMicrophoneUsageDescription: Das Mikrofon hört zu, wenn du eine Ausgabe diktierst.
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
+  GroschenTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: GroschenTests
+    dependencies:
+      - target: Groschen
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(GROSCHEN_BUNDLE_ID).tests
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
   Groschen:
     build:
       targets:
         Groschen: all
+        GroschenTests: [test]
       preActions:
         # Builds what has changed in crates/: for the simulator only the quick one.
         - name: Rust core
@@ -74,5 +95,8 @@ schemes:
             exit 1
     run:
       config: Debug
+    test:
+      config: Debug
+      targets: [GroschenTests]
     archive:
       config: Release

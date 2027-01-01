@@ -1,0 +1,155 @@
+import CoreGraphics
+import CoreText
+import Foundation
+import GroschenCore
+import GroschenScan
+import GroschenStage
+import ImageIO
+import Testing
+import UniformTypeIdentifiers
+@testable import Groschen
+
+private let samples = URL(filePath: #filePath).appending(path: "../../../crates/samples/files").standardized
+
+/// Everything that is shared or picked goes through the inbox into the core.
+@Suite(.serialized) struct IntakeTests {
+    private let store: Store
+    private let folder = URL.temporaryDirectory.appending(path: "Test-\(UUID().uuidString)")
+
+    init() throws {
+        store = try Store.demo()
+        for left in store.inbox.waiting() { store.inbox.remove(left.folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+
+    private func hand(in files: [(String, Data)], id: String? = nil, receipt: String? = nil) throws -> InboxEntry {
+        let place = try store.inbox.prepare()
+        var entry = InboxEntry(id: id ?? store.core.newId(), created: 1_799_000_000, receipt: receipt)
+        for (name, data) in files {
+            try data.write(to: place.appending(path: name))
+            entry.files.append(.init(name: name, path: name))
+        }
+        try store.inbox.hand(in: place, entry)
+        return entry
+    }
+
+    private func sample(_ name: String) throws -> Data { try Data(contentsOf: samples.appending(path: "\(name).jpg")) }
+
+    private func encode(_ data: Data, as type: UTType, orientation: CGImagePropertyOrientation = .up) throws -> Data {
+        let image = try #require(CGImageSourceCreateWithData(data as CFData, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) })
+        let out = NSMutableData()
+        let to = try #require(CGImageDestinationCreateWithData(out, type.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(to, image, [kCGImagePropertyOrientation: orientation.rawValue] as CFDictionary)
+        #expect(CGImageDestinationFinalize(to))
+        return out as Data
+    }
+
+    @Test func arrivesExactlyOnce() async throws {
+        let entry = try hand(in: [("beleg.jpg", sample("tankstelle"))])
+        // closed after it was taken in and before the folder was gone: it is still there at the next start
+        let copy = folder.appending(path: "kopie")
+        try FileManager.default.copyItem(at: store.inbox.folder.appending(path: entry.id), to: copy)
+        await store.importer.run(store)
+        #expect(store.inbox.waiting().isEmpty)
+        let first = try #require(store.core.receipt(id: entry.id))
+        #expect(first.files.count == 1)
+        #expect(first.files[0].pictures.count == 1)
+
+        try FileManager.default.copyItem(at: copy, to: store.inbox.folder.appending(path: entry.id))
+        await store.importer.run(store)
+        #expect(store.inbox.waiting().isEmpty)
+        #expect(store.core.receipt(id: entry.id)?.files.count == 1)
+        #expect(store.failure == nil)
+    }
+
+    @Test func whatIsHalfWrittenDoesNotCount() throws {
+        let place = try store.inbox.prepare()
+        try sample("taxi").write(to: place.appending(path: "a.jpg"))
+        #expect(store.inbox.waiting().isEmpty)
+        store.inbox.remove(place)
+    }
+
+    @Test func amountsAreReadOnTheDevice() async throws {
+        try sample("tankstelle").write(to: folder.appending(path: "a.jpg"))
+        let file = try await Intake.prepare(.init(name: "a.jpg", path: "a.jpg"), in: folder)
+        #expect(file.text.contains("76,76") && file.text.contains("12,26"), "\(file.text)")
+        try sample("restaurant").write(to: folder.appending(path: "b.jpg"))
+        #expect(try await Intake.prepare(.init(name: "b.jpg", path: "b.jpg"), in: folder).codes.count == 1)
+    }
+
+    @Test func picturesOfAnyKindGetAnUprightPage() async throws {
+        let original = try sample("hotel")
+        for (name, type) in [("a.heic", UTType.heic), ("b.png", .png), ("c.jpg", .jpeg)] {
+            // lies on its side, and says so
+            try encode(original, as: type, orientation: .right).write(to: folder.appending(path: name))
+            let file = try await Intake.prepare(.init(name: name, path: name), in: folder)
+            let page = try #require(file.pages.first.flatMap { CGImageSourceCreateWithURL(URL(filePath: $0) as CFURL, nil) })
+            #expect(CGImageSourceGetType(page) as String? == UTType.jpeg.identifier)
+            let image = try #require(CGImageSourceCreateImageAtIndex(page, 0, nil))
+            #expect(image.width > image.height, "\(name) was turned")
+        }
+    }
+
+    @Test func pdfsKeepTheirTextAndGetPictures() async throws {
+        let data = NSMutableData()
+        var box = CGRect(x: 0, y: 0, width: 420, height: 595)
+        let c = try #require(CGDataConsumer(data: data).flatMap { CGContext(consumer: $0, mediaBox: &box, nil) })
+        for text in ["Rechnung 4711 vom 12.01.2027", "Gesamtbetrag 252,00 EUR"] {
+            c.beginPDFPage(nil)
+            let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: CTFontCreateWithName("Helvetica" as CFString, 18, nil)]))
+            c.textPosition = CGPoint(x: 40, y: 500)
+            CTLineDraw(line, c)
+            c.endPDFPage()
+        }
+        c.closePDF()
+        try (data as Data).write(to: folder.appending(path: "r.pdf"))
+        let file = try await Intake.prepare(.init(name: "r.pdf", path: "r.pdf"), in: folder)
+        #expect(file.pages.count == 2 && file.kind == "application/pdf")
+        let pages = file.text.components(separatedBy: "\u{0C}")
+        #expect(pages.count == 2 && pages[0].contains("4711") && pages[1].contains("252,00"))
+        let image = try #require(CGImageSourceCreateWithURL(URL(filePath: file.pages[0]) as CFURL, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) })
+        #expect(image.height > 2000)
+    }
+
+    @Test func invoicesInXMLAreTaken() async throws {
+        let entry = try hand(in: [("rechnung.xml", Data("<?xml version=\"1.0\"?><Invoice/>".utf8))])
+        await store.importer.run(store)
+        #expect(store.core.receipt(id: entry.id)?.files.first?.kind == "text/xml")
+    }
+
+    @Test func whatIsNoReceiptIsRefusedWithAReason() async throws {
+        let entry = try hand(in: [("notizen.txt", Data("Hallo".utf8))])
+        await store.importer.run(store)
+        #expect(store.failure?.contains("notizen.txt") == true)
+        #expect(store.core.receipt(id: entry.id) == nil && store.inbox.waiting().isEmpty)
+    }
+
+    @Test func whatIsEnteredByHand() throws {
+        let day = try #require(Date(isoDay: "2027-01-08"))
+        let id = try #require(store.add(what: "Parkuhr", amount: "4,5", day: day))
+        let receipt = try #require(store.receipt(id))
+        #expect(receipt.amount == "4,50\u{a0}€" && receipt.field(.date).raw == "2027-01-08")
+        #expect(store.add(what: "Parkuhr", amount: "viel", day: day) == nil && store.failure != nil)
+    }
+
+    @Test func moreForAReceiptThatIsThere() async throws {
+        let receipt = try #require(store.overview(.all(search: "Tankstelle")).months.first?.rows.first?.id)
+        let before = try #require(store.core.receipt(id: receipt)).files.count
+        _ = try hand(in: [("seite.jpg", sample("taxi"))], receipt: receipt)
+        await store.importer.run(store)
+        #expect(store.core.receipt(id: receipt)?.files.count == before + 1)
+    }
+
+    @Test func aPageMadeOfPartsKeepsAllShots() async throws {
+        var shots: [Shot] = []
+        for name in ["taxi", "parken"] {
+            let url = folder.appending(path: "\(name).jpg")
+            try sample(name).write(to: url)
+            shots.append(Shot(url: url, quad: .full))
+        }
+        // two different receipts do not become one page
+        #expect(await PageWork.page(shots, in: folder) == nil)
+        let pdf = try #require(PageMaker.pdf(shots.map(\.url)))
+        #expect(CGPDFDocument(CGDataProvider(data: pdf as CFData)!)?.numberOfPages == 2)
+    }
+}
