@@ -41,3 +41,11 @@ Der Simulator hat weder Kamera noch Mikrofon.
 - [ ] Flugmodus: Beleg aufnehmen, App schließen, Flugmodus aus. Ist er später da?
 - [ ] Rückfrage im Admin-Bereich stellen: kommt die Mitteilung?
 - [ ] Widget, Kontrollzentrum, Aktionstaste, Sperre mit Face ID
+
+Mit dem Finger ist die App noch nie ganz durchgegangen worden, deshalb auch:
+
+- [ ] Übersicht: suchen, filtern, Plus-Menü mit Foto, Datei und Diktat
+- [ ] Beleg: Werte ändern, Zweifel bestätigen, Rückfrage beantworten, löschen und zurückholen, Bild vergrößern
+- [ ] Reise: Mahlzeiten ankreuzen, „Ohne Übernachtung“
+- [ ] Verbinden: falscher Code, weiteres Gerät, anderer Server mit noch nicht gesendeten Belegen
+- [ ] Alles noch einmal dunkel, mit größter Schrift und mit VoiceOver
