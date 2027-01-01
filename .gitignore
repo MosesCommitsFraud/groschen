@@ -18,3 +18,4 @@
 /ios/GroschenCore/Sources/
 /ios/GroschenCore/.build/
 *.xcframework/
+/ios/*/Info.plist
