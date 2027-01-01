@@ -4,17 +4,22 @@
 //! its copy, so that a change is visible at once, and replaces the copy with what the server says.
 
 pub mod action;
+pub mod allowance;
 pub mod format;
 pub mod id;
 pub mod overview;
 pub mod people;
+pub mod rates;
 pub mod receipt;
 pub mod rules;
+pub mod settlement;
 pub mod trip;
 
 pub use action::{Action, NewReceipt, Op, Outcome};
+pub use allowance::Allowance;
 pub use id::{file_id, new_id};
 pub use people::{Access, CostCenter, Item, Lists, Person};
 pub use receipt::{Change, Field, Fields, FileRef, Hint, HintKind, Mark, Page, Payment, Reading, Receipt, Source, Status, Tax};
 pub use rules::{Actor, LogLine, Refusal};
+pub use settlement::{Settlement, settlement};
 pub use trip::{Day, Rate, Trip};
