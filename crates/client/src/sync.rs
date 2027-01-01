@@ -26,6 +26,7 @@ pub fn start(c: &Arc<Client>) {
 
 async fn run(weak: Weak<Client>, wake: Arc<Notify>) {
     let mut wait = RETRY.0;
+    let mut lower = None;
     loop {
         let Some(c) = weak.upgrade() else { return };
         if c.closed.load(Ordering::Relaxed) {
@@ -54,7 +55,7 @@ async fn run(weak: Weak<Client>, wake: Arc<Notify>) {
         if !active {
             wake.notified().await;
         } else if let Some((l, upto)) = listen {
-            tokio::select! { _ = news(&l, upto) => {}, _ = wake.notified() => {} }
+            tokio::select! { _ = news(&l, upto, &mut lower) => {}, _ = wake.notified() => {} }
         } else {
             let pause = if access == Some(Access::Blocked) { KNOCK_BLOCKED } else { KNOCK };
             tokio::select! { _ = tokio::time::sleep(pause) => {}, _ = wake.notified() => {} }
@@ -63,7 +64,9 @@ async fn run(weak: Weak<Client>, wake: Arc<Notify>) {
 }
 
 /// Returns when there is something the device does not know yet, or the connection is gone.
-async fn news(l: &Link, upto: u64) {
+/// `lower`: the last number below one's own that was looked into. The server starts anew from a backup with a lower one,
+/// but also has one after it has cleared away old receipts, and then asking again changes nothing.
+async fn news(l: &Link, upto: u64, lower: &mut Option<u64>) {
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
     let watch = l.watch(|e| _ = tx.send(e));
     tokio::pin!(watch);
@@ -77,7 +80,7 @@ async fn news(l: &Link, upto: u64) {
                 return;
             }
             e = rx.recv() => match e {
-                Some(Event::Changes(n)) if n <= upto => {}
+                Some(Event::Changes(n)) if n == upto || n < upto && lower.replace(n) == Some(n) => {}
                 _ => return,
             }
         }
@@ -207,11 +210,12 @@ async fn exchange(c: &Arc<Client>) -> Result<(), LinkOr> {
             return Err(LinkOr::Link(LinkError::Refused { code: ErrorCode::NotPaired, text: "Dieses Gerät ist nicht mehr verbunden.".into() }));
         }
         let active = me.person.as_ref().is_some_and(|p| p.access == Access::Active);
-        lock(&c.disk).set_json("me", &me).map_err(broken)?;
-        lock(&c.inner).me = me;
         if !active {
+            forget(c, &me).map_err(broken)?;
             return Ok(());
         }
+        lock(&c.disk).set_json("me", &me).map_err(broken)?;
+        lock(&c.inner).me = me;
     }
     let result = async {
         send(c, &l).await?;
@@ -242,6 +246,7 @@ fn forget(c: &Client, me: &Me) -> Result<(), Box<dyn std::error::Error + Send + 
         put_json(tx, "me", me)
     })?;
     (i.receipts, i.trips, i.people, i.lists, i.rates) = Default::default();
+    // what was sent belongs to the server now; otherwise the receipt would be drawn from it again
     i.ops.retain(|(_, sent)| !sent);
     (i.upto, i.epoch, i.seen, i.me) = (0, String::new(), Default::default(), me.clone());
     lock(&c.disk).remove(old.difference(&files(&i)));
@@ -412,6 +417,11 @@ async fn fetch_changes(c: &Arc<Client>, l: &Link) -> Result<bool, LinkOr> {
             }
             r => r?,
         };
+        // blocked just while the server was putting this together: nothing of it is theirs to see any more
+        if changes.me.person.as_ref().is_none_or(|p| p.access != Access::Active) {
+            forget(c, &changes.me).map_err(broken)?;
+            return Ok(false);
+        }
         let more = changes.more;
         again |= store(c, changes, all).map_err(broken)?;
         c.redraw();

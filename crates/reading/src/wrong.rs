@@ -168,6 +168,75 @@ async fn no_tax_on_it_is_no_reason_for_a_doubt() {
     }
 }
 
+/// Text recognition often returns the right column as lines of its own.
+fn split(s: &Sample) -> String {
+    groschen_samples::text(s).split("  ").map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n")
+}
+
+#[tokio::test]
+async fn columns_in_lines_of_their_own() {
+    for s in ALL {
+        let mut disk = Disk::default();
+        let mut f = disk.put("x.jpg", "image/jpeg", &blank());
+        f.text = split(s);
+        let ai = Script { main: good(s.name), lines: json!({}) };
+        let found = read(&receipt(f), &disk, &ctx(), Some(&ai)).await.unwrap();
+        let doubts: Vec<_> = found.values.iter().filter(|(_, m)| !m.doubt.is_empty()).collect();
+        assert!(doubts.is_empty(), "{}: {doubts:?}\n{}", s.name, split(s));
+    }
+    let c = count(&ALL, split, true, false, |_, _, _| String::new()).await;
+    println!("with text in split columns: {} wrong answers, {} passed", c.tried, c.passed.len());
+    assert!(c.tried > 1000 && c.passed.is_empty(), "{:#?}", c.passed);
+}
+
+/// Date, currency and tax, with the text of the device next to the picture.
+#[tokio::test]
+async fn the_other_values_that_matter() {
+    let mut tried = [0; 3];
+    let mut passed = vec![];
+    for s in ALL {
+        let t = truth(s.name);
+        let day = t.date.unwrap();
+        let mut wrong: Vec<(Field, Value)> = vec![];
+        for by in [-365, -31, -10, -3, -2, -1, 1, 2, 3, 10, 31] {
+            wrong.push((Field::Date, json!({ "date": (day + chrono::Duration::days(by)).to_string() })));
+        }
+        wrong.extend(crate::text::dates(&groschen_samples::text(s)).iter().filter(|d| d.date != day).map(|d| (Field::Date, json!({ "date": d.date.to_string() }))));
+        wrong.extend(["USD", "GBP", "CHF", "EUR", "SEK"].iter().filter(|c| **c != if t.currency.is_empty() { "EUR" } else { &t.currency }).map(|c| (Field::Currency, json!({ "currency": c, "currency_text": "" }))));
+        for (i, x) in t.taxes.iter().enumerate() {
+            for (key, v) in [("tax", x.tax + 10), ("tax", x.tax * 10), ("tax", x.net), ("net", x.net + 100), ("net", x.net - 1000)] {
+                let mut taxes = good(s.name)["taxes"].clone();
+                taxes[i][key] = json!(format::amount(v, "EUR"));
+                wrong.push((Field::Taxes, json!({ "taxes": taxes })));
+            }
+            let mut taxes = good(s.name)["taxes"].clone();
+            taxes[i]["rate"] = json!(if x.rate == 1900 { "7" } else { "19" });
+            wrong.push((Field::Taxes, json!({ "taxes": taxes })));
+        }
+        for (field, change) in wrong {
+            let mut a = good(s.name);
+            change.as_object().unwrap().iter().for_each(|(k, v)| a[k] = v.clone());
+            let mut disk = Disk::default();
+            let mut f = disk.put("x.jpg", "image/jpeg", &blank());
+            f.text = groschen_samples::text(s);
+            let r = receipt(f);
+            let found = read(&r, &disk, &ctx(), Some(&Script { main: a, lines: json!({}) })).await.unwrap();
+            let r = rules::take(&r, &found, 1, &ctx().lists).0;
+            tried[match field { Field::Date => 0, Field::Currency => 1, _ => 2 }] += 1;
+            let right = match field {
+                Field::Date => r.fields.date == t.date,
+                Field::Currency => r.fields.currency == t.currency,
+                _ => r.fields.taxes == t.taxes,
+            };
+            if !right && r.marks[&field].doubt.is_empty() {
+                passed.push(format!("{} {change}", s.name));
+            }
+        }
+    }
+    println!("wrong dates, currencies, taxes: {tried:?}, {} passed", passed.len());
+    assert!(passed.is_empty(), "{passed:#?}");
+}
+
 #[tokio::test]
 async fn without_tax_the_labels_have_to_do() {
     let c = count(&ALL, without_tax, true, false, |_, _, _| String::new()).await;
