@@ -51,9 +51,12 @@ impl TestServer {
         s
     }
 
+    pub fn config(&self) -> Config {
+        Config { data: self.dir.0.clone(), reach: net::Reach::Direct, admin_tools: true, reading_at_once: 1, ..Default::default() }
+    }
+
     pub async fn start(&mut self) {
-        let config = Config { data: self.dir.0.clone(), reach: net::Reach::Direct, admin_tools: true, reading_at_once: 1, ..Default::default() };
-        self.running = Some(server::start(config, self.store.clone(), self.reader.clone()).await.unwrap());
+        self.running = Some(server::start(self.config(), self.store.clone(), self.reader.clone()).await.unwrap());
     }
 
     /// Like pulling the plug, only that the port is free afterwards.
@@ -92,10 +95,16 @@ impl TestServer {
         self.store.set_admin(person, admin).unwrap();
     }
 
-    /// The whole app behind a surface, let in.
-    pub async fn app(&self, name: &str, admin: bool) -> App {
+    /// The whole app behind a surface, waiting.
+    pub async fn join(&self, name: &str) -> App {
         let a = App::new(DeviceKind::Computer);
         a.client.join(&self.ticket().to_text(), name).await.unwrap();
+        a
+    }
+
+    /// The same, let in.
+    pub async fn app(&self, name: &str, admin: bool) -> App {
+        let a = self.join(name).await;
         let id = a.client.state().me.id.clone();
         self.let_in(&id, admin);
         a.until(|s| s.standing == groschen_client::Standing::Ready && s.me.admin == admin).await;

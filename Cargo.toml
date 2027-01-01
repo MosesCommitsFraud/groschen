@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.1.4"
+version = "0.1.5"
 edition = "2024"
 license = "MIT"
 
@@ -13,6 +13,7 @@ groschen-link = { path = "crates/link" }
 groschen-reading = { path = "crates/reading" }
 groschen-samples = { path = "crates/samples" }
 groschen-client = { path = "crates/client" }
+groschen-export = { path = "crates/export" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 thiserror = "2"
@@ -34,6 +35,10 @@ debug = false
 # reads thousands of made-up receipts in its tests
 [profile.dev.package.groschen-reading]
 opt-level = 1
+
+# The code for pictures is generic and so compiled here: without this every photo in an export takes half a second.
+[profile.dev.package.groschen-export]
+opt-level = 2
 
 [profile.release]
 lto = "thin"

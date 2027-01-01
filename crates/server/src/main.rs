@@ -4,6 +4,7 @@ use groschen_link::{Link, Ticket, ai, net};
 use groschen_model::{Access, file_id};
 use groschen_server::backup;
 use groschen_server::config::Config;
+use groschen_server::mcp::{Running, State, Tools};
 use groschen_server::reading::Ai;
 use groschen_server::server::{self, log};
 use groschen_server::store::{CODE_MINUTES, Store};
@@ -18,6 +19,7 @@ const HELP: &str = "Groschen-Server
 groschen-server [--config groschen.toml] <Befehl>
 
   serve              läuft, bis er beendet wird
+  mcp                wie serve, dazu die Verwaltungsseite und Werkzeuge über stdio (MCP)
   status             was läuft und was fehlt
   check              KI und Sprachmodell ausprobieren
   company-code       der Firmencode als Text und QR-Code
@@ -172,19 +174,26 @@ async fn run(command: &str, args: &[String], config: Config) -> Result<()> {
         "try" => return try_out(args.first().context("welcher Code? groschen-server try GR1-…")?).await,
         "check" => return check(&config).await,
         "restore" => return restore(args, &config).await,
-        "serve" | "status" | "company-code" | "people" | "new-person" | "accept" | "admin" | "backup" => {}
+        "serve" | "mcp" | "status" | "company-code" | "people" | "new-person" | "accept" | "admin" | "backup" => {}
         _ => bail!("den Befehl {command} gibt es nicht\n\n{HELP}"),
     }
     let store = Arc::new(Store::open(&config.data)?);
     match command {
         "serve" => {
             let Some(_lock) = lock(&config.data)? else { bail!("ein anderer Server benutzt {} schon", config.data.display()) };
-            let reader = Arc::new(Ai(config.has_ai().then(|| config.ai.clone())));
-            let (router, _server) = server::start(config, store, reader).await?;
+            let (router, _server) = server::start(config.clone(), store, reader(&config)).await?;
             log(format_args!("ready, id {}", router.endpoint().id()));
             stop_signal().await;
             log(format_args!("stopping"));
             router.shutdown().await.ok();
+        }
+        "mcp" => {
+            let running = State::new(Running::Elsewhere);
+            let devices = tokio::spawn(answer_devices(config.clone(), store.clone(), running.clone()));
+            let tools = Tools { config, store, running };
+            // a platform ends it by closing the input, docker by a signal
+            tokio::select! { r = tools.run() => r?, _ = stop_signal() => {} }
+            devices.abort();
         }
         "backup" => {
             let t = backup::target(&store, config.backup.as_ref())?.context("es ist kein Sicherungsziel eingerichtet")?;
@@ -226,6 +235,37 @@ async fn run(command: &str, args: &[String], config: Config) -> Result<()> {
         }
     }
     Ok(())
+}
+
+fn reader(config: &Config) -> Arc<Ai> {
+    Arc::new(Ai(config.has_ai().then(|| config.ai.clone())))
+}
+
+/// A platform may start several of these, one per conversation: one answers the devices, and when it ends the next
+/// takes over.
+async fn answer_devices(config: Config, store: Arc<Store>, running: State) {
+    loop {
+        match lock(&config.data) {
+            Ok(Some(_lock)) => {
+                running.set(Running::Starting);
+                match server::start(config.clone(), store.clone(), reader(&config)).await {
+                    Ok((router, _server)) => {
+                        log(format_args!("ready, id {}", router.endpoint().id()));
+                        running.set(Running::Here);
+                        router.endpoint().closed().await;
+                    }
+                    Err(e) => log(format_args!("start failed: {e:#}")),
+                }
+                running.set(Running::No);
+            }
+            Ok(None) => running.set(Running::Elsewhere),
+            Err(e) => {
+                running.set(Running::No);
+                log(format_args!("{e:#}"));
+            }
+        }
+        tokio::time::sleep(Duration::from_secs(5)).await;
+    }
 }
 
 async fn restore(args: &[String], config: &Config) -> Result<()> {

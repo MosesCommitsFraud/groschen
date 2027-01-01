@@ -21,6 +21,7 @@ anyhow = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros", "io-std", "io-util", "signal", "fs"] }
 toml = "0.9"
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "stream"] }
+png = "0.18"
 qrcode = { version = "0.14", default-features = false }
 
 [dev-dependencies]

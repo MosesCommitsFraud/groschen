@@ -4,6 +4,7 @@
 
 pub mod backup;
 pub mod config;
+pub mod mcp;
 pub mod reading;
 pub mod server;
 pub mod store;
