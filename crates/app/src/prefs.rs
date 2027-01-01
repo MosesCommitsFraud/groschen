@@ -11,10 +11,8 @@ pub struct Prefs {
     /// Left, top, width, height of the window when it is not maximised.
     pub window: Option<[f32; 4]>,
     pub maximized: bool,
-    pub list_width: f32,
-    pub fields_width: f32,
-    /// One of `GroupBy::ALL`.
-    pub group: usize,
+    /// One of `GroupBy::ALL`, or none: one list after the other.
+    pub grouped: Option<usize>,
     /// Ask for Windows Hello or Touch ID before the receipts of everybody are shown.
     pub confirm_all: bool,
     /// What was put together last, one of `groschen_export::Kind::ALL`, and where it was saved.
@@ -26,7 +24,7 @@ pub struct Prefs {
 
 impl Default for Prefs {
     fn default() -> Self {
-        Self { theme: Choice::System, window: None, maximized: false, list_width: 400., fields_width: 392., group: 0, confirm_all: true, export: 0, export_dir: None, file: None }
+        Self { theme: Choice::System, window: None, maximized: false, grouped: None, confirm_all: true, export: 0, export_dir: None, file: None }
     }
 }
 
@@ -65,11 +63,11 @@ mod tests {
     fn survive_a_restart_and_a_broken_file() {
         let dir = std::env::temp_dir().join(format!("groschen-prefs-{}", std::process::id()));
         let mut p = Prefs::load(&dir);
-        (p.theme, p.window, p.list_width) = (Choice::Dark, Some([10., 20., 900., 700.]), 333.);
+        (p.theme, p.window, p.grouped) = (Choice::Dark, Some([10., 20., 900., 700.]), Some(2));
         p.save();
         assert_eq!(Prefs::load(&dir), p);
         std::fs::write(dir.join("app.json"), "{ kaputt").unwrap();
-        assert_eq!(Prefs::load(&dir).list_width, 400.);
+        assert_eq!(Prefs::load(&dir).grouped, None);
         std::fs::remove_dir_all(dir).ok();
     }
 }

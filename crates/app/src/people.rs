@@ -1,8 +1,8 @@
 //! For admins: who is there, who wants to come in, and from which devices.
 
-use crate::desk::{Desk, Drag as _, Room};
+use crate::desk::Desk;
 use crate::popup::Choice;
-use crate::theme::{BAR, EDGE, Look as _, RADIUS, Type as _};
+use crate::theme::{BAR, EDGE, Look as _, Type as _};
 use crate::trips::labelled;
 use crate::ui::*;
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -98,7 +98,7 @@ impl Desk {
                         l.sort_by_key(|p| (match p.person.access { Access::Waiting => 0, Access::Active => 1, Access::Blocked => 2 }, p.person.name.to_lowercase()));
                         let first = l.first().map(|p| p.person.id.clone());
                         (this.people.all, this.people.problem) = (Some(l), None);
-                        if this.open_person().is_none() && this.room(w) != Room::One {
+                        if this.open_person().is_none() && !this.is_narrow(w) {
                             this.show_person(first, w, cx);
                         } else {
                             this.fill_person(w, cx);
@@ -209,50 +209,41 @@ impl Desk {
                 None => d.child(spinner(18., t.muted)),
             };
         };
-        let one = self.room(window) == Room::One;
+        let one = self.is_narrow(window);
         let count = all.iter().filter(|p| p.person.access == Access::Active).count();
         let rows: Vec<_> = all.iter().enumerate().map(|(i, p)| {
             let (id, active) = (p.person.id.clone(), self.people.open.as_ref() == Some(&p.person.id));
             let waits = p.person.access == Access::Waiting;
             let second = match p.person.access {
-                Access::Waiting => "Wartet auf Freigabe".to_string(),
-                Access::Blocked => "Gesperrt".into(),
+                Access::Waiting | Access::Blocked => String::new(),
                 Access::Active => [p.person.admin.then(|| "Admin".to_string()), self.state.lists.cost_center(&p.person.cost_center)].into_iter().flatten().collect::<Vec<_>>().join(", "),
             };
             div()
                 .id(("person", i))
                 .relative()
                 .flex()
-                .flex_col()
-                .justify_center()
-                .h(px(52.))
-                .mx(px(6.))
-                .px(px(EDGE - 6.))
-                .rounded(px(RADIUS))
+                .items_center()
+                .gap(px(12.))
+                .h(px(58.))
+                .mx(px(16.))
+                .px(px(EDGE - 16.))
+                .rounded(px(8.))
                 .tab_index(0)
                 .focus_visible(|s| s.bg(t.hover))
                 .map(|d| if active { d.bg(t.selected) } else { d.hover(|s| s.bg(t.hover)) })
                 .when(p.person.access == Access::Blocked, |d| d.text_color(t.muted))
-                .child(div().truncate().child(p.person.name.clone()))
-                .child(div().flex().items_center().gap(px(6.)).small().text_color(t.muted).pt(px(1.)).when(waits, |d| d.child(dot(t.warn))).child(second))
+                .child(who(&p.person.id, &p.person.name, 32., cx))
+                .child(div().flex_1().min_w_0().child(div().truncate().strong().child(p.person.name.clone())).when(!second.is_empty(), |d| d.child(div().truncate().small().text_color(t.muted).child(second))))
+                .when(waits, |d| d.child(badge("Anfrage", Tone::Warn, cx)))
+                .when(p.person.access == Access::Blocked, |d| d.child(badge("Gesperrt", Tone::Plain, cx)))
                 .on_click(cx.listener(move |this, _, w, cx| this.show_person(Some(id.clone()), w, cx)))
         }).collect();
-        let bar = div()
-            .flex()
-            .h(px(BAR))
-            .flex_shrink_0()
-            .items_center()
-            .pl(px(EDGE))
-            .pr(px(EDGE - 7. + if one { self.cap } else { 0. }))
-            .border_b_1()
-            .border_color(t.line)
-            .child(div().flex_1().h_full().flex().items_center().drag_if(self.side_w > 0.).text_color(t.muted).child(if count == 1 { "1 Person".to_string() } else { format!("{count} Personen") }))
-            .child(button("invite", Kind::Quiet, cx).px(px(7.)).child(icon("plus").size(px(14.))).child("Einladen").on_click(cx.listener(|this, _, w, cx| this.invite(w, cx))));
-        let list = div().flex().flex_col().h_full().min_w_0().child(bar).child(div().id("people").flex_1().min_h_0().overflow_y_scroll().py(px(6.)).children(rows));
+        let bar = self.page_head("Personen", if count == 1 { "1 Person".to_string() } else { format!("{count} Personen") }, cx).child(button("invite", Kind::Plain, cx).child(icon("plus").size(px(14.))).child("Einladen").on_click(cx.listener(|this, _, w, cx| this.invite(w, cx))));
+        let list = div().flex().flex_col().h_full().min_w_0().child(bar).child(div().id("people").flex_1().min_h_0().overflow_y_scroll().pb(px(12.)).children(rows));
         match self.open_person().cloned().map(|p| self.person_editor(&p, one, window, cx)) {
             Some(e) if one => d.child(e),
             _ if one => d.child(list.flex_1()),
-            e => d.child(list.w(px(self.list_width(window))).flex_shrink_0().border_r_1().border_color(t.line)).child(e.unwrap_or_else(|| div().flex_1().h_full().bg(t.canvas))),
+            e => d.child(list.w(px(self.list_width(window))).flex_shrink_0().border_r_1().border_color(t.line)).child(e.unwrap_or_else(|| div().flex_1().h_full())),
         }
     }
 
@@ -260,7 +251,7 @@ impl Desk {
         let t = cx.look().clone();
         let (id, now, name) = (p.person.id.clone(), self.now(), p.person.name.clone());
         let waits = p.person.access == Access::Waiting;
-        let (first, last) = self.ends(icon_button("person-close", "x", "Schließen (Esc)", cx).on_click(cx.listener(|this, _, w, cx| this.show_person(None, w, cx))));
+        let close = icon_button("person-close", "x", "Schließen (Esc)", cx).on_click(cx.listener(|this, _, w, cx| this.show_person(None, w, cx)));
         let bar = div()
             .flex()
             .h(px(BAR))
@@ -268,12 +259,11 @@ impl Desk {
             .items_center()
             .gap(px(8.))
             .pl(px(EDGE))
-            .pr(px(EDGE - 7. + self.cap))
+            .pr(px(14.))
             .border_b_1()
             .border_color(t.line)
-            .children(first.filter(|_| one).map(|b| b.ml(px(-7.))))
-            .child(div().flex_1().min_w_0().h_full().flex().items_center().drag_if(self.side_w > 0.).child(div().min_w_0().truncate().strong().child(name.clone())))
-            .children(last.filter(|_| one));
+            .child(div().flex_1().min_w_0().h_full().flex().items_center().gap(px(10.)).child(who(&p.person.id, &name, 24., cx)).child(div().min_w_0().truncate().title().child(name.clone())))
+            .children(one.then_some(close));
         let devices = div()
             .flex()
             .flex_col()

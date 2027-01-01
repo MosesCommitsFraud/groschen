@@ -1,18 +1,19 @@
-//! The window: title bar, list, picture and fields, and what floats above them.
+//! The window: the bar on the left, the strip above, the panel with the page, and what floats above them.
 
 use crate::fields::Form;
-use crate::list::ListState;
+use crate::list::{ListState, Place};
 use crate::picture::Viewer;
 use crate::compose::Purpose;
 use crate::popup::{Choice, Popup};
 use crate::prefs::Prefs;
-use crate::theme::{self, BAR, CAPTION, CONTROL, EDGE, Look as _, RADIUS, SIDE, TITLE_BAR, Type as _, alpha};
+use crate::theme::{self, BAR, CONTROL, EDGE, GAP, HEAD, Look as _, PANEL, RADIUS, SIDE, TITLE_BAR, Type as _, alpha, glide};
 use crate::ui::*;
 use chrono::NaiveDate;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use groschen_client::{Client, Standing, State};
+use groschen_model::people::Access;
 use groschen_model::{Action, Receipt, Status, overview};
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -58,6 +59,11 @@ pub fn bind_keys(cx: &mut App) {
     ]);
 }
 
+/// An entry of the bar on the left.
+const ENTRY: f32 = 32.;
+/// More trips than these are only on their own page.
+const TRIPS: usize = 6;
+
 /// A short message at the bottom, perhaps with a way back.
 pub struct Toast {
     pub text: String,
@@ -65,36 +71,16 @@ pub struct Toast {
     seq: u64,
 }
 
-#[derive(Clone, Copy, PartialEq)]
-enum Edge {
-    List,
-    Fields,
-}
-
-/// How many panes fit side by side.
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Room {
-    /// List, or the open receipt.
-    One,
-    /// List and receipt, the picture above the fields.
-    Two,
-    Three,
-}
-
-/// From this width of the window on the pages stand beside it: list and receipt still fit next to them.
+/// From this width of the window on the bar stands on the left.
 const SIDE_FROM: f32 = 860.;
-/// From this width of a page on the picture has its own pane; a laptop with 1280 points gets it.
-const THREE_FROM: f32 = 1040.;
-/// What the picture keeps when the list is wide.
-const PICTURE: f32 = 420.;
-
-pub fn room(width: f32) -> Room {
-    match width {
-        w if w < 760. => Room::One,
-        w if w < 1120. => Room::Two,
-        _ => Room::Three,
-    }
-}
+/// Below this width a page shows one thing at a time: the list of trips, or the trip.
+const TWO_FROM: f32 = 760.;
+/// The sheet with a receipt, and what its fields need of it. What is left is for the picture.
+const SHEET: f32 = 800.;
+const FIELDS: f32 = 456.;
+/// Less than this beside the fields is too narrow for a picture, which then goes above them.
+const PICTURE: f32 = 260.;
+const SLIDE_OUT: Duration = Duration::from_millis(170);
 
 /// What the window shows below its title bar.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -108,16 +94,6 @@ pub enum Page {
 }
 
 impl Page {
-    fn icon(self) -> &'static str {
-        match self {
-            Page::Receipts => "receipt",
-            Page::Trips => "suitcase-rolling",
-            Page::People => "user",
-            Page::Lists => "tag",
-            Page::Settings => "gear",
-        }
-    }
-
     fn name(self) -> &'static str {
         match self {
             Page::Receipts => "Belege",
@@ -139,8 +115,12 @@ pub struct Desk {
     pub list_focus: FocusHandle,
     pub list: ListState,
     pub search: Entity<InputState>,
-    /// The receipt shown beside the list.
+    /// The receipt on the sheet.
     pub open: Option<String>,
+    /// Counts the sheets, so that each one slides in once.
+    sheets: usize,
+    /// The receipt whose sheet is just sliding out.
+    leaving: Option<String>,
     pub form: Form,
     pub page: Page,
     pub trips: crate::trips::TripForm,
@@ -153,13 +133,10 @@ pub struct Desk {
     toasts: u64,
     /// Where elements that something opens under were drawn last.
     pub anchors: Rc<RefCell<HashMap<SharedString, Bounds<Pixels>>>>,
-    resizing: Option<Edge>,
     /// Files held over the window.
     pub hover: Option<crate::add::Hover>,
     /// Files being read and converted.
     pub preparing: usize,
-    /// Room the bar at the top right leaves for the buttons of the window.
-    pub cap: f32,
     /// How wide the bar with the pages is in this frame.
     pub side_w: f32,
     pub compose: Option<crate::compose::Compose>,
@@ -176,10 +153,18 @@ pub struct Desk {
 
 impl Desk {
     pub fn new(client: Arc<Client>, changed: futures::channel::mpsc::UnboundedReceiver<()>, prefs: Prefs, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let search = cx.new(|cx| InputState::new(window, cx).placeholder("Suchen"));
-        let mut subs = vec![cx.subscribe(&search, |this, i, e: &InputEvent, cx| match e {
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder("Belege suchen"));
+        let mut subs = vec![cx.subscribe_in(&search, window, |this, i, e: &InputEvent, window, cx| match e {
             InputEvent::Change => {
                 this.list.filter.search = i.read(cx).value().to_string();
+                // what is found has to be seen
+                if !this.list.filter.search.is_empty() && (this.page != Page::Receipts || this.open.is_some()) {
+                    if this.page != Page::Receipts {
+                        this.take_everything(window, cx);
+                        this.page = Page::Receipts;
+                    }
+                    this.open(None, window, cx);
+                }
                 this.arrange(cx);
             }
             _ => cx.notify(),
@@ -205,7 +190,7 @@ impl Desk {
         }
         let clock = if client.is_demo() { NaiveDate::from_ymd_opt(2027, 1, 21).unwrap_or_default() } else { chrono::Local::now().date_naive() };
         let mut list = ListState::default();
-        list.by = overview::GroupBy::ALL.get(prefs.group).copied().unwrap_or_default();
+        list.by = prefs.grouped.and_then(|g| overview::GroupBy::ALL.get(g).copied());
         let mut this = Self {
             state: client.state(),
             clock,
@@ -214,6 +199,8 @@ impl Desk {
             list,
             search,
             open: None,
+            sheets: 0,
+            leaving: None,
             form: Form::new(window, cx),
             page: Page::default(),
             trips: crate::trips::TripForm::new(window, cx),
@@ -225,7 +212,6 @@ impl Desk {
             toast: None,
             toasts: 0,
             anchors: Default::default(),
-            resizing: None,
             hover: None,
             compose: None,
             dialog: None,
@@ -233,7 +219,6 @@ impl Desk {
             update: Default::default(),
             asking: false,
             preparing: 0,
-            cap: 0.,
             side_w: 0.,
             connect: crate::connect::Connect::new(window, cx),
             client,
@@ -242,11 +227,6 @@ impl Desk {
             _subs: subs,
         };
         this.arrange(cx);
-        if this.room(window) != Room::One
-            && let Some(first) = this.listed().first()
-        {
-            this.open(Some(first.clone()), window, cx);
-        }
         window.focus(&this.list_focus, cx);
         this.look_for_people(window, cx);
         this.listen(changed, window, cx);
@@ -305,24 +285,24 @@ impl Desk {
         if self.state.standing == Standing::Ready && f32::from(window.viewport_size().width) >= SIDE_FROM { SIDE } else { 0. }
     }
 
-    /// The width that is left for a page.
+    /// The width beside the bar.
     pub fn width(&self, window: &Window) -> f32 {
         f32::from(window.viewport_size().width) - self.side(window)
     }
 
-    /// Where the button that closes what is open goes: on the right, or on the left where the buttons of the window
-    /// lie on the same bar, so that the two crosses do not stand side by side.
-    pub fn ends<T>(&self, close: T) -> (Option<T>, Option<T>) {
-        if self.cap > 0. { (Some(close), None) } else { (None, Some(close)) }
+    /// Whether there is only room for one thing at a time.
+    pub fn is_narrow(&self, window: &Window) -> bool {
+        self.side(window) == 0. && self.width(window) < TWO_FROM
     }
 
-    pub fn room(&self, window: &Window) -> Room {
-        let w = self.width(window);
-        match self.side(window) {
-            // the pages only stand beside what has room for two
-            s if s > 0. => if w < THREE_FROM { Room::Two } else { Room::Three },
-            _ => room(w),
+    /// Of the sheet with the open receipt.
+    pub fn sheet_width(&self, window: &Window) -> f32 {
+        let w = self.width(window) - if self.side(window) > 0. { GAP } else { 0. };
+        if self.open_receipt().is_some_and(|r| r.files.is_empty()) {
+            return if w < SHEET { w } else { 560. };
         }
+        // a large window gives the picture more room
+        if w < SHEET + 40. { w } else { (w * 0.7).clamp(SHEET, 1120.) }
     }
 
     fn pages(&self) -> Vec<Page> {
@@ -401,7 +381,7 @@ impl Desk {
             Page::Settings => self.load_devices(cx),
             _ => {}
         }
-        if page == Page::Trips && self.open_trip().is_none() && self.room(window) != Room::One {
+        if page == Page::Trips && self.open_trip().is_none() && !self.is_narrow(window) {
             let first = self.state.trips.iter().filter(|t| t.deleted.is_none()).max_by_key(|t| t.start).map(|t| t.id.clone());
             self.show_trip(first, window, cx);
         }
@@ -456,7 +436,31 @@ impl Desk {
             return;
         }
         self.take_all(window, cx);
-        self.open = id;
+        let before = std::mem::replace(&mut self.open, id);
+        match (&self.open, before) {
+            (Some(_), None) => {
+                self.sheets += 1;
+                self.leaving = None;
+            }
+            (None, before) => {
+                self.leaving = before;
+                let sheet = self.sheets;
+                cx.spawn(async move |this, cx| {
+                    cx.background_executor().timer(SLIDE_OUT).await;
+                    this.update(cx, |this, cx| {
+                        if this.sheets == sheet && this.leaving.take().is_some() {
+                            cx.notify();
+                        }
+                    })
+                    .ok();
+                })
+                .detach();
+            }
+            _ => {}
+        }
+        if self.open.is_some() {
+            self.list.at = self.open.clone();
+        }
         self.show_open(window, cx);
         cx.notify();
     }
@@ -493,6 +497,8 @@ impl Desk {
         self.list.picked.clear();
         if self.open.as_ref().is_some_and(|o| gone.contains(o)) {
             self.open(next, window, cx);
+        } else if self.list.at.is_none() {
+            self.list.at = next;
         }
         let text = if gone.len() == 1 { "Beleg gelöscht".into() } else { format!("{} Belege gelöscht", gone.len()) };
         self.toast(text, Some(gone.into_iter().map(|receipt| Action::Restore { receipt }).collect()), cx);
@@ -506,7 +512,7 @@ impl Desk {
         self.take_all(window, cx);
         let ids: Vec<String> = self.chosen_receipts().into_iter().filter(|i| self.state.receipt(i).is_some_and(|r| !r.status.is_closed())).collect();
         let single = self.list.picked.is_empty();
-        let next = self.open.as_ref().and_then(|o| { let all = self.listed(); all.iter().position(|i| i == o).and_then(|i| all.get(i + 1).cloned()) });
+        let next = self.open.as_ref().or(self.list.at.as_ref()).and_then(|o| { let all = self.listed(); all.iter().position(|i| i == o).and_then(|i| all.get(i + 1).cloned()) });
         let mut done = 0;
         for receipt in ids {
             done += self.act(Action::SetStatus { receipt, status: Status::Checked, text: String::new() }, cx) as usize;
@@ -517,7 +523,11 @@ impl Desk {
         // one after the other, without the mouse
         if single && done == 1 && let Some(n) = next {
             self.reveal(&n);
-            self.open(Some(n), window, cx);
+            if self.open.is_some() {
+                self.open(Some(n), window, cx);
+            } else {
+                self.list.at = Some(n);
+            }
         } else {
             self.show_open(window, cx);
         }
@@ -572,7 +582,7 @@ impl Desk {
     /// Esc: step by step back to the list.
     fn cancel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.page != Page::Receipts {
-            let one = self.room(window) == Room::One;
+            let one = self.is_narrow(window);
             if self.page == Page::Lists && self.undo_list(window, cx) || self.page == Page::People && self.undo_name(window, cx) {
                 window.focus(&self.focus, cx);
             } else if one && self.page == Page::Trips && self.trips.open.is_some() {
@@ -587,15 +597,17 @@ impl Desk {
         if self.undo_typing(window, cx) {
             return;
         }
+        let searching = self.search.read(cx).focus_handle(cx).is_focused(window);
         if self.form.typing(window, cx) {
+            window.focus(&self.list_focus, cx);
+        } else if self.open.is_some() && !searching {
+            self.open(None, window, cx);
             window.focus(&self.list_focus, cx);
         } else if !self.list.filter.search.is_empty() {
             self.clear_search(window, cx);
             window.focus(&self.list_focus, cx);
         } else if !self.list.picked.is_empty() {
             self.list.picked.clear();
-        } else if self.list_focus.contains_focused(window, cx) && self.open.is_some() && !self.search.read(cx).focus_handle(cx).is_focused(window) {
-            self.open(None, window, cx);
         } else {
             window.focus(&self.list_focus, cx);
         }
@@ -674,7 +686,7 @@ impl Desk {
         all
     }
 
-    /// The bar of a window that is too narrow for the pages beside it, or not connected yet.
+    /// The bar of a window that is too narrow for the one on the left, or not connected yet.
     fn title_bar(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.look().clone();
         let mac = cfg!(target_os = "macos");
@@ -686,38 +698,52 @@ impl Desk {
             .flex_shrink_0()
             .items_center()
             .gap(px(8.))
-            .bg(t.canvas)
-            .border_b_1()
-            .border_color(t.line)
             .drag()
-            .pl(px(if mac && !window.is_fullscreen() { 84. } else { EDGE }))
-            .when(!mac, |d| d.child(img("app/icon-small.svg").size(px(18.)).flex_shrink_0()).when(!ready, |d| d.child(div().strong().child("Groschen"))))
-            .when(ready, |d| d.child(button("pages", Kind::Quiet, cx).occlude().relative().text_color(t.ink).child(self.anchor("pages")).child(self.page.name()).child(icon("caret-down").size(px(12.)).text_color(t.muted)).on_click(cx.listener(|this, _, w, cx| this.open_pages(w, cx)))))
+            .pl(px(if mac && !window.is_fullscreen() { 84. } else { 16. }))
+            .when(!mac, |d| d.child(img("app/icon-small.svg").size(px(20.)).flex_shrink_0()).when(!ready, |d| d.child(div().strong().child("Groschen"))))
+            .when(ready, |d| d.child(button("pages", Kind::Quiet, cx).occlude().relative().px(px(8.)).text_color(t.ink).child(self.anchor("pages")).child(self.page.name()).child(icon("caret-down").size(px(12.)).text_color(t.muted)).on_click(cx.listener(|this, _, w, cx| this.open_pages(w, cx)))))
             .child(div().flex_1().h_full())
             .children(self.notices(true, cx))
-            .when(ready && self.state.dictation, |d| d.child(icon_button("dictate-new", "microphone", if mac { "Beleg diktieren (⌘D)" } else { "Beleg diktieren (Strg+D)" }, cx).occlude().on_click(cx.listener(|this, _, w, cx| this.compose(Purpose::New, true, w, cx)))))
-            .when(ready, |d| d.child(button("add", Kind::Primary, cx).relative().child(self.anchor("add")).occlude().w(px(CONTROL)).px_0().child(icon("plus").size(px(14.))).tip(if mac { "Beleg hinzufügen (⌘N)" } else { "Beleg hinzufügen (Strg+N)" }).on_click(cx.listener(|this, _, w, cx| this.open_add(w, cx)))))
-            .child(div().w(px(if mac { EDGE - 8. } else { 4. })).flex_shrink_0())
+            .when(ready, |d| d.child(button("add", Kind::Primary, cx).occlude().w(px(CONTROL)).px_0().child(icon("plus").size(px(14.))).tip(if mac { "Neuer Beleg (⌘N)" } else { "Neuer Beleg (Strg+N)" }).on_click(cx.listener(|this, _, w, cx| this.open_add(w, cx)))))
+            .child(div().w(px(if mac { 8. } else { 4. })).flex_shrink_0())
             .when(!mac, |d| d.child(caption(window.is_maximized(), cx)))
     }
 
-    /// The pages, and what can be done from all of them.
+    /// The strip above the panel, by which the window is moved.
+    fn strip(&self, window: &Window, cx: &mut Context<Self>) -> Div {
+        let focused = self.search.read(cx).focus_handle(cx).is_focused(window);
+        div()
+            .flex()
+            .h(px(TITLE_BAR))
+            .flex_shrink_0()
+            .items_center()
+            .drag()
+            .child(self.search_box(focused, cx).w(px(340.)).flex_shrink_1())
+            .child(div().flex_1().min_w(px(24.)).h_full())
+            .when(cfg!(not(target_os = "macos")), |d| d.child(caption(window.is_maximized(), cx)))
+    }
+
+    /// Where the receipts are: by what has to be done, by trip, by person.
     fn sidebar(&self, window: &Window, cx: &mut Context<Self>) -> Div {
         let t = cx.look().clone();
         let mac = cfg!(target_os = "macos");
-        let everybody = self.state.me.admin && matches!(self.page, Page::Receipts | Page::Trips);
-        let waiting = self.waiting();
-        let name = if self.state.company.is_empty() { "Groschen".to_string() } else { self.state.company.clone() };
-        let item = |i: usize, page: Page, this: &Self, cx: &mut Context<Self>| {
-            let on = this.page == page;
+        let admin = self.state.me.admin;
+        let company = if self.state.company.is_empty() { "Groschen".to_string() } else { self.state.company.clone() };
+        let listed = self.page == Page::Receipts;
+        // rows are added from top to bottom, so that the plate below the chosen one knows where to go
+        let mut rows: Vec<AnyElement> = vec![];
+        let (mut y, mut chosen) = (0f32, None);
+        let line = |id: SharedString, on: bool, cx: &mut Context<Self>| {
+            let t = cx.look().clone();
             div()
-                .id(("page", i))
+                .id(id)
+                .relative()
                 .flex()
-                .h(px(CONTROL))
+                .h(px(ENTRY))
                 .flex_shrink_0()
                 .items_center()
-                .gap(px(9.))
-                .px(px(8.))
+                .gap(px(10.))
+                .px(px(10.))
                 .rounded(px(RADIUS))
                 .border_1()
                 .border_color(transparent_black())
@@ -725,69 +751,135 @@ impl Desk {
                 .tab_index(0)
                 .role(Role::Tab)
                 .focus_visible(|s| s.border_color(t.accent))
-                .map(|d| if on { d.bg(t.field_hover).text_color(t.ink).strong() } else { d.text_color(t.muted).hover(|s| s.bg(t.field).text_color(t.ink)) })
-                .child(icon(page.icon()))
-                .child(div().flex_1().min_w_0().truncate().child(page.name()))
-                .when(page == Page::People && waiting > 0, |d| d.child(div().px(px(6.)).rounded(px(8.)).bg(t.warn_soft).text_color(t.warn).small().digits().child(waiting.to_string())))
-                .on_click(cx.listener(move |this, _, w, cx| this.go(page, w, cx)))
+                .map(|d| if on { d.text_color(t.ink).strong() } else { d.text_color(t.mid).hover(|s| s.bg(t.hover).text_color(t.ink)) })
         };
-        let pages: Vec<_> = self.pages().into_iter().enumerate().map(|(i, p)| item(i, p, self, cx)).collect();
-        let me = cx.entity();
+        let sign = |e: AnyElement| div().flex().size(px(20.)).flex_shrink_0().items_center().justify_center().child(e);
+        let label = |s: String| div().flex_1().min_w_0().truncate().child(s);
+        let number = |n: usize, color: Hsla| div().small().digits().font_weight(FontWeight::NORMAL).text_color(color).child(n.to_string());
+
+        let counts = self.place_counts();
+        for (i, place) in Place::STATES.into_iter().enumerate() {
+            let on = listed && self.list.place == place;
+            if on {
+                chosen = Some(y);
+            }
+            let hot = place == Place::Turn && counts[i] > 0;
+            let color = if hot { t.warn } else if on { t.accent } else { t.muted };
+            let (name, sign) = (self.place_name(&place), sign(icon(place.icon()).size(px(18.)).text_color(color).into_any_element()));
+            rows.push(line(format!("place-{i}").into(), on, cx).child(sign).child(label(name)).when(counts[i] > 0 || i == 0, |d| d.child(number(counts[i], if hot { t.warn } else { t.muted }))).on_click(cx.listener(move |this, _, w, cx| this.go_place(place.clone(), w, cx))).into_any_element());
+            y += ENTRY;
+        }
+        // the heading leads to the page with all of them
+        let heading = |page: Page, y: &mut f32, chosen: &mut Option<f32>, cx: &mut Context<Self>| {
+            let on = self.page == page;
+            *y += 14.;
+            if on {
+                *chosen = Some(*y);
+            }
+            *y += ENTRY;
+            let group = SharedString::from(page.name());
+            line(group.clone(), on, cx)
+                .group(group.clone())
+                .mt(px(14.))
+                .when(!on, |d| d.small().text_color(t.muted))
+                .child(label(page.name().into()))
+                .child(div().text_color(t.muted).when(!on, |d| d.opacity(0.6).group_hover(group, |s| s.opacity(1.))).child(icon("caret-right").size(px(12.))))
+                .on_click(cx.listener(move |this, _, w, cx| this.go(page, w, cx)))
+                .into_any_element()
+        };
+        let mut trips: Vec<_> = self.state.trips.iter().filter(|t| t.deleted.is_none()).collect();
+        trips.sort_by_key(|t| (std::cmp::Reverse(t.start), &t.id));
+        rows.push(heading(Page::Trips, &mut y, &mut chosen, cx));
+        for trip in trips.into_iter().take(TRIPS) {
+            let place = Place::Trip(trip.id.clone());
+            let on = listed && self.list.place == place;
+            if on {
+                chosen = Some(y);
+            }
+            let of: Vec<_> = self.state.receipts.iter().filter(|r| r.deleted.is_none() && r.fields.trip == trip.id).collect();
+            let done = of.iter().filter(|r| r.status.is_closed()).count();
+            let share = if trip.status.is_closed() { 1. } else { done as f32 / of.len().max(1) as f32 };
+            let name = self.place_name(&place);
+            rows.push(line(format!("trip-{}", trip.id).into(), on, cx).child(sign(ring(share, cx).into_any_element())).child(label(name)).when(!of.is_empty(), |d| d.child(number(of.len(), t.muted))).on_click(cx.listener(move |this, _, w, cx| this.go_place(place.clone(), w, cx))).into_any_element());
+            y += ENTRY;
+        }
+        if admin {
+            rows.push(heading(Page::People, &mut y, &mut chosen, cx));
+            let waiting = self.waiting();
+            if waiting > 0 {
+                let text = if waiting == 1 { "1 Anfrage".to_string() } else { format!("{waiting} Anfragen") };
+                rows.push(line("waiting".into(), false, cx).text_color(t.warn).child(sign(icon("user").size(px(18.)).into_any_element())).child(label(text)).on_click(cx.listener(|this, _, w, cx| this.go(Page::People, w, cx))).into_any_element());
+                y += ENTRY;
+            }
+            if self.state.all {
+                for p in &self.state.people {
+                    let n = self.state.receipts.iter().filter(|r| r.deleted.is_none() && r.person == p.id).count();
+                    let place = Place::Person(p.id.clone());
+                    let on = listed && self.list.place == place;
+                    if p.access != Access::Active && n == 0 {
+                        continue;
+                    }
+                    if on {
+                        chosen = Some(y);
+                    }
+                    rows.push(line(format!("person-{}", p.id).into(), on, cx).child(sign(who(&p.id, &p.name, 20., cx).into_any_element())).child(label(p.name.clone())).child(number(n, t.muted)).on_click(cx.listener(move |this, _, w, cx| this.go_place(place.clone(), w, cx))).into_any_element());
+                    y += ENTRY;
+                }
+            } else {
+                rows.push(line("everybody".into(), false, cx).child(sign(icon("users").size(px(18.)).text_color(t.muted).into_any_element())).child(label("Belege aller zeigen".into())).on_click(cx.listener(|this, _, w, cx| this.switch_all(true, w, cx))).into_any_element());
+            }
+        }
+        let plate = chosen.map(|y| {
+            let (color, line, lift) = (t.plate, t.line, !t.dark);
+            div().absolute().left_0().right_0().h(px(ENTRY)).py(px(1.)).child(div().size_full().rounded(px(RADIUS)).bg(color).border_1().border_color(line).when(lift, |d| d.shadow(vec![BoxShadow { color: hsla(0., 0., 0., 0.06), offset: point(px(0.), px(1.)), blur_radius: px(2.), spread_radius: px(0.), inset: false }]))).with_spring("plate", SpringAnimation::new(SpringConfig::new(520., 42., 1.)).to(px(y)), |d, y| d.top(y))
+        });
+        let settings = self.page == Page::Settings;
         div()
             .flex()
             .flex_col()
             .w(px(SIDE))
             .h_full()
             .flex_shrink_0()
-            .bg(t.canvas)
-            .border_r_1()
-            .border_color(t.line)
+            .child(
+                div().flex().h(px(TITLE_BAR)).flex_shrink_0().items_center().drag().pl(px(if mac && !window.is_fullscreen() { 80. } else { 12. })).pr(px(12.)).map(|d| {
+                    let b = div().id("pages").occlude().relative().flex().flex_1().min_w_0().h(px(34.)).items_center().gap(px(10.)).px(px(8.)).rounded(px(RADIUS)).strong().when(!mac, |d| d.child(img("app/icon-small.svg").size(px(22.)).flex_shrink_0())).child(div().flex_1().min_w_0().truncate().child(company));
+                    d.child(if admin { b.cursor_pointer().tab_index(0).role(Role::Button).hover(|s| s.bg(t.hover)).focus_visible(|s| s.bg(t.hover)).child(self.anchor("pages")).child(icon("caret-down").size(px(14.)).text_color(t.muted)).on_click(cx.listener(|this, _, w, cx| this.open_company(w, cx))) } else { b })
+                }),
+            )
+            .child(div().id("places").flex_1().min_h_0().overflow_y_scroll().px(px(12.)).pt(px(10.)).child(div().relative().flex().flex_col().children(plate).children(rows)))
+            .child(div().flex().flex_col().px(px(12.)).children(self.notices(false, cx)))
             .child(
                 div()
                     .flex()
-                    .h(px(BAR))
                     .flex_shrink_0()
+                    .h(px(36.))
+                    .mb(px(8.))
+                    .mt(px(6.))
+                    .pl(px(20.))
+                    .pr(px(12.))
+                    .gap(px(10.))
                     .items_center()
-                    .gap(px(8.))
-                    .pl(px(if mac && !window.is_fullscreen() { 84. } else { EDGE + 4. }))
-                    .pr(px(EDGE))
-                    .drag()
-                    .when(!mac, |d| d.child(img("app/icon-small.svg").size(px(18.)).flex_shrink_0()))
-                    .child(div().flex_1().min_w_0().truncate().strong().child(name)),
+                    .child(who(&self.state.me.id, &self.state.me.name, 24., cx))
+                    .child(div().flex_1().min_w_0().truncate().text_color(t.mid).child(self.state.me.name.clone()))
+                    .child(icon_button("settings", "gear", "Einstellungen", cx).when(settings, |b| b.bg(t.selected).text_color(t.ink)).on_click(cx.listener(|this, _, w, cx| this.go(Page::Settings, w, cx)))),
             )
-            .child(
-                div()
-                    .flex()
-                    .gap(px(4.))
-                    .px(px(12.))
-                    .pt(px(2.))
-                    .pb(px(12.))
-                    .child(
-                        button("add", Kind::Plain, cx)
-                            .relative()
-                            .flex_1()
-                            .min_w_0()
-                            .justify_start()
-                            .px(px(8.))
-                            .gap(px(9.))
-                            .child(self.anchor("add"))
-                            .child(icon("plus").text_color(t.muted))
-                            .child(div().flex_1().min_w_0().truncate().child("Neuer Beleg"))
-                            .child(div().small().font_weight(FontWeight::NORMAL).text_color(t.faint).child(if mac { "⌘N" } else { "Strg N" }))
-                            .on_click(cx.listener(|this, _, w, cx| this.open_add(w, cx))),
-                    )
-                    .when(self.state.dictation, |d| d.child(icon_button("dictate-new", "microphone", if mac { "Beleg diktieren (⌘D)" } else { "Beleg diktieren (Strg+D)" }, cx).on_click(cx.listener(|this, _, w, cx| this.compose(Purpose::New, true, w, cx))))),
-            )
-            .child(div().flex().flex_col().gap(px(1.)).px(px(12.)).children(pages))
-            .when(everybody, |d| d.child(div().px(px(12.)).pt(px(16.)).child(segments("everybody", &["Meine", "Alle"], self.state.all as usize, move |i, w, cx| me.update(cx, |this, cx| this.switch_all(i == 1, w, cx)), cx).w_full())))
-            .child(div().flex_1().min_h_0())
-            .child(div().flex().flex_col().gap(px(1.)).px(px(12.)).pb(px(12.)).children(self.notices(false, cx)).child(item(9, Page::Settings, self, cx)))
     }
 
-    /// The name of a page that has no bar of its own, where the window is moved.
-    fn page_bar(&self, cx: &App) -> Div {
+    /// Admins: what belongs to the company and not to a receipt.
+    fn open_company(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let c = vec![Choice::new("people", "Personen").icon("users"), Choice::new("lists", "Listen").icon("tag"), if self.state.all { Choice::new("switch", "Nur meine Belege").icon("user").line() } else { Choice::new("switch", "Belege aller zeigen").icon("users").line() }];
+        self.choose("pages", c, "", false, |this, v, w, cx| match v {
+            "people" => this.go(Page::People, w, cx),
+            "lists" => this.go(Page::Lists, w, cx),
+            _ => this.switch_all(!this.state.all, w, cx),
+        }, window, cx);
+    }
+
+    /// The name of a page and what can be done there. A narrow window has the name in its bar.
+    pub fn page_head(&self, name: impl Into<SharedString>, below: impl Into<SharedString>, cx: &App) -> Div {
+        let (name, below) = (name.into(), below.into());
         let t = cx.look();
-        div().flex().h(px(BAR)).flex_shrink_0().items_center().pl(px(EDGE)).pr(px(EDGE + self.cap)).border_b_1().border_color(t.line).child(div().strong().child(self.page.name())).child(div().flex_1().h_full().drag())
+        div().flex().h(px(HEAD)).flex_shrink_0().items_center().gap(px(8.)).px(px(EDGE)).child(div().flex_1().min_w_0().child(div().headline().truncate().child(name)).when(!below.is_empty(), |d| d.child(div().text_size(px(13.)).text_color(t.muted).truncate().child(below))))
     }
 
     /// All pages in one menu, where there is no room for them side by side.
@@ -797,7 +889,7 @@ impl Desk {
         pages.push(Page::Settings);
         let mut c: Vec<Choice> = pages.iter().map(|p| Choice::new(p.name(), p.name()).detail(if *p == Page::People && n > 0 { format!("{n} neu") } else { String::new() })).collect();
         if self.state.me.admin && matches!(self.page, Page::Receipts | Page::Trips) {
-            c.push(Choice::new("switch", if self.state.all { "Nur meine zeigen" } else { "Alle Personen zeigen" }).line());
+            c.push(Choice::new("switch", if self.state.all { "Nur meine Belege" } else { "Belege aller zeigen" }).line());
         }
         self.choose("pages", c, self.page.name(), false, move |this, v, w, cx| match pages.iter().find(|p| p.name() == v) {
             Some(p) => this.go(*p, w, cx),
@@ -805,49 +897,50 @@ impl Desk {
         }, window, cx);
     }
 
-    /// `top`: it is the first thing below the edge of the window, and the window is moved by it.
-    fn picture_bar(&self, top: bool, cx: &mut Context<Self>) -> Div {
+    /// Below the picture, at the height of what is done with the receipt.
+    fn picture_bar(&self, cx: &mut Context<Self>) -> Option<Div> {
         let t = cx.look().clone();
         let v = self.viewer.read(cx);
         let (at, n) = (v.at, v.pages.len());
-        let (name, shows, fit) = (v.page().map(|p| p.name.clone()).unwrap_or_default(), v.page().is_some_and(|p| p.picture.is_some()), v.is_fit());
+        let (shows, fit) = (v.page().is_some_and(|p| p.picture.is_some()), v.is_fit());
+        if n == 0 {
+            return None;
+        }
         let tool = |id: &'static str, name: &str, tip: &'static str, f: fn(&mut Viewer, &mut Context<Viewer>), cx: &mut Context<Self>| {
             let v = self.viewer.clone();
             icon_button(id, name, tip, cx).on_click(move |_, _, cx| v.update(cx, f))
         };
-        div()
-            .flex()
-            .h(px(BAR))
-            .flex_shrink_0()
-            .items_center()
-            .gap(px(2.))
-            .pl(px(EDGE))
-            .pr(px(EDGE - 7.))
-            .bg(t.canvas)
-            .border_b_1()
-            .border_color(t.line)
-            .child(div().flex_1().min_w_0().h_full().flex().items_center().drag_if(top && self.side_w > 0.).child(div().min_w_0().truncate().text_color(t.muted).child(name)))
-            .when(n > 1, |d| {
-                d.child(disabled(tool("page-back", "caret-left", "Vorige Seite", |v, cx| v.go(v.at.saturating_sub(1), cx), cx), at == 0))
-                    .child(div().digits().text_color(t.muted).child(format!("{} / {n}", at + 1)))
-                    .child(disabled(tool("page-on", "caret-right", "Nächste Seite", |v, cx| v.go(v.at + 1, cx), cx), at + 1 >= n))
-            })
-            .when(shows, |d| {
-                d.child(tool("smaller", "magnifying-glass-minus", "Kleiner", |v, cx| v.zoom_by(0.8, point(0., 0.), cx), cx))
-                    .child(tool("larger", "magnifying-glass-plus", "Größer", |v, cx| v.zoom_by(1.25, point(0., 0.), cx), cx))
-                    .child(disabled(tool("fit", "arrows-in", "Einpassen", |v, cx| v.fit(cx), cx), fit))
-                    .child(tool("turn", "arrow-clockwise", "Drehen", |v, cx| v.turn(cx), cx))
-            })
-            .when(n > 0, |d| {
-                d.child(icon_button("save-file", "download-simple", "Original speichern", cx).on_click(cx.listener(|this, _, w, cx| this.save_original(w, cx))))
-                    .child(icon_button("open-file", "arrow-square-out", "Mit dem Standardprogramm öffnen", cx).on_click(cx.listener(|this, _, w, cx| this.open_original(w, cx))))
-            })
+        Some(
+            div()
+                .flex()
+                .h(px(BAR))
+                .flex_shrink_0()
+                .items_center()
+                .gap(px(2.))
+                .px(px(EDGE - 8.))
+                .border_t_1()
+                .border_color(t.line)
+                .when(n > 1, |d| {
+                    d.child(disabled(tool("page-back", "caret-left", "Vorige Seite", |v, cx| v.go(v.at.saturating_sub(1), cx), cx), at == 0))
+                        .child(div().digits().text_color(t.muted).whitespace_nowrap().child(format!("{} / {n}", at + 1)))
+                        .child(disabled(tool("page-on", "caret-right", "Nächste Seite", |v, cx| v.go(v.at + 1, cx), cx), at + 1 >= n))
+                })
+                .when(shows, |d| {
+                    d.child(tool("smaller", "magnifying-glass-minus", "Kleiner", |v, cx| v.zoom_by(0.8, point(0., 0.), cx), cx))
+                        .child(tool("larger", "magnifying-glass-plus", "Größer", |v, cx| v.zoom_by(1.25, point(0., 0.), cx), cx))
+                        .when(!fit, |d| d.child(tool("fit", "arrows-in", "Einpassen", |v, cx| v.fit(cx), cx)))
+                        .child(tool("turn", "arrow-clockwise", "Drehen", |v, cx| v.turn(cx), cx))
+                })
+                .child(div().flex_1())
+                .child(icon_button("save-file", "download-simple", "Original speichern", cx).on_click(cx.listener(|this, _, w, cx| this.save_original(w, cx))))
+                .child(icon_button("open-file", "arrow-square-out", "Mit dem Standardprogramm öffnen", cx).on_click(cx.listener(|this, _, w, cx| this.open_original(w, cx)))),
+        )
     }
 
     /// What is done with a receipt once it is filled in.
     fn fields_foot(&self, r: &Receipt, cx: &mut Context<Self>) -> Option<Div> {
         let t = cx.look().clone();
-        let d = div().flex().h(px(BAR)).flex_shrink_0().items_center().gap(px(8.)).px(px(EDGE)).border_t_1().border_color(t.line);
+        let d = div().flex().h(px(BAR)).flex_shrink_0().items_center().justify_end().gap(px(8.)).px(px(EDGE)).border_t_1().border_color(t.line);
         if !self.state.me.admin {
             // one after the other
             let next = self.next_to_fill().filter(|_| r.status == Status::Open && !r.is_to_fill())?;
@@ -869,84 +962,98 @@ impl Desk {
             }))
         };
         Some(match r.status {
-            Status::Checked => d.child(set("refund", Kind::Primary, "Erstattet", Status::Refunded, cx)).child(set("reopen", Kind::Plain, "Wieder öffnen", Status::Open, cx)),
+            Status::Checked => d.child(set("reopen", Kind::Plain, "Wieder öffnen", Status::Open, cx)).child(set("refund", Kind::Primary, "Erstattet", Status::Refunded, cx)),
             Status::Refunded => d.child(set("reopen", Kind::Plain, "Wieder öffnen", Status::Open, cx)),
             Status::Reading => return None,
-            s => d.child(set("check", Kind::Primary, "Geprüft", Status::Checked, cx).tip(if cfg!(target_os = "macos") { "⌘↵" } else { "Strg+Enter" })).when(s == Status::Open, |d| {
-                let id = r.id.clone();
-                d.child(button("ask", Kind::Plain, cx).child("Rückfrage").on_click(cx.listener(move |this, _, w, cx| this.compose(Purpose::Question(vec![id.clone()]), false, w, cx))))
-            }),
+            s => d
+                .when(s == Status::Open, |d| {
+                    let id = r.id.clone();
+                    d.child(button("ask", Kind::Plain, cx).child("Rückfrage").on_click(cx.listener(move |this, _, w, cx| this.compose(Purpose::Question(vec![id.clone()]), false, w, cx))))
+                })
+                .child(set("check", Kind::Primary, "Geprüft", Status::Checked, cx).tip(if cfg!(target_os = "macos") { "⌘↵" } else { "Strg+Enter" })),
         })
     }
 
-    fn divider(&self, edge: Edge, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = cx.look().clone();
-        let on = self.resizing == Some(edge);
-        // wider to grab than to see
-        div().relative().w(px(1.)).h_full().flex_shrink_0().bg(if on { t.accent } else { t.line }).child(
-            div().id(if edge == Edge::List { "edge-list" } else { "edge-fields" }).absolute().top_0().bottom_0().left(px(-3.)).w(px(7.)).cursor_col_resize().on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| {
-                this.resizing = Some(edge);
-                cx.stop_propagation();
-                cx.notify();
-            })),
-        )
-    }
-
-    /// Of the list beside an open receipt.
+    /// Of the list of trips or people beside the open one.
     pub fn list_width(&self, window: &Window) -> f32 {
-        let w = self.width(window);
-        let wide = self.prefs.list_width.clamp(300., (w * 0.45).max(300.));
-        // beside a picture the list gives way first
-        let picture = self.page == Page::Receipts && self.open_receipt().is_some() && self.room(window) == Room::Three;
-        if picture { wide.min((w - self.fields_width(window) - PICTURE).max(300.)) } else { wide }
+        (self.width(window) * 0.36).clamp(300., 400.)
     }
 
-    fn fields_width(&self, window: &Window) -> f32 {
-        self.prefs.fields_width.clamp(340., 560.).min((self.width(window) - 300. - 340.).max(340.))
-    }
-
-    fn panes(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+    /// The list, and the sheet with the open receipt above it. What is on the left stays within reach.
+    fn receipts(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let side = self.side(window);
+        let w = self.width(window) - if side > 0. { GAP } else { 0. };
+        let d = div().relative().flex().flex_1().min_h_0().w_full().overflow_hidden();
+        let (id, leaves) = match (&self.open, &self.leaving) {
+            (Some(o), _) => (o.clone(), false),
+            (None, Some(l)) => (l.clone(), true),
+            _ => return d.child(self.render_list(w, window, cx)),
+        };
+        let Some(r) = self.state.receipt(&id).cloned() else { return d.child(self.render_list(w, window, cx)) };
         let t = cx.look().clone();
-        let w = self.width(window);
-        let room = self.room(window);
-        let d = div().flex().flex_1().min_h_0().w_full();
-        let Some(r) = self.open_receipt().cloned() else { return d.child(self.render_list(w, window, cx)) };
-        let list_w = self.list_width(window);
-        let fields_w = self.fields_width(window);
-        // said in full: the bar above has little room beside the buttons of the window
+        let width = self.sheet_width(window);
+        let full = width >= w;
+        // nothing of the list would be seen
+        let list = (!full || leaves || cx.reduce_motion()).then(|| self.render_list(w, window, cx));
+        let n = self.sheets;
+        let sheet = self.sheet(&r, width, window, cx);
+        let corner = if side > 0. { PANEL - 1. } else { 0. };
+        let dim = div().id("sheet-back").absolute().inset_0().occlude().rounded(px(corner)).bg(t.dim).on_click(cx.listener(|this, _, w, cx| this.open(None, w, cx)));
+        let sheet = div()
+            .id("sheet")
+            .absolute()
+            .top_0()
+            .bottom_0()
+            .w(px(width))
+            .occlude()
+            .rounded(px(corner))
+            .bg(t.surface)
+            .when(!full, |d| d.border_l_1().border_color(t.line_strong).shadow(vec![BoxShadow { color: alpha(t.shadow, 0.5), offset: point(px(-6.), px(0.)), blur_radius: px(20.), spread_radius: px(0.), inset: false }]))
+            .child(sheet);
+        d.children(list).map(|d| {
+            if leaves {
+                d.child(dim.with_animation(("dim-out", n), Animation::new(SLIDE_OUT), |d, x| d.opacity(1. - x))).child(sheet.with_animation(("sheet-out", n), Animation::new(SLIDE_OUT), move |d, x| d.right(px(-width * x * x))))
+            } else {
+                d.child(dim.with_animation(("dim-in", n), Animation::new(Duration::from_millis(200)), |d, x| d.opacity(x))).child(sheet.with_animation(("sheet-in", n), Animation::new(Duration::from_millis(260)).with_easing(glide), move |d, x| d.right(px(-width * (1. - x)))))
+            }
+        })
+    }
+
+    /// Bar, picture, fields, and what is done with the receipt.
+    fn sheet(&mut self, r: &Receipt, width: f32, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let t = cx.look().clone();
+        let beside = !r.files.is_empty() && width - FIELDS >= PICTURE;
+        let above = !r.files.is_empty() && !beside;
         let problem = (r.status == Status::Reading && !r.reading.problem.is_empty())
-            .then(|| div().flex_shrink_0().px(px(EDGE)).py(px(8.)).bg(t.warn_soft).border_b_1().border_color(t.line).child(r.reading.problem.clone()));
-        let foot = self.fields_foot(&r, cx);
+            .then(|| div().flex_shrink_0().px(px(EDGE)).py(px(9.)).bg(t.warn_soft).border_b_1().border_color(t.line).text_color(t.warn).child(r.reading.problem.clone()));
         let fields = div()
             .flex()
             .flex_col()
             .h_full()
             .min_w_0()
-            .bg(t.surface)
-            .child(self.fields_bar(&r, cx))
+            .map(|d| if beside { d.w(px(FIELDS)).flex_shrink_0() } else { d.flex_1() })
             .children(problem)
-            .child(div().id(SharedString::from(format!("fields-{}", r.id))).flex_1().min_h_0().overflow_y_scroll()
-                .when(room != Room::Three && !r.files.is_empty(), |d| d.child(div().h(px((f32::from(window.viewport_size().height) * 0.4).max(180.))).flex().flex_col().border_b_1().border_color(t.line).child(self.picture_bar(false, cx)).child(div().flex_1().min_h_0().child(self.viewer.clone()))))
-                .child(self.render_fields(&r, window, cx)))
-            .children(foot);
-        match room {
-            Room::One => d.child(fields.flex_1()),
-            Room::Two => d.child(div().w(px(list_w)).h_full().flex_shrink_0().child(self.render_list(list_w, window, cx))).child(self.divider(Edge::List, cx)).child(fields.flex_1()),
-            Room::Three => d
-                .child(div().w(px(list_w)).h_full().flex_shrink_0().child(self.render_list(list_w, window, cx)))
-                .child(self.divider(Edge::List, cx))
-                .child(div().flex().flex_col().flex_1().min_w_0().h_full().child(self.picture_bar(true, cx)).child(div().flex_1().min_h_0().child(self.viewer.clone())))
-                .child(self.divider(Edge::Fields, cx))
-                .child(fields.w(px(fields_w)).flex_shrink_0()),
-        }
+            .child(
+                div()
+                    .id(SharedString::from(format!("fields-{}", r.id)))
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .when(above, |d| d.child(div().h(px((f32::from(window.viewport_size().height) * 0.4).max(200.))).flex().flex_col().bg(t.paper).border_b_1().border_color(t.line).child(div().flex_1().min_h_0().child(self.viewer.clone())).children(self.picture_bar(cx))))
+                    .child(self.render_fields(r, window, cx)),
+            )
+            .children(self.fields_foot(r, cx));
+        div().flex().flex_col().size_full().child(self.fields_bar(r, cx)).child(
+            div().flex().flex_1().min_h_0().when(beside, |d| d.child(div().flex().flex_col().flex_1().min_w_0().h_full().rounded_bl(px(PANEL - 1.)).bg(t.paper).border_r_1().border_color(t.line).child(div().flex_1().min_h_0().child(self.viewer.clone())).children(self.picture_bar(cx)))).child(fields),
+        )
     }
 
     fn render_toast(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         let toast = self.toast.as_ref()?;
         let t = cx.look().clone();
-        let (bg, fg) = if t.dark { (t.line_strong, t.ink) } else { (t.ink, t.surface) };
+        let (bg, fg) = inverse(&t);
         Some(deferred(
-            div().absolute().bottom(px(BAR + 16.)).left(px(self.side_w)).right_0().flex().justify_center().child(
+            div().absolute().bottom(px(28.)).left(px(self.side_w)).right_0().flex().justify_center().child(
                 div()
                     .id("toast")
                     .occlude()
@@ -962,7 +1069,7 @@ impl Desk {
                     .text_color(fg)
                     .shadow(vec![BoxShadow { color: t.shadow, offset: point(px(0.), px(6.)), blur_radius: px(20.), spread_radius: px(-4.), inset: false }])
                     .child(toast.text.clone())
-                    .when(toast.undo.is_some(), |d| d.child(div().id("undo").strong().cursor_pointer().text_color(if t.dark { t.accent } else { gpui_kit::rgb(0xa9d3c3).into() }).hover(|s| s.underline()).child("Rückgängig").on_click(cx.listener(|this, _, w, cx| this.take_back(w, cx))))),
+                    .when(toast.undo.is_some(), |d| d.child(div().id("undo").strong().cursor_pointer().text_color(if t.dark { t.accent } else { t.primary }).hover(|s| s.underline()).child("Rückgängig").on_click(cx.listener(|this, _, w, cx| this.take_back(w, cx))))),
             ),
         ).with_priority(5))
     }
@@ -971,11 +1078,6 @@ impl Desk {
 /// Where the window is taken hold of to move it. Nothing that can be clicked may lie in it, or it has to `occlude`.
 pub trait Drag: Sized {
     fn drag(self) -> Self;
-
-    /// Only the bars at the upper edge move the window, not the ones further down.
-    fn drag_if(self, top: bool) -> Self {
-        if top { self.drag() } else { self }
-    }
 }
 
 impl Drag for Div {
@@ -1021,7 +1123,6 @@ impl Render for Desk {
         let t = cx.look().clone();
         let ready = self.state.standing == Standing::Ready;
         let side = self.side(window);
-        self.cap = if side > 0. { CAPTION } else { 0. };
         self.side_w = side;
         div()
             .key_context("Desk")
@@ -1030,7 +1131,7 @@ impl Render for Desk {
             .flex()
             .flex_col()
             .size_full()
-            .bg(t.surface)
+            .bg(t.canvas)
             .text_color(t.ink)
             .font_family(theme::FONT)
             .body()
@@ -1070,8 +1171,11 @@ impl Render for Desk {
             .on_action(cx.listener(|this, _: &First, w, cx| this.step(-1_000_000, false, w, cx)))
             .on_action(cx.listener(|this, _: &Last, w, cx| this.step(1_000_000, false, w, cx)))
             .on_action(cx.listener(|this, _: &Enter, w, cx| {
-                // into the fields
-                if let Some(i) = this.open_receipt().and(this.form.inputs.get(&groschen_model::Field::Gross)).cloned() {
+                // the receipt, and once it is open its fields
+                if let (None, Some(id)) = (&this.open, this.list.at.clone()) {
+                    this.list.picked.clear();
+                    this.open(Some(id), w, cx);
+                } else if let Some(i) = this.open_receipt().and(this.form.inputs.get(&groschen_model::Field::Gross)).cloned() {
                     i.update(cx, |i, cx| i.focus(w, cx));
                 } else {
                     this.step(0, false, w, cx);
@@ -1079,27 +1183,6 @@ impl Render for Desk {
             }))
             .on_action(cx.listener(|this, _: &NextPage, _, cx| this.viewer.update(cx, |v, cx| v.go(v.at + 1, cx))))
             .on_action(cx.listener(|this, _: &PreviousPage, _, cx| this.viewer.update(cx, |v, cx| v.go(v.at.saturating_sub(1), cx))))
-            .when(self.resizing.is_some(), |d| {
-                d.cursor_col_resize()
-                    .on_mouse_move(cx.listener(|this, e: &MouseMoveEvent, w, cx| {
-                        if e.pressed_button != Some(MouseButton::Left) {
-                            this.resizing = None;
-                            this.prefs.save();
-                        }
-                        let (x, all) = (f32::from(e.position.x) - this.side(w), this.width(w));
-                        match this.resizing {
-                            Some(Edge::List) => this.prefs.list_width = x.clamp(300., (all * 0.45).max(300.)),
-                            Some(Edge::Fields) => this.prefs.fields_width = (all - x).clamp(340., 560.).min((all - 640.).max(340.)),
-                            None => {}
-                        }
-                        cx.notify();
-                    }))
-                    .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, cx| {
-                        this.resizing = None;
-                        this.prefs.save();
-                        cx.notify();
-                    }))
-            })
             .on_drag_move(cx.listener(|this, e: &DragMoveEvent<ExternalPaths>, w, cx| this.hover_files(Some(e.event.position.x.into()), w, cx)))
             .on_drop(cx.listener(|this, p: &ExternalPaths, w, cx| {
                 let files = p.paths().iter().cloned().map(groschen_intake::Incoming::Path).collect();
@@ -1107,25 +1190,23 @@ impl Render for Desk {
             }))
             .when(side == 0., |d| d.child(self.title_bar(window, cx)))
             .child({
-                let named = side > 0. && matches!(self.page, Page::Lists | Page::Settings);
                 let page = match self.page {
                     _ if !ready => self.render_connect(window, cx),
-                    Page::Receipts => self.panes(window, cx),
+                    Page::Receipts => self.receipts(window, cx),
                     Page::Trips => self.render_trips(window, cx),
                     Page::People => self.render_people(window, cx),
                     Page::Lists => self.render_lists(window, cx),
                     Page::Settings => self.render_settings(cx),
                 };
-                div()
-                    .flex()
-                    .flex_1()
-                    .min_h_0()
-                    .w_full()
-                    .when(side > 0., |d| d.child(self.sidebar(window, cx)))
-                    .child(div().flex().flex_col().flex_1().min_w_0().h_full().when(named, |d| d.child(self.page_bar(cx))).child(page))
+                let page = div().flex().flex_col().flex_1().min_w_0().min_h_0().w_full().bg(t.surface).child(page);
+                div().flex().flex_1().min_h_0().w_full().map(|d| {
+                    if side > 0. {
+                        d.child(self.sidebar(window, cx)).child(div().flex().flex_col().flex_1().min_w_0().h_full().child(self.strip(window, cx)).child(div().flex().flex_1().min_h_0().pr(px(GAP)).pb(px(GAP)).child(page.h_full().rounded(px(PANEL)).border_1().border_color(t.line).overflow_hidden())))
+                    } else {
+                        d.child(page.border_t_1().border_color(t.line))
+                    }
+                })
             })
-            // Windows' own buttons lie on the bar of whatever pane is on the right
-            .when(self.cap > 0., |d| d.child(div().absolute().top_0().right_0().h(px(BAR)).child(caption(window.is_maximized(), cx))))
             .children(self.render_compose(window, cx))
             .children(self.render_export(window, cx))
             .children(self.render_dialog(window, cx))

@@ -105,6 +105,7 @@ fn main() {
     });
     app.run(move |cx| {
         gpui_kit::init(cx);
+        theme::load_fonts(cx);
         let mut prefs = Prefs::load(&dir);
         if let Some(t) = preview.theme {
             prefs.theme = t;
@@ -128,7 +129,7 @@ fn main() {
         };
         let options = WindowOptions {
             window_bounds: Some(place(&prefs, &preview, cx)),
-            titlebar: Some(TitlebarOptions { title: Some("Groschen".into()), appears_transparent: true, traffic_light_position: Some(point(px(16.), px(15.))) }),
+            titlebar: Some(TitlebarOptions { title: Some("Groschen".into()), appears_transparent: true, traffic_light_position: Some(point(px(18.), px(17.))) }),
             window_min_size: Some(size(px(440.), px(420.))),
             app_id: Some("groschen".into()),
             ..Default::default()

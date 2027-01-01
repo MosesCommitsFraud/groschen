@@ -2,10 +2,10 @@
 //! model works out.
 
 use crate::compose::Purpose;
-use crate::desk::{Desk, Drag as _, Room};
+use crate::desk::Desk;
 use crate::fields::{LABEL, parse_date, plain};
 use crate::popup::Choice;
-use crate::theme::{BAR, CONTROL, EDGE, Look as _, RADIUS, Type as _};
+use crate::theme::{BAR, CONTROL, EDGE, Look as _, Type as _};
 use crate::ui::*;
 use chrono::{Days, NaiveDate, NaiveDateTime, NaiveTime};
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -357,19 +357,18 @@ impl Desk {
 
     pub fn render_trips(&self, window: &Window, cx: &mut Context<Self>) -> Div {
         let d = div().flex().flex_1().min_h_0().w_full();
-        let one = self.room(window) == Room::One;
+        let one = self.is_narrow(window);
         let editor = self.open_trip().cloned().map(|t| self.trip_editor(&t, one, window, cx));
-        let list = self.trip_list(one, cx);
+        let list = self.trip_list(cx);
         match editor {
             Some(e) if one => d.child(e),
             e => d.child(list.map(|l| if one { l.flex_1() } else { l.w(px(self.list_width(window))).flex_shrink_0().border_r_1().border_color(cx.look().line) })).when(!one, |d| {
-                d.child(e.unwrap_or_else(|| div().flex_1().h_full().bg(cx.look().canvas)))
+                d.child(e.unwrap_or_else(|| div().flex_1().h_full()))
             }),
         }
     }
 
-    /// `alone`: nothing stands to the right of it.
-    fn trip_list(&self, alone: bool, cx: &mut Context<Self>) -> Div {
+    fn trip_list(&self, cx: &mut Context<Self>) -> Div {
         let t = cx.look().clone();
         let mut all: Vec<&Trip> = self.state.trips.iter().filter(|t| t.deleted.is_none()).collect();
         all.sort_by_key(|t| (std::cmp::Reverse(t.start), &t.id));
@@ -380,27 +379,21 @@ impl Desk {
             let id = trip.id.clone();
             let who = self.state.all.then(|| self.state.person_name(&trip.person).to_string()).filter(|n| !n.is_empty());
             let second = who.into_iter().chain([span(trip)]).collect::<Vec<_>>().join(", ");
-            let mark = match trip.status {
-                Status::Question => Some((t.warn, "Rückfrage")),
-                Status::Checked => Some((t.accent, "Geprüft")),
-                Status::Refunded => Some((t.accent, "Erstattet")),
-                _ => None,
-            };
             div()
                 .id(("trip", i))
                 .relative()
                 .flex()
                 .flex_col()
                 .justify_center()
-                .h(px(52.))
-                .mx(px(6.))
-                .px(px(EDGE - 6.))
-                .rounded(px(RADIUS))
+                .h(px(58.))
+                .mx(px(16.))
+                .px(px(EDGE - 16.))
+                .rounded(px(8.))
                 .cursor_default()
                 .tab_index(0)
                 .focus_visible(|s| s.bg(t.hover))
                 .map(|d| if active { d.bg(t.selected) } else { d.hover(|s| s.bg(t.hover)) })
-                .child(div().flex().gap(px(12.)).child(div().flex_1().min_w_0().truncate().child(name(trip))).child(div().digits().child(format::money(s.refund, "EUR"))))
+                .child(div().flex().gap(px(12.)).child(div().flex_1().min_w_0().truncate().strong().child(name(trip))).child(div().digits().child(format::money(s.refund, "EUR"))))
                 .child(
                     div()
                         .flex()
@@ -410,7 +403,7 @@ impl Desk {
                         .pt(px(1.))
                         .child(div().flex_1().min_w_0().truncate().child(second))
                         .when(self.state.unsent.contains(&trip.id), |d| d.child(icon("cloud-arrow-up").size(px(14.))))
-                        .when_some(mark, |d, (c, m)| d.child(div().flex().items_center().gap(px(6.)).child(dot(c)).child(m))),
+                        .when(trip.status != Status::Open, |d| d.child(standing(trip, cx))),
                 )
                 .on_click(cx.listener(move |this, _, w, cx| this.show_trip(Some(id.clone()), w, cx)))
         }).collect();
@@ -421,12 +414,12 @@ impl Desk {
             .min_w_0()
             .bg(t.surface)
             .child(
-                div().flex().h(px(BAR)).flex_shrink_0().items_center().pl(px(EDGE)).pr(px(EDGE - 7. + if alone { self.cap } else { 0. })).border_b_1().border_color(t.line).child(div().flex_1().h_full().flex().items_center().drag_if(self.side_w > 0.).text_color(t.muted).child(if n == 1 { "1 Reise".to_string() } else { format!("{n} Reisen") })).child(button("new-trip", Kind::Quiet, cx).px(px(7.)).child(icon("plus").size(px(14.))).child("Neue Reise").on_click(cx.listener(|this, _, w, cx| this.new_trip(w, cx)))),
+                self.page_head("Reisen", if n == 1 { "1 Reise".to_string() } else { format!("{n} Reisen") }, cx).child(button("new-trip", Kind::Plain, cx).child(icon("plus").size(px(14.))).child("Neue Reise").on_click(cx.listener(|this, _, w, cx| this.new_trip(w, cx)))),
             )
             .child(if n == 0 {
                 div().flex_1().flex().flex_col().items_center().justify_center().gap(px(12.)).text_color(t.muted).child("Noch keine Reise.").child(button("first-trip", Kind::Primary, cx).child("Neue Reise").on_click(cx.listener(|this, _, w, cx| this.new_trip(w, cx)))).into_any_element()
             } else {
-                div().id("trips").flex_1().min_h_0().overflow_y_scroll().py(px(6.)).children(rows).into_any_element()
+                div().id("trips").flex_1().min_h_0().overflow_y_scroll().pb(px(12.)).children(rows).into_any_element()
             })
     }
 
@@ -440,7 +433,7 @@ impl Desk {
         let (day, key) = (matches!(f, Typed::StartDay | Typed::EndDay), SharedString::from(format!("trip-{f:?}")));
         d.child(field_shell(key.clone(), on, false, cx).relative().child(self.anchor(key.clone())).child(div().flex_1().min_w_0().digits().child(input(i).appearance(false).px_0().body().aria_label(label))).when(day, |d| {
             let now = if f == Typed::StartDay { trip.start } else { trip.end }.date();
-            d.child(reveal(div().id("calendar").role(Role::Button).aria_label("Kalender").occlude().cursor_pointer().text_color(cx.look().muted).child(icon("calendar-blank")), on || self.popup.as_ref().is_some_and(|p| p.key == key)).on_click(cx.listener(move |this, _, w, cx| {
+            d.child(div().id("calendar").role(Role::Button).aria_label("Kalender").occlude().cursor_pointer().text_color(cx.look().muted).child(icon("calendar-blank")).on_click(cx.listener(move |this, _, w, cx| {
                 this.pick_date(key.clone(), Some(now), move |this, day, w, cx| {
                     let i = this.trips.inputs[&f].clone();
                     i.update(cx, |i, cx| i.set_value(format::date(day), w, cx));
@@ -466,8 +459,8 @@ impl Desk {
             .aria_value(text.clone())
             .focus_visible(|s| s.border_color(t.accent))
             .child(self.anchor(key))
-            .child(div().flex_1().min_w_0().truncate().map(|d| if text.is_empty() { d.text_color(t.faint).child(crate::fields::EMPTY) } else { d.child(text) }))
-            .child(reveal(div().child(icon("caret-down").size(px(12.)).text_color(t.muted)), on))
+            .child(div().flex_1().min_w_0().truncate().map(|d| if text.is_empty() { d.text_color(t.muted).child(crate::fields::EMPTY) } else { d.child(text) }))
+            .child(div().text_color(t.muted).child(icon("caret-down").size(px(14.))))
             .on_click(cx.listener(move |this, _, w, cx| open(this, w, cx)))
             .into_any_element()
     }
@@ -476,13 +469,7 @@ impl Desk {
         let t = cx.look().clone();
         let edit = self.may_edit_trip(trip);
         let s = self.settle(trip);
-        let (color, standing) = match trip.status {
-            Status::Question => (t.warn, "Rückfrage"),
-            Status::Checked => (t.accent, "Geprüft"),
-            Status::Refunded => (t.accent, "Erstattet"),
-            _ => (t.faint, "Offen"),
-        };
-        let (first, last) = self.ends(icon_button("trip-close", "x", "Schließen (Esc)", cx).on_click(cx.listener(|this, _, w, cx| this.show_trip(None, w, cx))));
+        let close = icon_button("trip-close", "x", "Schließen (Esc)", cx).on_click(cx.listener(|this, _, w, cx| this.show_trip(None, w, cx)));
         let bar = div()
             .flex()
             .h(px(BAR))
@@ -490,37 +477,42 @@ impl Desk {
             .items_center()
             .gap(px(8.))
             .pl(px(EDGE))
-            .pr(px(EDGE - 7. + self.cap))
+            .pr(px(14.))
             .border_b_1()
             .border_color(t.line)
-            .children(first.map(|b| b.ml(px(-7.))))
-            .child(dot(color))
-            .child(div().flex_1().h_full().flex().items_center().drag_if(self.side_w > 0.).strong().child(standing))
+            .child(div().min_w_0().truncate().title().child(name(trip)))
+            .child(div().pl(px(2.)).flex_shrink_0().child(standing(trip, cx)))
+            .child(div().flex_1())
             .child(icon_button("trip-more", "dots-three", "Mehr", cx).relative().child(self.anchor("trip-more")).on_click(cx.listener(|this, _, w, cx| this.open_trip_more(w, cx))))
-            .children(last);
-        let group = || div().flex().flex_col().gap(px(2.)).px(px(EDGE)).py(px(12.));
+            .children(one.then_some(close));
+        let row = |label: &'static str, control: AnyElement, cx: &App| div().pl(px(14.)).pr(px(6.)).py(px(3.)).child(labelled(label, control, cx));
         let wrong = |fields: &[Typed]| self.trips.wrong.filter(|w| fields.contains(&w.0)).map(|w| div().pt(px(3.)).pl(px(8.)).small().text_color(t.danger).child(w.1));
         let when = |day: Typed, time: Typed, label: &'static str, this: &Self, cx: &mut Context<Self>| {
-            labelled(label, div().child(div().flex().gap(px(6.)).child(this.trip_field(day, label, edit, trip, window, cx)).child(div().w(px(84.)).flex().child(this.trip_field(time, "Uhrzeit", edit, trip, window, cx)))).children(wrong(&[day, time])), cx)
+            row(label, div().child(div().flex().gap(px(6.)).child(this.trip_field(day, label, edit, trip, window, cx)).child(div().w(px(84.)).flex().child(this.trip_field(time, "Uhrzeit", edit, trip, window, cx)))).children(wrong(&[day, time])).into_any_element(), cx)
         };
         let question = self.trip_question(trip, window, cx);
         let two_days = trip.end.date() == trip.start.date() + Days::new(1);
         let no_night = trip.no_night;
-        let fields = group()
-            .child(labelled("Anlass", self.trip_field(Typed::Title, "Anlass", edit, trip, window, cx), cx))
-            .child(labelled("Ort", div().flex().gap(px(6.)).child(self.trip_field(Typed::Place, "Ort", edit, trip, window, cx)).child(div().flex_1().min_w_0().child(self.select_field("trip-rate", "Land", rates::name(&self.state.rates, &trip.rate).to_string(), edit, |d, w, cx| d.choose_trip_value("trip-rate", w, cx), cx))), cx))
-            .child(when(Typed::StartDay, Typed::StartTime, "Beginn", self, cx))
-            .child(when(Typed::EndDay, Typed::EndTime, "Ende", self, cx))
-            .when(two_days && (edit || no_night), |d| {
-                d.child(labelled("", self.tick("no-night", no_night, edit, cx).child("Ohne Übernachtung").when(edit, |d| d.on_click(cx.listener(move |this, _, w, cx| {
+        let mut rows = vec![
+            row("Anlass", self.trip_field(Typed::Title, "Anlass", edit, trip, window, cx).into_any_element(), cx),
+            row("Ort", div().flex().gap(px(6.)).child(self.trip_field(Typed::Place, "Ort", edit, trip, window, cx)).child(div().flex_1().min_w_0().child(self.select_field("trip-rate", "Land", rates::name(&self.state.rates, &trip.rate).to_string(), edit, |d, w, cx| d.choose_trip_value("trip-rate", w, cx), cx))).into_any_element(), cx),
+            when(Typed::StartDay, Typed::StartTime, "Beginn", self, cx),
+            when(Typed::EndDay, Typed::EndTime, "Ende", self, cx),
+        ];
+        if two_days && (edit || no_night) {
+            let tick = self.tick("no-night", no_night, edit, cx).child("Ohne Übernachtung").when(edit, |d| {
+                d.on_click(cx.listener(move |this, _, w, cx| {
                     if let Some(mut t) = this.open_trip().cloned() {
                         t.no_night = !no_night;
                         this.put_trip(t, w, cx);
                     }
-                }))), cx))
-            })
-            .child(labelled("Kunde oder Projekt", self.select_field("trip-project", "Kunde oder Projekt", trip.project.clone(), edit, |d, w, cx| d.choose_trip_value("trip-project", w, cx), cx), cx))
-            .child(labelled("Kostenstelle", self.select_field("trip-cost", "Kostenstelle", self.state.lists.cost_center(&trip.cost_center).unwrap_or_default(), edit, |d, w, cx| d.choose_trip_value("trip-cost", w, cx), cx), cx));
+                }))
+            });
+            rows.push(row("", tick.into_any_element(), cx));
+        }
+        rows.push(row("Kunde oder Projekt", self.select_field("trip-project", "Kunde oder Projekt", trip.project.clone(), edit, |d, w, cx| d.choose_trip_value("trip-project", w, cx), cx), cx));
+        rows.push(row("Kostenstelle", self.select_field("trip-cost", "Kostenstelle", self.state.lists.cost_center(&trip.cost_center).unwrap_or_default(), edit, |d, w, cx| d.choose_trip_value("trip-cost", w, cx), cx), cx));
+        let fields = crate::fields::group("Angaben", rows, cx);
         let foot = self.trip_foot(trip, cx);
         div().flex().flex_col().flex_1().min_w_0().h_full().bg(t.surface).child(bar).child(
             div()
@@ -530,12 +522,9 @@ impl Desk {
                 .overflow_y_scroll()
                 .children(question)
                 .child(fields.max_w(WIDTH))
-                .child(rule(cx))
                 .child(self.meals(trip, &s, edit, one, cx).max_w(WIDTH))
-                .child(rule(cx))
                 .child(self.trip_receipts(trip, &s, cx).max_w(WIDTH))
-                .child(rule(cx))
-                .child(sums(&s, cx).max_w(WIDTH)),
+                .child(sums(&s, cx).max_w(WIDTH).pb(px(20.))),
         )
         .children(foot)
     }
@@ -557,12 +546,17 @@ impl Desk {
                 .flex()
                 .flex_col()
                 .gap(px(8.))
-                .px(px(EDGE))
-                .py(px(14.))
-                .border_b_1()
-                .border_color(t.line)
-                .child(div().flex().gap(px(8.)).child(div().pt(px(2.)).text_color(t.warn).child(icon("question"))).child(div().flex_1().min_w_0().strong().child(trip.question.clone())))
-                .when(!trip.answer.is_empty(), |d| d.child(div().pl(px(24.)).child(trip.answer.clone())))
+                .mx(px(EDGE))
+                .mt(px(16.))
+                .px(px(14.))
+                .pt(px(12.))
+                .pb(px(14.))
+                .max_w(WIDTH - px(2. * EDGE))
+                .rounded(px(8.))
+                .border_1()
+                .map(|d| if trip.status == Status::Question { d.bg(t.warn_soft).border_color(t.warn_line) } else { d.bg(t.card).border_color(t.line) })
+                .child(div().strong().child(trip.question.clone()))
+                .when(!trip.answer.is_empty(), |d| d.child(trip.answer.clone()))
                 .when(mine, |d| {
                     d.child(
                         div()
@@ -584,7 +578,7 @@ impl Desk {
         let paid = a.days.iter().any(|d| d.class != Class::Short);
         let (meal, money) = (px(if narrow { 52. } else { 72. }), px(84.));
         let head = |text: &'static str| div().w(meal).flex_shrink_0().text_center().child(text);
-        let d = div().flex().flex_col().px(px(EDGE)).py(px(14.)).child(div().flex().items_center().h(px(30.)).child(div().flex_1().strong().child("Verpflegung")));
+        let d = div().flex().flex_col().px(px(EDGE)).pt(px(16.)).child(div().flex().items_center().h(px(30.)).child(div().flex_1().strong().child("Verpflegung")));
         if !paid {
             return d.child(div().text_color(t.muted).child("Pauschalen gibt es ab mehr als 8 Stunden.")).children(a.notes.iter().map(|n| div().pt(px(6.)).text_color(t.warn).child(n.clone())));
         }
@@ -690,7 +684,7 @@ impl Desk {
             .flex()
             .flex_col()
             .px(px(EDGE))
-            .py(px(14.))
+            .pt(px(16.))
             .child(
                 div().flex().items_center().h(px(30.)).child(div().flex_1().strong().child("Belege")).when(may, |d| {
                     d.child(button("trip-receipts", Kind::Quiet, cx).relative().mr(px(-7.)).child(self.anchor("trip-receipts")).child(icon("plus").size(px(14.))).child("Zuordnen").on_click(cx.listener(|this, _, w, cx| this.add_to_trip(w, cx))))
@@ -712,16 +706,28 @@ impl Desk {
                 this.refresh(w, cx);
             }))
         };
-        let d = div().flex().h(px(BAR)).flex_shrink_0().items_center().gap(px(8.)).px(px(EDGE)).border_t_1().border_color(t.line);
+        let d = div().flex().h(px(BAR)).flex_shrink_0().items_center().justify_end().gap(px(8.)).px(px(EDGE)).border_t_1().border_color(t.line);
         Some(match trip.status {
-            Status::Checked => d.child(set("trip-refund", Kind::Primary, "Erstattet", Status::Refunded, cx)).child(set("trip-reopen", Kind::Plain, "Wieder öffnen", Status::Open, cx)),
+            Status::Checked => d.child(set("trip-reopen", Kind::Plain, "Wieder öffnen", Status::Open, cx)).child(set("trip-refund", Kind::Primary, "Erstattet", Status::Refunded, cx)),
             Status::Refunded => d.child(set("trip-reopen", Kind::Plain, "Wieder öffnen", Status::Open, cx)),
-            s => d.child(set("trip-check", Kind::Primary, "Geprüft", Status::Checked, cx)).when(s != Status::Question, |d| {
-                let id = trip.id.clone();
-                d.child(button("trip-ask", Kind::Plain, cx).child("Rückfrage").on_click(cx.listener(move |this, _, w, cx| this.compose(Purpose::TripQuestion(id.clone()), false, w, cx))))
-            }),
+            s => d
+                .when(s != Status::Question, |d| {
+                    let id = trip.id.clone();
+                    d.child(button("trip-ask", Kind::Plain, cx).child("Rückfrage").on_click(cx.listener(move |this, _, w, cx| this.compose(Purpose::TripQuestion(id.clone()), false, w, cx))))
+                })
+                .child(set("trip-check", Kind::Primary, "Geprüft", Status::Checked, cx)),
         })
     }
+}
+
+fn standing(t: &Trip, cx: &App) -> impl IntoElement + use<> {
+    let (text, tone) = match t.status {
+        Status::Question => ("Rückfrage", Tone::Warn),
+        Status::Checked => ("Geprüft", Tone::Plain),
+        Status::Refunded => ("Erstattet", Tone::Good),
+        _ => ("Offen", Tone::Plain),
+    };
+    badge(text, tone, cx)
 }
 
 pub fn name(t: &Trip) -> String {

@@ -6,7 +6,7 @@
 
 Expenses by photo. Take a picture of a receipt or share a file, your own AI reads it, and accounting sees everything at a glance.
 
-![Groschen on Windows: list, receipt image and fields side by side](docs/bilder/windows.png)
+![Groschen on Windows: an open receipt with image and fields, the list behind it](docs/bilder/windows.png)
 
 > **Still young.** Tested with made-up receipts, not yet in daily use. The current state is in the [plan](docs/PLAN.md). The apps themselves are in German only.
 

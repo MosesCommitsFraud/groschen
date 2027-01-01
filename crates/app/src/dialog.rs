@@ -1,8 +1,8 @@
 //! Small windows inside the window: a question before something that cannot be undone, and a code to scan.
 
-use crate::compose::Leave;
+use crate::compose::{Leave, Purpose};
 use crate::desk::Desk;
-use crate::theme::{EDGE, Look as _, TITLE_BAR, Type as _, alpha};
+use crate::theme::{BAR, EDGE, Look as _, TITLE_BAR, Type as _, glide};
 use crate::ui::*;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -19,13 +19,15 @@ pub struct Dialog {
 }
 
 enum What {
+    /// Where a new receipt comes from.
+    Add,
     Confirm { title: String, text: String, yes: &'static str, run: Run },
     Code { title: String, text: &'static str, code: String, until: Option<Instant> },
 }
 
 /// Everything behind a dialog: dimmed, and a click on it is `leave`.
 pub fn backdrop(id: &'static str, cx: &App) -> Stateful<Div> {
-    div().id(id).absolute().inset_0().occlude().bg(alpha(cx.look().shadow, 0.28)).flex().flex_col().items_center().pt(px(TITLE_BAR + 56.))
+    div().id(id).absolute().inset_0().occlude().bg(cx.look().dim).flex().flex_col().items_center().pt(px(TITLE_BAR + 56.))
 }
 
 impl Desk {
@@ -61,6 +63,23 @@ impl Desk {
         .detach();
     }
 
+    pub fn open_add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.dialog.is_none() {
+            self.show_dialog(What::Add, window, cx);
+        }
+    }
+
+    pub fn is_adding(&self) -> bool {
+        matches!(self.dialog, Some(Dialog { what: What::Add, .. }))
+    }
+
+    /// The files have come.
+    pub fn close_add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.is_adding() {
+            self.close_dialog(window, cx);
+        }
+    }
+
     pub fn close_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(d) = self.dialog.take() {
             window.focus(&d.back.unwrap_or(self.focus.clone()), cx);
@@ -71,6 +90,10 @@ impl Desk {
     fn accept_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let run = match self.dialog.as_ref().map(|d| &d.what) {
             Some(What::Confirm { run, .. }) => Some(run.clone()),
+            Some(What::Add) => {
+                self.close_dialog(window, cx);
+                return self.choose_files(window, cx);
+            }
             _ => None,
         };
         self.close_dialog(window, cx);
@@ -85,7 +108,59 @@ impl Desk {
         let wide = f32::from(window.viewport_size().width);
         let body = |w: f32| div().flex().flex_col().gap(px(12.)).w(px(w.min(wide - 64.)));
         let foot = || div().flex().items_center().justify_end().gap(px(8.)).pt(px(4.));
+        let adds = matches!(d.what, What::Add);
         let body = match &d.what {
+            What::Add => div()
+                .flex()
+                .flex_col()
+                .w(px(480f32.min(wide - 32.)))
+                .child(div().flex().h(px(BAR)).items_center().pl(px(EDGE)).pr(px(14.)).border_b_1().border_color(t.line).child(div().flex_1().title().child("Neuer Beleg")).child(icon_button("dialog-close", "x", "Schließen (Esc)", cx).on_click(cx.listener(|this, _, w, cx| this.close_dialog(w, cx)))))
+                .child(
+                    div()
+                        .id("drop-here")
+                        .flex()
+                        .flex_col()
+                        .mx(px(EDGE))
+                        .my(px(20.))
+                        .h(px(170.))
+                        .items_center()
+                        .justify_center()
+                        .text_center()
+                        .rounded(px(8.))
+                        .border_1()
+                        .border_dashed()
+                        .border_color(t.line_strong)
+                        .bg(t.hover)
+                        .text_color(t.muted)
+                        .cursor_pointer()
+                        .hover(|s| s.border_color(t.accent).bg(t.good_soft))
+                        .child(icon("receipt").size(px(28.)))
+                        .child(div().pt(px(10.)).strong().text_color(t.ink).child("Belege hierher ziehen"))
+                        .child("Foto oder PDF, auch mehrere auf einmal")
+                        .on_click(cx.listener(|this, _, w, cx| this.accept_dialog(w, cx))),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .h(px(BAR))
+                        .items_center()
+                        .gap(px(8.))
+                        .px(px(EDGE))
+                        .border_t_1()
+                        .border_color(t.line)
+                        .child(button("by-hand", Kind::Plain, cx).child("Ohne Beleg eintragen").on_click(cx.listener(|this, _, w, cx| {
+                            this.close_dialog(w, cx);
+                            this.add_by_hand(w, cx);
+                        })))
+                        .when(self.state.dictation, |d| {
+                            d.child(button("by-voice", Kind::Plain, cx).child(icon("microphone")).child("Diktieren").tip(if cfg!(target_os = "macos") { "⌘D" } else { "Strg+D" }).on_click(cx.listener(|this, _, w, cx| {
+                                this.close_dialog(w, cx);
+                                this.compose(Purpose::New, true, w, cx);
+                            })))
+                        })
+                        .child(div().flex_1())
+                        .child(button("by-file", Kind::Primary, cx).child("Datei wählen").on_click(cx.listener(|this, _, w, cx| this.accept_dialog(w, cx)))),
+                ),
             What::Confirm { title, text, yes, .. } => body(400.).child(div().title().child(title.clone())).child(div().text_color(t.muted).child(text.clone())).child(
                 foot()
                     .child(button("dialog-no", Kind::Quiet, cx).child("Abbrechen").on_click(cx.listener(|this, _, w, cx| this.close_dialog(w, cx))))
@@ -120,7 +195,11 @@ impl Desk {
                         .key_context("Dialog")
                         .track_focus(&d.focus)
                         .occlude()
-                        .p(px(EDGE))
+                        .when(!adds, |d| d.p(px(EDGE)))
+                        .on_drop(cx.listener(|this, p: &ExternalPaths, w, cx| {
+                            let files = p.paths().iter().cloned().map(groschen_intake::Incoming::Path).collect();
+                            this.drop_files(w.mouse_position().x.into(), files, w, cx);
+                        }))
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .on_action(cx.listener(|this, _: &Leave, w, cx| this.close_dialog(w, cx)))
                         .on_key_down(cx.listener(|this, e: &KeyDownEvent, w, cx| match e.keystroke.key.as_str() {
@@ -131,7 +210,8 @@ impl Desk {
                             }
                             _ => {}
                         }))
-                        .child(body),
+                        .child(body)
+                        .with_animation("dialog-in", Animation::new(Duration::from_millis(180)).with_easing(glide), |d, x| d.opacity(x).mt(px(6. * (1. - x)))),
                 ),
             )
             .with_priority(3),

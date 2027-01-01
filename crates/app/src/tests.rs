@@ -1,6 +1,7 @@
 //! The window used the way a person does it: with keys, in a window that is not on any screen.
 
 use crate::desk::{self, Desk};
+use crate::list::{Column, Place};
 use crate::prefs::Prefs;
 use crate::theme::{Choice, Tokens, install};
 use gpui_kit::test::TestWindowExt as _;
@@ -83,6 +84,11 @@ impl App1 {
         self.read(cx, |d| d.open.clone().unwrap_or_default())
     }
 
+    /// The receipt the keyboard is at, open or not.
+    fn at(&self, cx: &mut TestAppContext) -> String {
+        self.read(cx, |d| d.open.clone().or(d.list.at.clone()).unwrap_or_default())
+    }
+
     fn show(&self, cx: &mut TestAppContext, what: &str) {
         cx.update_window(self.window, |_, w, cx| {
             self.desk.update(cx, |d, cx| {
@@ -105,17 +111,25 @@ fn main(key: &str) -> String {
 async fn the_list_is_used_with_the_keyboard(cx: &mut TestAppContext) {
     let a = open(cx, true).await;
     let all = a.read(cx, |d| d.listed());
-    assert_eq!(a.open_id(cx), all[0]);
-    a.keys(cx, &["down", "down"]);
-    assert_eq!(a.open_id(cx), all[2]);
+    // nothing is open until somebody opens it
+    assert_eq!(a.at(cx), "");
+    a.keys(cx, &["down", "down", "down"]);
+    assert_eq!((a.at(cx), a.open_id(cx)), (all[2].clone(), String::new()));
     a.keys(cx, &["shift-down", "shift-down"]);
     assert_eq!(a.read(cx, |d| d.chosen_receipts()), all[2..5]);
     a.keys(cx, &["escape"]);
     assert_eq!(a.read(cx, |d| d.chosen_receipts()), all[4..5]);
     a.keys(cx, &["end", "down"]);
-    assert_eq!(a.open_id(cx), all[all.len() - 1]);
+    assert_eq!(a.at(cx), all[all.len() - 1]);
     a.keys(cx, &["home", "up"]);
+    assert_eq!(a.at(cx), all[0]);
+    // the open receipt goes along with the arrows, and Esc leads back to the list
+    a.keys(cx, &["enter"]);
     assert_eq!(a.open_id(cx), all[0]);
+    a.keys(cx, &["down"]);
+    assert_eq!(a.open_id(cx), all[1]);
+    a.keys(cx, &["escape"]);
+    assert_eq!((a.at(cx), a.open_id(cx)), (all[1].clone(), String::new()));
 }
 
 #[gpui_kit::test]
@@ -186,9 +200,13 @@ async fn searching_narrows_and_esc_goes_back(cx: &mut TestAppContext) {
     a.keys(cx, &["escape"]);
     assert_eq!(a.read(cx, |d| d.listed().len()), all);
     // back in the list, where the arrows work again
-    let before = a.open_id(cx);
+    let before = a.at(cx);
     a.keys(cx, &["down"]);
-    assert_ne!(a.open_id(cx), before);
+    assert_ne!(a.at(cx), before);
+    // what is found is shown, wherever one was
+    cx.update_window(a.window, |_, w, cx| a.desk.update(cx, |d, cx| d.go(desk::Page::Trips, w, cx))).unwrap();
+    a.keys(cx, &[&main("f"), "=linde"]);
+    assert_eq!(a.read(cx, |d| (d.page, d.listed().len())), (desk::Page::Receipts, 1));
 }
 
 #[gpui_kit::test]
@@ -246,28 +264,80 @@ async fn what_is_listed_is_put_together(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-async fn the_pages_stand_beside_the_panes_where_there_is_room(cx: &mut TestAppContext) {
+async fn every_receipt_is_found_by_what_has_to_be_done(cx: &mut TestAppContext) {
+    let a = open(cx, true).await;
+    let go = |place: Place, cx: &mut TestAppContext| {
+        cx.update_window(a.window, |_, w, cx| a.desk.update(cx, |d, cx| d.go_place(place, w, cx))).unwrap();
+        a.read(cx, |d| d.listed())
+    };
+    let counts = a.read(cx, |d| d.place_counts());
+    assert!(counts[1..].iter().all(|n| *n > 0) && counts[0] == counts[1..].iter().sum::<usize>());
+    for (place, n) in Place::STATES.into_iter().zip(counts) {
+        assert_eq!(go(place, cx).len(), n);
+    }
+    // the receipts of one person, and no longer once only the own ones are shown
+    let other = a.read(cx, |d| d.state.people.iter().find(|p| p.id != d.state.me.id).unwrap().id.clone());
+    let theirs = go(Place::Person(other.clone()), cx);
+    assert!(!theirs.is_empty() && a.read(cx, |d| theirs.iter().all(|i| d.state.receipt(i).unwrap().person == other)));
+    a.desk.update(cx, |d, _| {
+        let mut s = (*d.state).clone();
+        s.all = false;
+        (d.state, d.posed) = (Arc::new(s), true);
+    });
+    a.desk.update(cx, |d, cx| d.arrange(cx));
+    assert_eq!(a.read(cx, |d| d.list.place.clone()), Place::All);
+}
+
+#[gpui_kit::test]
+async fn the_columns_sort_the_list(cx: &mut TestAppContext) {
+    let a = open(cx, true).await;
+    let amounts = |cx: &mut TestAppContext| {
+        a.desk.update(cx, |d, cx| d.sort_by(Column::Amount, cx));
+        a.read(cx, |d| d.listed().iter().map(|i| d.state.receipt(i).unwrap().euro()).collect::<Vec<_>>())
+    };
+    let (down, up) = (amounts(cx), amounts(cx));
+    assert!(down.is_sorted_by(|a, b| a >= b) && up.is_sorted() && down.len() == up.len());
+    a.desk.update(cx, |d, cx| d.sort_by(Column::Category, cx));
+    // what has no category yet comes last
+    assert!(a.read(cx, |d| d.state.receipt(d.listed().last().unwrap()).unwrap().fields.category.is_empty()));
+}
+
+#[gpui_kit::test]
+async fn a_new_receipt_begins_with_a_question(cx: &mut TestAppContext) {
+    let a = open(cx, false).await;
+    a.keys(cx, &[&main("n")]);
+    assert!(a.read(cx, |d| d.is_adding()));
+    a.keys(cx, &["escape"]);
+    assert!(a.read(cx, |d| !d.is_adding() && d.open.is_none()));
+}
+
+#[gpui_kit::test]
+async fn the_bar_stands_on_the_left_where_there_is_room(cx: &mut TestAppContext) {
     let measure = |a: &App1, cx: &mut TestAppContext| cx.update_window(a.window, |_, w, cx| {
         let d = a.desk.read(cx);
-        (d.side(w), d.room(w))
+        (d.side(w), d.is_narrow(w), d.width(w) - d.sheet_width(w))
     }).unwrap();
+    // beside the open receipt something of the list stays visible
     let wide = open(cx, true).await;
-    assert_eq!(measure(&wide, cx), (crate::theme::SIDE, desk::Room::Three));
-    // less room: the pages keep their place, the picture goes above the fields
-    let middle = open_sized(cx, true, true, 1100.).await;
-    assert_eq!(measure(&middle, cx), (crate::theme::SIDE, desk::Room::Two));
-    // a laptop whose screen is 1280 wide still sees list, picture and fields side by side
+    wide.show(cx, "Frühstück");
+    let (side, narrow, rest) = measure(&wide, cx);
+    assert!(side == crate::theme::SIDE && !narrow && rest > 200.);
     let laptop = open_sized(cx, true, true, 1280.).await;
-    assert_eq!(measure(&laptop, cx), (crate::theme::SIDE, desk::Room::Three));
-    laptop.keys(cx, &["down"]);
-    let list = cx.update_window(laptop.window, |_, w, cx| laptop.desk.read(cx).list_width(w)).unwrap();
-    assert!(laptop.read(cx, |d| d.open.is_some()) && list < 400., "the list gives way to the picture: {list}");
-    // less still: the pages go into a menu, list and receipt stay side by side
+    laptop.show(cx, "Frühstück");
+    assert!(measure(&laptop, cx).2 > 150.);
+    // less room: the receipt has all of it, the bar keeps its place
+    let middle = open_sized(cx, true, true, 1000.).await;
+    middle.show(cx, "Frühstück");
+    let (side, narrow, rest) = measure(&middle, cx);
+    assert!(side == crate::theme::SIDE && !narrow && rest < 10.);
+    // less still: the pages go into a menu, two things stay side by side
     let small = open_sized(cx, true, true, 800.).await;
-    assert_eq!(measure(&small, cx), (0., desk::Room::Two));
+    let (side, narrow, _) = measure(&small, cx);
+    assert!(side == 0. && !narrow);
     // a narrow window shows one thing at a time, and every page is still reached
     let narrow = open_sized(cx, true, true, 700.).await;
-    assert_eq!(measure(&narrow, cx), (0., desk::Room::One));
+    let (side, one, _) = measure(&narrow, cx);
+    assert!(side == 0. && one);
     cx.update_window(narrow.window, |_, w, cx| narrow.desk.update(cx, |d, cx| d.go(desk::Page::Lists, w, cx))).unwrap();
     narrow.keys(cx, &[]);
     assert_eq!(narrow.read(cx, |d| d.page), desk::Page::Lists);
