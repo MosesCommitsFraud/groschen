@@ -48,6 +48,7 @@ jobs:
     name: Image (${{ matrix.arch }})
     needs: plugin
     strategy:
+      fail-fast: false
       matrix:
         include:
           - { arch: amd64, runner: ubuntu-24.04 }
@@ -68,16 +69,16 @@ jobs:
           grep -q '"serverInfo"' out.txt && grep -q AI_BASE_URL out.txt && grep -q 'mcp-app' out.txt
       - name: A device gets in, and everything is still there after a restart
         run: |
-          docker run -d --name s --read-only --cap-drop ALL --memory 512m --cpus 1 -v data:/data -e RELAY_URL=off server
-          trap 'docker logs s' EXIT
+          docker run -d --name srv --read-only --cap-drop ALL --memory 512m --cpus 1 -v data:/data -e RELAY_URL=off server
+          trap 'docker logs srv' EXIT
           sleep 5
-          code=$(docker exec s /usr/local/bin/groschen-server new-person Test | grep '^GR1-')
+          code=$(docker exec srv /usr/local/bin/groschen-server new-person Test | grep '^GR1-')
           docker run --rm server try "$code"
-          docker stats --no-stream s
-          docker restart s
+          docker stats --no-stream srv
+          docker restart srv
           sleep 5
-          docker exec s /usr/local/bin/groschen-server people | grep Test
-          docker run --rm server try "$(docker exec s /usr/local/bin/groschen-server company-code | grep '^GR1-')"
+          docker exec srv /usr/local/bin/groschen-server people | grep Test
+          docker run --rm server try "$(docker exec srv /usr/local/bin/groschen-server company-code | grep '^GR1-')"
       - name: Publish
         if: github.ref_type == 'tag'
         env:
