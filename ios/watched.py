@@ -2,9 +2,10 @@
 """Runs the tests in the CI so that a standstill leaves something to look at.
   ios/watched.py <folder> <minutes> <command...>
 In the folder: output.log as it is written, machine.log with the load every half minute, and samples of the app once
-nothing has moved for two minutes. After five, or at the end of the time, everything is stopped here: a runner whose own
-time limit strikes is often too busy to upload anything."""
-import os, pathlib, re, signal, subprocess, sys, time
+nothing has moved for two minutes. The most important part goes to the console too. After five minutes, or at the end of
+the time, everything is stopped here, the simulator first of all: it can keep these small machines so busy that nothing
+after it gets on, not even the upload."""
+import os, pathlib, re, signal, subprocess, sys, threading, time
 
 folder, minutes, command = pathlib.Path(sys.argv[1]), float(sys.argv[2]), sys.argv[3:]
 folder.mkdir(parents=True, exist_ok=True)
@@ -24,6 +25,26 @@ def note_machine():
              ask("top", "-l", "2", "-s", "2", "-n", "14", "-o", "cpu", "-stats", "pid,command,cpu,mem,state")[-1600:]]
     with open(folder / "machine.log", "a") as f:
         f.write("\n".join(parts) + "\n")
+    used = re.search(r"PhysMem: (.*)", parts[4]), re.search(r"used = (\S+)", parts[2]), re.search(r"averages?: (.*)", parts[1])
+    print(f"   [{parts[0][3:]}] memory {used[0] and used[0][1]}, swap {used[1] and used[1][1]}, load {used[2] and used[2][1]}", flush=True)
+    return parts[4]
+
+
+def watch_machine():
+    while True:
+        note_machine()
+        time.sleep(25)
+
+
+def stop():
+    """Nothing that was started may go on. Only on a machine of the CI: elsewhere simulators belong to somebody."""
+    try:
+        os.killpg(run.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    if os.environ.get("CI"):
+        # not by way of simctl, which needs a service that may not answer either
+        ask("sudo", "-n", "pkill", "-9", "-f", "[C]oreSimulator", wait=60)
 
 
 def take_samples():
@@ -33,18 +54,28 @@ def take_samples():
     for line in processes.splitlines():
         pid, *_, path = line.split(None, 4)
         if OURS.search(path):
-            ask("sample", pid, "3", "-mayDie", "-file", str(folder / f"sample-{stamp}-{pathlib.Path(path).name}-{pid}.txt"), wait=60)
+            file = folder / f"sample-{stamp}-{pathlib.Path(path).name}-{pid}.txt"
+            ask("sample", pid, "2", "-mayDie", "-file", str(file), wait=40)
+            if file.exists():
+                print(f"---- {path}\n" + "\n".join(line[:200] for line in file.read_text(errors="replace").splitlines()[20:75]), flush=True)
 
 
 output = open(folder / "output.log", "wb")
 run = subprocess.Popen(command, stdout=output, stderr=subprocess.STDOUT, env={**os.environ, "NSUnbufferedIO": "YES"}, start_new_session=True)
 reading = open(folder / "output.log", errors="replace")
-start = moved = time.monotonic()
-noted, sampled, why, rest = float("-inf"), False, None, ""
+if os.environ.get("CI"):
+    # before everything that is watched
+    ask("sudo", "-n", "renice", "-n", "-20", "-p", str(os.getpid()))
+threading.Thread(target=watch_machine, daemon=True).start()
+start = moved = last = time.monotonic()
+sampled, why, rest = False, None, ""
 while True:
     code = run.poll()
     new = reading.read()
     now = time.monotonic()
+    if now - last > 30:
+        print(f"the machine stood still for {now - last:.0f} seconds", flush=True)
+    last = now
     if new:
         moved, sampled = now, False
         *lines, rest = (rest + new).split("\n")
@@ -52,25 +83,20 @@ while True:
             if SHOWN.search(line):
                 print(line[:400], flush=True)
     if code is not None:
+        stop()
         sys.exit(code)
-    if now - noted > 30:
-        note_machine()
-        noted = now
-    if now - moved > 120 and not sampled:
-        print("nothing has moved for two minutes, taking samples", flush=True)
-        take_samples()
-        sampled = True
     if now - moved > 300:
         why = "nothing has moved for five minutes"
     elif now - start > minutes * 60:
         why = f"not done after {minutes:g} minutes"
+    if why or now - moved > 120 and not sampled:
+        print(f"error: {why}" if why else "nothing has moved for two minutes", flush=True)
+        print("last output: " + (folder / "output.log").read_text(errors="replace")[-600:], flush=True)
+        if not sampled:
+            print(ask("top", "-l", "2", "-s", "2", "-n", "14", "-o", "cpu", "-stats", "pid,command,cpu,mem,state")[-1600:], flush=True)
+            take_samples()
+        sampled, last = True, time.monotonic()
     if why:
-        print(f"error: {why}", flush=True)
-        take_samples()
-        note_machine()
-        os.killpg(run.pid, signal.SIGKILL)
-        # a simulator left running keeps the machine from everything that comes after
-        if os.environ.get("CI"):
-            ask("xcrun", "simctl", "shutdown", "all", wait=60)
+        stop()
         sys.exit(1)
     time.sleep(2)

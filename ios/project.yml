@@ -170,6 +170,9 @@ schemes:
     test:
       config: Debug
       targets: [GroschenUITests]
+      # the tests take their own pictures; a film of everything is too much for the machines of the CI
+      captureScreenshotsAutomatically: false
+      preferredScreenCaptureFormat: screenshots
   Groschen:
     build:
       targets:
