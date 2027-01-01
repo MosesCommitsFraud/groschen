@@ -20,9 +20,9 @@ struct OpenSum: View {
             Text(snapshot.open.isEmpty ? "Groschen" : "\(snapshot.open) offen").privacySensitive()
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 1) {
-                Text(snapshot.open.isEmpty ? "Groschen" : "Noch offen").font(.caption)
-                Text(snapshot.open.isEmpty ? "Beleg scannen" : snapshot.open).font(.title3.weight(.semibold)).monospacedDigit().privacySensitive()
-                if let question { Text(question).font(.caption) }
+                Text(snapshot.open.isEmpty ? "Groschen" : "Noch offen").font(.text(.caption))
+                Text(snapshot.open.isEmpty ? "Beleg scannen" : snapshot.open).font(.text(.title3, .semibold)).monospacedDigit().privacySensitive()
+                if let question { Text(question).font(.text(.caption)) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         default:
@@ -37,20 +37,20 @@ private struct SmallSum: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(snapshot.open.isEmpty ? "Groschen" : "Noch offen").font(.subheadline).foregroundStyle(.secondary)
+            Text(snapshot.open.isEmpty ? "Groschen" : "Noch offen").font(.text(.subheadline)).foregroundStyle(.muted)
             if !snapshot.open.isEmpty {
                 Text(snapshot.open)
-                    .font(.title2.weight(.semibold))
-                    .monospacedDigit()
+                    .font(.figure(.title2, weight: .semibold))
+                    .foregroundStyle(.ink)
                     .minimumScaleFactor(0.6)
                     .lineLimit(1)
                     .privacySensitive()
             }
-            if let question { Text(question).font(.caption.weight(.medium)).foregroundStyle(.attention) }
+            if let question { Text(question).font(.text(.caption, .medium)).foregroundStyle(Color.actionText) }
             Spacer(minLength: 0)
             HStack(spacing: 10) {
-                QuickButton(label: "Beleg scannen", icon: "camera.fill", intent: ScanIntent())
-                QuickButton(label: "Ausgabe diktieren", icon: "microphone.fill", intent: DictateIntent())
+                QuickButton(label: "Beleg scannen", glyph: .camera, intent: ScanIntent())
+                QuickButton(label: "Ausgabe diktieren", glyph: .microphone, intent: DictateIntent())
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -59,16 +59,16 @@ private struct SmallSum: View {
 
 private struct QuickButton<I: AppIntent>: View {
     let label: String
-    let icon: String
+    let glyph: Glyph
     let intent: I
 
     var body: some View {
         Button(intent: intent) {
-            Image(systemName: icon)
-                .font(.body.weight(.medium))
-                .foregroundStyle(Color.accentColor)
+            glyph.image
+                .font(.text(.body, .medium))
+                .foregroundStyle(Color.onAction)
                 .frame(maxWidth: .infinity, minHeight: 42)
-                .background(Color.accentColor.opacity(0.14), in: .capsule)
+                .background(Color.action, in: .rect(cornerRadius: Metrics.field, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)

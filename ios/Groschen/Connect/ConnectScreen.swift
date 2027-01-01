@@ -15,14 +15,14 @@ struct ConnectScreen: View {
         FullPage {
             VStack(alignment: .leading, spacing: 0) {
                 Spacer()
-                Text("Groschen").font(.largeTitle.weight(.semibold))
+                Text("Groschen").font(.figure(40))
                 Text("Zum Verbinden brauchst du den Code deiner Firma oder den von einem deiner anderen Geräte.")
                     .foregroundStyle(.secondary)
                     .padding(.top, 8)
                 // an admin has removed this iPhone before everything was sent, or something was shared before there was a server
                 if unsent > 0 {
                     Text("Noch nicht gesendet: \(entries(unsent)).\(store.home.unsent == 0 ? "" : " Verbinde dich wieder mit demselben Server, dann \(unsent == 1 ? "kommt er" : "kommen sie") an.")")
-                        .foregroundStyle(.attention)
+                        .foregroundStyle(.actionText)
                         .padding(.top, 16)
                 }
                 Spacer()
@@ -110,15 +110,10 @@ struct WideButton: View {
         Button(action: action) {
             ZStack {
                 Text(title).opacity(isBusy ? 0 : 1)
-                if isBusy { ProgressView().tint(isMain ? .onAccent : nil) }
+                if isBusy { ProgressView().tint(isMain ? .onAction : nil) }
             }
-            .fontWeight(.semibold)
-            .foregroundStyle(isMain ? AnyShapeStyle(.onAccent) : AnyShapeStyle(.primary))
-            .frame(maxWidth: .infinity, minHeight: Metrics.control)
-            .contentShape(.capsule)
         }
-        .buttonStyle(.plain)
-        .background(isMain ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.fill), in: .capsule)
+        .buttonStyle(BigButton(look: isMain ? .main : .beside))
         .disabled(isBusy)
     }
 }
@@ -140,25 +135,24 @@ private struct JoinSheet: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if code.isCompany {
                         TextField("Vor- und Nachname", text: $name)
-                            .font(.title3.weight(.medium))
+                            .font(.text(.title3, .medium))
                             .textContentType(.name)
                             .submitLabel(.join)
                             .focused($isNaming)
                             .onSubmit(begin)
-                            .padding(.vertical, 14)
-                        Hairline()
+                            .padding(16)
+                            .background(Color.tile, in: .rect(cornerRadius: Metrics.field, style: .continuous))
                     } else {
                         Text("Danach siehst du hier dieselben Ausgaben wie auf deinem anderen Gerät.")
                             .foregroundStyle(.secondary)
                             .padding(.top, 8)
                     }
                     if let problem {
-                        Text(problem).font(.subheadline).foregroundStyle(.attention).padding(.top, 12)
+                        Text(problem).font(.text(.subheadline)).foregroundStyle(.actionText).padding(.top, 12)
                     }
                     Spacer(minLength: 16)
                     WideButton(title: "Verbinden", isMain: true, isBusy: isBusy, action: begin)
                         .disabled(code.isCompany && name.isBlank)
-                        .opacity(code.isCompany && name.isBlank ? 0.4 : 1)
                 }
                 .padding(.horizontal, Metrics.margin)
                 .padding(.bottom, 12)
@@ -166,7 +160,7 @@ private struct JoinSheet: View {
             .navigationTitle(code.isCompany ? "Wie heißt du?" : "Dieses iPhone verbinden")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", systemImage: "xmark", role: .cancel) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", glyph: .close, role: .cancel) { dismiss() } }
             }
         }
         .calmSheet([.height(270), .large])
@@ -214,15 +208,15 @@ struct WaitingScreen: View {
         FullPage {
             VStack(alignment: .leading, spacing: 8) {
                 Spacer()
-                Text(isBlocked ? "Kein Zugang" : "Gleich geht es los").font(.largeTitle.weight(.semibold))
+                Text(isBlocked ? "Kein Zugang" : "Gleich geht es los").font(.figure(.title))
                 Text(isBlocked ? "Dein Zugang ist gesperrt. Frag deinen Admin." : "Dein Admin muss dich noch freigeben. Danach geht es hier von selbst weiter.")
                     .foregroundStyle(.secondary)
                 if !isBlocked {
                     HStack(spacing: 10) {
                         if store.home.online { ProgressView() }
-                        Text(store.home.online ? "Wartet auf Freigabe" : "Keine Verbindung").foregroundStyle(store.home.online ? AnyShapeStyle(.secondary) : AnyShapeStyle(.attention))
+                        Text(store.home.online ? "Wartet auf Freigabe" : "Keine Verbindung").foregroundStyle(store.home.online ? AnyShapeStyle(.secondary) : AnyShapeStyle(.action))
                     }
-                    .font(.subheadline)
+                    .font(.text(.subheadline))
                     .padding(.top, 14)
                 }
                 Spacer()

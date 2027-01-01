@@ -66,8 +66,10 @@ The server checks on **every** request who a receipt belongs to. Only the admin 
 
 ### iPhone
 
-- Starts in the **overview** with the sum and list of your own expenses, never in the camera.
-- **Plus button:** photo, file, dictation.
+- Three pages in a bar at the bottom: receipts, enter, settings. The app starts at **enter** (“Eintragen”), never in the camera.
+- **Enter** as in a payment app: a large amount and a keypad on full color. “Weiter” asks what it was for and when, then the coin confirms it. Scanning, dictation, files and trips start from here too.
+- **Receipts:** on top what is still open, then a card for everything that waits for the person, below it the rest by month. Search and filters only appear behind the magnifier.
+- **One receipt:** coin, title and amount in the middle. Below them either the one thing to do or the progress (entered, checked, refunded). Every value is a row, a tap opens the step for it.
 - **Share extension:** images, PDFs and XML from Mail, Files and other apps land directly in Groschen.
 
 ### Desktop
@@ -92,6 +94,8 @@ The server checks on **every** request who a receipt belongs to. Only the admin 
 - Amounts with tabular figures, right-aligned.
 - Values that can be changed look tappable. Buttons line up.
 - Desktop: all of a piece, modeled on tools like Linear and Figma. Neutral grays instead of tinted surfaces, the green of the coin only for the one important action, the selection and states. Fields are calm rows (name on the left, value on the right) and show background, arrow and calendar only under the pointer or with the keyboard; an empty value reads “Leer”. Only fields without a name beside them have boxes: search, filters, dialogs. List rows without dividers, the selected row as a rounded surface. One height for all buttons and fields, one for all bars.
+- iPhone: neutral ground and **one** strong color: mint `#35d98f`, for entering, the main button and everything that waits for the person. Only dark (`#101213`) stands on it, never white. As text on white it is `#007e3b`. The typeface is Familjen Grotesk (OFL), its files for all apps lie in `crates/app/assets/fonts/`. Colors and typeface are set only in `ios/Shared/Theme.swift`.
+- iPhone: a **coin** with the category stands before every receipt. Only the edge: being read. Light: open. Mint: your turn. Dark with a second one behind it: checked. Three: refunded. The word stands beside it, except for “Offen”. One thing per screen.
 - iPhone: glass only for controls, headings without a bubble, filters without symbols, no logo above the list.
 - Dictation writes live into the field and leaves it open afterwards.
 - Nothing that looks like a template or AI-generated: no decorative gradients, no gloss, no illustrations.

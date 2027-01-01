@@ -159,6 +159,8 @@ pub struct ReceiptRow {
     pub attention: bool,
     /// Why it has not been read yet.
     pub problem: String,
+    /// Id of its category; empty = none.
+    pub category: String,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
@@ -322,6 +324,7 @@ pub(crate) fn row(s: &State, r: &Receipt) -> ReceiptRow {
         unsent: s.unsent.contains(&r.id),
         attention: r.needs_attention() && !r.status.is_closed(),
         problem: r.reading.problem.clone(),
+        category: r.fields.category.clone(),
     }
 }
 

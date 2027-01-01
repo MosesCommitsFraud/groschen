@@ -25,10 +25,10 @@ struct ToastView: View {
                             store.toast = nil
                         }
                         .buttonStyle(.word)
-                        .tint(.accentColor)
+                        .tint(.actionText)
                     }
                 }
-                .font(.subheadline)
+                .font(.text(.subheadline))
                 .padding(.horizontal, 20)
                 .frame(minHeight: 48)
                 .glassEffect(.regular.interactive())

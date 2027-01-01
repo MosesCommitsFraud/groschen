@@ -5,73 +5,113 @@ import XCTest
 final class PreviewTests: Walk {
     private var sum: XCUIElement { thing(with: "noch offen") }
     private func row(_ title: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch }
+    /// A card says first what is to be done.
+    private func todo(_ title: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND value == 'Du bist dran'", title)).firstMatch }
+    private func any(_ title: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch }
+    /// In the sheet, which lies above a bar with a page of the same name.
+    private var save: XCUIElement {
+        let all = app.buttons.matching(identifier: "Eintragen").allElementsBoundByIndex
+        return all.first { $0.isHittable } ?? app.buttons["Eintragen"].firstMatch
+    }
+    /// On the pad.
+    private func enter(_ amount: String) { for c in amount { tap(app.buttons[c == "," ? "Komma" : String(c)]) } }
+    /// The filters are there while somebody searches.
+    private func filter(_ chip: String, by choice: String) {
+        if !app.buttons[chip].exists { tap(app.navigationBars.buttons["Suchen"]) }
+        tap(app.buttons[chip])
+        snap("filter-\(chip)")
+        tap(app.buttons[choice])
+    }
     private func back() { tap(app.navigationBars.buttons.element(boundBy: 0)) }
 
     func testOverview() {
         startPreview()
         snap("uebersicht")
         audit("Übersicht")
-        XCTAssert(sum.label.contains("628,71"), sum.label)
+        XCTAssert(sum.label.contains("508,50"), sum.label)
+        XCTAssertFalse(app.buttons["Status"].exists, "the filters are in the way")
 
         drag(0.75, 0.25)
         snap("gescrollt")
         XCTAssert(row("Druckerpapier").isHittable)
         drag(0.25, 0.8)
 
-        tap(field("Suchen"))
+        tap(app.navigationBars.buttons["Suchen"])
+        XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 10))
         field("Suchen").typeText("hotel")
-        wait("only the hotel") { self.row("2 Übernachtungen").exists && !self.row("Abendessen").exists }
+        wait("only the hotel") { self.row("2 Übernachtungen").exists && !self.todo("Abendessen").exists }
         snap("suche")
         tap(app.buttons["Suche beenden"])
-        wait("all again") { self.row("Abendessen").exists }
+        wait("all again") { self.todo("Abendessen").exists }
 
-        for (chip, choice, seen, gone) in [("Status", "Rückfrage", "Abendessen", "Taxi"), ("Kategorie", "Übernachtung", "2 Übernachtungen", "Taxi"), ("Reise", "Messe Musterstadt", "Abendessen", "Taxi")] {
-            tap(app.buttons[chip])
-            snap("filter-\(chip)")
-            tap(app.buttons[choice])
-            wait("\(chip) filters") { self.row(seen).exists && !self.row(gone).exists }
+        for (chip, choice, seen, gone) in [("Status", "Geprüft", "Taxi", "Frühstück"), ("Kategorie", "Übernachtung", "2 Übernachtungen", "Taxi"), ("Reise", "Messe Musterstadt", "2 Übernachtungen", "Super E10")] {
+            filter(chip, by: choice)
+            wait("\(chip) filters") { self.any(seen).exists && !self.any(gone).exists }
             XCTAssertEqual(value(app.buttons[chip]), choice)
             snap("gefiltert-\(chip)")
-            tap(app.buttons[chip])
-            tap(app.buttons["Alle"])
-            wait("\(chip) is off") { self.row(gone).exists }
+            filter(chip, by: "Alle")
+            wait("\(chip) is off") { self.any(gone).exists }
         }
-        tap(app.buttons["Zeitraum"])
-        tap(app.buttons["Letztes Jahr"])
+        filter("Zeitraum", by: "Letztes Jahr")
         tap(app.buttons["Filter entfernen"])
-        wait("the button removes the filter") { self.row("Abendessen").exists }
+        wait("the button removes the filter") { self.todo("Abendessen").exists }
+        tap(app.buttons["Suche beenden"])
+        wait("the search is gone") { !self.app.buttons["Status"].exists }
 
         tap(row("2 Übernachtungen"))
         XCTAssert(app.navigationBars["Beleg"].waitForExistence(timeout: 10))
         back()
-        XCTAssert(app.navigationBars["Ausgaben"].waitForExistence(timeout: 10))
+        XCTAssert(app.navigationBars["Belege"].waitForExistence(timeout: 10))
     }
 
-    func testPlus() {
-        startPreview()
-        let plus = app.buttons["Neue Ausgabe"]
-        tap(plus)
-        for kind in ["Foto", "Datei", "Diktat", "Ohne Beleg"] { XCTAssert(app.buttons[kind].waitForExistence(timeout: 5) && app.buttons[kind].isHittable, kind) }
-        snap("menue")
-        audit("Plus-Menü")
-        touch(0.3, 0.35)
-        wait("the menu is closed") { plus.exists && !app.buttons["Diktat"].exists }
-        XCTAssert(app.navigationBars["Ausgaben"].exists, "the tap beside it opened something")
+    func testEntry() {
+        startPreview(at: "Eintragen")
+        snap("start")
+        audit("Eintragen")
+        // nothing is refused, not passed on
+        tap(app.buttons["Weiter"])
+        XCTAssertFalse(thing(with: "wofür").exists)
+        enter("4,505")
+        snap("betrag")
+        tap(app.buttons["Weiter"])
+        XCTAssert(thing(with: "4,50 € wofür").waitForExistence(timeout: 10))
+        XCTAssertFalse(save.isEnabled)
+        snap("wofuer")
+        audit("Wofür")
+        tap(app.buttons["Parken und Maut"])
+        tap(field("Was war es?"))
+        app.typeText("Parkuhr\n")
+        wait("the keyboard is gone") { !self.app.keyboards.firstMatch.exists }
+        tap(app.buttons["Datum"])
+        tap(app.buttons["Gestern"])
+        wait("the day is taken") { self.value(self.app.buttons["Datum"]) == "Gestern" }
+        snap("ausgewaehlt")
+        tap(save)
+        XCTAssert(app.buttons["Fertig"].waitForExistence(timeout: 10))
+        XCTAssert(thing(with: "4,50 €").exists)
+        RunLoop.current.run(until: .now.addingTimeInterval(1))
+        snap("eingetragen")
+        audit("Eingetragen")
+        tap(app.buttons["Fertig"])
+        wait("the page is empty again") { self.value(self.thing("Betrag")) == "0 EUR" }
+        open("Belege")
+        wait("it is in the sum") { self.sum.label.contains("513,00") }
+        reach(row("Parkuhr"))
+        snap("in-der-liste")
 
-        tap(plus)
-        tap(app.buttons["Ohne Beleg"])
-        type("Parkuhr\n", into: field("Was war es?"))
-        XCTAssert(app.keys["5"].waitForExistence(timeout: 5), "return does not lead to the amount")
-        type("4,50", into: field("0,00 €"))
-        snap("ohne-beleg")
-        audit("Ohne Beleg")
-        tap(app.buttons["Anlegen"])
-        XCTAssert(app.navigationBars["Beleg"].waitForExistence(timeout: 10))
-        snap("angelegt")
-        back()
-        wait("it is in the sum") { self.sum.label.contains("633,21") }
+        // guests can follow later
+        open("Eintragen")
+        enter("60")
+        tap(app.buttons["Weiter"])
+        tap(app.buttons["Bewirtung"])
+        XCTAssert(field("Wer war dabei?").waitForExistence(timeout: 5))
+        tap(save)
+        XCTAssert(thing(with: "kannst du später ergänzen").waitForExistence(timeout: 10))
+        tap(app.buttons["Fertig"])
+    }
 
-        tap(plus)
+    func testCapture() {
+        startPreview(at: "Eintragen")
         tap(app.buttons["Diktat"])
         answerSystem(["Erlauben", "Allow", "OK"])
         XCTAssert(app.buttons["Verwerfen"].waitForExistence(timeout: 10))
@@ -79,15 +119,15 @@ final class PreviewTests: Walk {
         audit("Diktat")
         tap(app.buttons["Verwerfen"])
 
-        tap(plus)
+        tap(app.buttons["Mehr"])
+        snap("mehr")
         tap(app.buttons["Datei"])
         let cancel = app.buttons.matching(NSPredicate(format: "label IN %@", ["Abbrechen", "Cancel", "Schließen", "Close"])).firstMatch
         XCTAssert(cancel.waitForExistence(timeout: 15))
         snap("datei")
         cancel.tap()
 
-        tap(plus)
-        tap(app.buttons["Foto"])
+        tap(app.buttons["Scannen"])
         XCTAssert(app.buttons["Aufnehmen"].waitForExistence(timeout: 15))
         snap("scan")
         audit("Scan")
@@ -100,13 +140,13 @@ final class PreviewTests: Walk {
         audit("Scan, Seiten")
         // the camera beneath has one too
         tap(app.navigationBars.buttons["Fertig"])
-        XCTAssert(app.navigationBars["Ausgaben"].waitForExistence(timeout: 30))
+        XCTAssert(app.navigationBars["Belege"].waitForExistence(timeout: 30))
         snap("scan-uebernommen")
     }
 
     func testReceipt() {
         startPreview()
-        tap(row("Super E10"))
+        tap(todo("Super E10"))
         snap("beleg")
         audit("Beleg")
 
@@ -114,10 +154,13 @@ final class PreviewTests: Walk {
         tap(right)
         wait("the doubt is gone") { !right.exists }
 
-        type("80", into: field("Betrag"))
+        reach(app.buttons["Betrag"])
+        tap(app.buttons["Betrag"])
+        // the first digit takes the place of what was there
+        enter("80")
         snap("betrag")
         tap(app.buttons["Fertig"])
-        wait("the new amount") { self.value(self.field("Betrag")).contains("80,00") }
+        wait("the new amount") { self.value(self.app.buttons["Betrag"]).contains("80,00") }
 
         tap(app.buttons["Datum"])
         snap("kalender")
@@ -129,11 +172,11 @@ final class PreviewTests: Walk {
         tap(app.buttons["Fahrt"])
         wait("the new category") { self.value(self.app.buttons["Kategorie"]) == "Fahrt" }
 
-        tap(app.buttons["Kunde oder Projekt"])
+        tap(app.buttons["Projekt"])
         snap("projekt")
         audit("Auswahl")
         tap(app.buttons["Nordwerk"])
-        wait("the new project") { self.value(self.app.buttons["Kunde oder Projekt"]) == "Nordwerk" }
+        wait("the new project") { self.value(self.app.buttons["Projekt"]) == "Nordwerk" }
         snap("geaendert")
 
         tap(app.buttons["Mehr"])
@@ -143,87 +186,88 @@ final class PreviewTests: Walk {
         snap("verlauf")
         tap(app.buttons["Schließen"])
         back()
-        wait("the sum follows") { self.sum.label.contains("631,95") }
+        wait("the list follows") { self.row("Super E10").label.contains("80,00") }
     }
 
     func testQuestion() {
         startPreview()
-        tap(row("Abendessen"))
+        tap(todo("Abendessen"))
         snap("rueckfrage")
         audit("Rückfrage")
         type("Anna Beispiel und zwei Gäste", into: field("Antwort"))
         snap("antwort")
-        isOneLine("Abendessen")
-        isOneLine("Gasthaus Zur Linde")
         tap(app.buttons["Antworten"])
         wait("it is answered") { !self.app.buttons["Antworten"].exists && self.thing(with: "zwei Gäste").exists }
         snap("beantwortet")
-        isOneLine("Abendessen")
-        isOneLine("Gasthaus Zur Linde")
+
+        tap(app.buttons["Teilnehmer"])
+        XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        app.typeText("Anna Beispiel\n")
+        wait("the field is filled in") { self.value(self.app.buttons["Teilnehmer"]) == "Anna Beispiel" }
+        snap("teilnehmer")
     }
 
     /// A server without an AI: the picture is there, and somebody enters what it says.
     func testFill() {
         startPreview(["-noAI", "YES", "-samples", "taxi"])
-        XCTAssert(row("Neuer Beleg").waitForExistence(timeout: 5))
+        XCTAssert(todo("Neuer Beleg").waitForExistence(timeout: 5))
         snap("liste")
-        XCTAssert(row("Neuer Beleg").label.contains("Ausfüllen"))
+        XCTAssert(todo("Neuer Beleg").label.contains("Ausfüllen"))
 
         // a new one opens by itself
-        tap(app.buttons["Neue Ausgabe"])
-        tap(app.buttons["Foto"])
+        open("Eintragen")
+        tap(app.buttons["Scannen"])
         tap(app.buttons["Aufnehmen"])
         XCTAssert(app.buttons.matching(NSPredicate(format: "label ENDSWITH 'ansehen'")).firstMatch.waitForExistence(timeout: 30))
         tap(app.buttons["Fertig"])
-        let amount = field("Betrag")
-        XCTAssert(amount.waitForExistence(timeout: 40))
-        XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        XCTAssert(app.buttons["Weiter"].waitForExistence(timeout: 40))
         XCTAssert(thing("Seite des Belegs").isHittable, "the picture is hidden")
+        enter("23,50")
         snap("betrag")
-        app.typeText("23,50")
-        tap(app.buttons["Weiter"])
-        app.typeText("Taxi zum Kunden")
-        snap("was")
-        app.typeText("\n")
-        wait("the keyboard is gone") { !self.app.keyboards.firstMatch.exists }
-        snap("ohne-tastatur")
         audit("Ausfüllen")
-        XCTAssertFalse(app.buttons["Nächster Beleg"].exists, "the date is missing")
-        tap(app.buttons["Heute"])
+        fillIn("Taxi zum Kunden")
         snap("fertig")
 
         // then the one that was there before
         tap(app.buttons["Nächster Beleg"])
-        XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 10))
-        XCTAssertNotEqual(value(field("Betrag")), "23,50 €")
+        XCTAssert(app.buttons["Weiter"].waitForExistence(timeout: 10))
+        XCTAssert(value(thing("Betrag")).hasPrefix("0 "), "the amount of the last one is still there")
         snap("naechster")
-        app.typeText("4")
-        tap(app.buttons["Weiter"])
-        app.typeText("Parken\n")
-        tap(app.buttons["Heute"])
+        enter("4")
+        fillIn("Parken")
         tap(app.buttons["Fertig"])
-        XCTAssert(app.navigationBars["Ausgaben"].waitForExistence(timeout: 10))
-        XCTAssert(row("Taxi zum Kunden").exists)
+        XCTAssert(app.navigationBars["Belege"].waitForExistence(timeout: 10))
         XCTAssertFalse(thing(with: "Ausfüllen").exists)
+        // further down, after the ones of the demo
+        reach(row("Taxi zum Kunden"))
         snap("alles-ausgefuellt")
     }
 
-    /// The same in the largest type: picture and amount have to fit above the keyboard.
+    /// From the amount to the page that says it is done. The date is missing and has to be given.
+    private func fillIn(_ what: String) {
+        tap(app.buttons["Weiter"])
+        tap(field("Was war es?"))
+        app.typeText(what + "\n")
+        wait("the keyboard is gone") { !self.app.keyboards.firstMatch.exists }
+        snap("was")
+        XCTAssertFalse(save.isEnabled, "the date is missing")
+        tap(app.buttons["Datum"])
+        tap(app.buttons["Heute"])
+        wait("the day is taken") { self.value(self.app.buttons["Datum"]) == "Heute" }
+        tap(save)
+        XCTAssert(app.buttons["Fertig"].waitForExistence(timeout: 10) || app.buttons["Nächster Beleg"].exists)
+    }
+
+    /// The same in the largest type: everything has to fit on one page.
     func testFillLargest() {
         startPreview(["-noAI", "YES"], largest: true)
-        tap(row("Neuer Beleg"))
-        XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 10))
-        XCTAssert(field("Betrag").isHittable, "the amount is hidden")
+        tap(todo("Neuer Beleg"))
+        XCTAssert(app.buttons["Weiter"].waitForExistence(timeout: 10))
+        XCTAssert(app.buttons["Weiter"].isHittable && app.buttons["0"].isHittable, "the pad does not fit")
+        enter("4")
         snap("betrag")
-        app.typeText("4")
-        tap(app.buttons["Weiter"])
-        app.typeText("Parken\n")
-        snap("was")
-        // half a page moves by less than a whole one
-        for _ in 0..<8 where !app.buttons["Heute"].isHittable { drag(0.85, 0.72) }
-        snap("datum")
-        tap(app.buttons["Heute"])
-        XCTAssert(app.buttons["Fertig"].waitForExistence(timeout: 5))
+        fillIn("Parken")
+        XCTAssert(app.buttons["Fertig"].isHittable)
         snap("fertig")
     }
 
@@ -266,7 +310,7 @@ final class PreviewTests: Walk {
     }
 
     func testTrip() {
-        startPreview()
+        startPreview(at: "Eintragen")
         tap(app.buttons["Reisen"])
         snap("reisen")
         audit("Reisen")
@@ -284,9 +328,11 @@ final class PreviewTests: Walk {
         snap("mittagessen")
 
         // two days over one night
-        tap(app.buttons["Ende, Tag"])
+        drag(0.3, 0.9)
+        tap(app.buttons["Ende"])
         snap("kalender")
         tap(app.datePickers.buttons.matching(NSPredicate(format: "label CONTAINS '14'")).firstMatch)
+        tap(app.buttons["Fertig"])
         let without = app.switches["Ohne Übernachtung"]
         XCTAssert(without.waitForExistence(timeout: 10))
         reach(without)
@@ -300,8 +346,7 @@ final class PreviewTests: Walk {
 
     func testConnect() {
         // what a test puts there itself does not arrive
-        startPreview(["-clipboard", "GR1-KAPUTT"])
-        tap(app.buttons["Einstellungen"])
+        startPreview(["-clipboard", "GR1-KAPUTT"], at: "Einstellungen")
         XCTAssert(thing("BUERO-PC").waitForExistence(timeout: 10))
         snap("einstellungen")
         audit("Einstellungen")
@@ -362,43 +407,45 @@ final class PreviewTests: Walk {
         startPreview(largest: true)
         snap("uebersicht")
         audit("Übersicht")
+        filter("Status", by: "Rückfrage")
         for chip in ["Status", "Zeitraum", "Kategorie", "Reise"] { XCTAssert(app.buttons[chip].exists, chip) }
-        tap(app.buttons["Status"])
-        snap("filter")
-        tap(app.buttons["Rückfrage"])
-        wait("it filters") { self.row("Abendessen").exists && !self.row("Taxi").exists }
-        tap(app.buttons["Status"])
-        tap(app.buttons["Alle"])
+        wait("it filters") { self.todo("Abendessen").exists && !self.row("Taxi").exists }
+        tap(app.buttons["Suche beenden"])
 
-        tap(app.buttons["Neue Ausgabe"])
-        for kind in ["Foto", "Datei", "Diktat", "Ohne Beleg"] { XCTAssert(app.buttons[kind].waitForExistence(timeout: 5) && app.buttons[kind].isHittable, kind) }
-        snap("menue")
-        audit("Plus-Menü")
-        tap(app.buttons["Ohne Beleg"])
-        type("Parkuhr", into: field("Was war es?"))
-        type("4,50", into: field("0,00 €"))
-        snap("ohne-beleg")
-        audit("Ohne Beleg")
-        XCTAssert(app.buttons["Anlegen"].isHittable)
-        tap(app.buttons["Abbrechen"])
+        open("Eintragen")
+        enter("4,50")
+        snap("betrag")
+        audit("Betrag")
+        tap(app.buttons["Weiter"])
+        snap("wofuer")
+        audit("Wofür")
+        reach(app.buttons["Sonstiges"])
+        // by its title all the way down; a short swipe lets it spring back
+        for _ in 0..<3 where thing(with: "wofür").exists {
+            let title = thing(with: "wofür").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            title.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)))
+            _ = thing(with: "wofür").waitForNonExistence(timeout: 3)
+        }
+        open("Belege")
 
         // further down than one page
-        reach(row("Abendessen"))
-        tap(row("Abendessen"))
+        reach(todo("Abendessen"))
+        tap(todo("Abendessen"))
         snap("beleg-oben")
         audit("Beleg")
         type("Zwei Gäste", into: field("Antwort"))
         snap("antwort")
         tap(app.buttons["Antworten"])
         wait("it is answered") { !self.app.buttons["Antworten"].exists }
-        for name in ["Händler", "Anlass", "Teilnehmer"] { reach(field(name)) }
+        for name in ["Händler", "Teilnehmer", "Anlass"] { reach(app.buttons[name]) }
         snap("beleg-mitte")
         audit("Beleg, Mitte")
-        for name in ["Datum", "Kategorie", "Bezahlt mit", "Währung", "Reise", "Kunde oder Projekt", "Kostenstelle"] { reach(app.buttons[name]) }
+        for name in ["Bezahlt mit", "Steuer", "Währung", "Reise", "Projekt", "Kostenstelle"] { reach(app.buttons[name]) }
         snap("beleg-unten")
         audit("Beleg, unten")
         back()
 
+        open("Eintragen")
         tap(app.buttons["Reisen"])
         snap("reisen")
         tap(row("Messe Musterstadt"))
@@ -414,7 +461,7 @@ final class PreviewTests: Walk {
         back()
         back()
 
-        tap(app.buttons["Einstellungen"])
+        open("Einstellungen")
         snap("einstellungen")
         audit("Einstellungen")
         tap(app.buttons["Weiteres Gerät verbinden"])

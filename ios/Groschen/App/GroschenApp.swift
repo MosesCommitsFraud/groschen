@@ -10,12 +10,15 @@ struct GroschenApp: App {
         _session = State(initialValue: session)
         Background.register(session)
         UNUserNotificationCenter.current().delegate = Questions.shared
+        // the bars are not SwiftUI's
+        if let font = UIFont(name: Font.face(.semibold), size: 17) { UINavigationBar.appearance().titleTextAttributes = [.font: font] }
     }
 
     var body: some Scene {
         WindowGroup {
             StartView()
                 .environment(session)
+                .font(.text(.body))
                 .onOpenURL { if $0.scheme == "groschen" { session.link = $0.absoluteString } }
         }
     }
@@ -52,7 +55,7 @@ private struct StartView: View {
                 .id(ObjectIdentifier(store))
         case .failure(let error):
             // never start empty over receipts that could not be read
-            ContentUnavailableView("Die Belege lassen sich nicht öffnen", systemImage: "exclamationmark.triangle", description: Text(message(of: error)))
+            NothingHere(text: "Die Belege lassen sich nicht öffnen", glyph: .warning, detail: message(of: error))
         }
     }
 }
@@ -115,7 +118,7 @@ private struct ShareCardForScreenshot: View {
         if UserDefaults.standard.bool(forKey: "widget") {
             VStack(spacing: 24) {
                 ForEach([Snapshot(open: "508,50 €"), Snapshot(open: "1.508,50 €", questions: 2), Snapshot()], id: \.open) { snapshot in
-                    OpenSum(snapshot: snapshot).padding(16).frame(width: 170, height: 170).background(Color(uiColor: .systemBackground), in: .rect(cornerRadius: 28))
+                    OpenSum(snapshot: snapshot).padding(16).frame(width: 170, height: 170).background(Color.paper, in: .rect(cornerRadius: 28))
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

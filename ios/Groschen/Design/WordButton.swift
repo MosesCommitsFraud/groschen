@@ -7,7 +7,7 @@ struct WordButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .fontWeight(.semibold)
-            .foregroundStyle(.tint)
+            .foregroundStyle(.actionText)
             .opacity(configuration.isPressed ? 0.4 : 1)
             .padding(.horizontal, Self.around.width)
             .padding(.vertical, Self.around.height)

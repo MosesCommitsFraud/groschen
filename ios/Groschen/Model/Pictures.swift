@@ -42,7 +42,7 @@ struct PageImage: View {
             if let image {
                 Image(decorative: image, scale: 1).resizable().scaledToFit()
             } else if let problem {
-                Text(problem).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).padding()
+                Text(problem).font(.text(.footnote)).foregroundStyle(.secondary).multilineTextAlignment(.center).padding()
             } else {
                 ProgressView()
             }

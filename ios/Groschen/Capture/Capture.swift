@@ -2,6 +2,29 @@ import GroschenCore
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// What a receipt can come from.
+enum CaptureKind: CaseIterable, Identifiable {
+    case photo, file, dictation
+
+    var id: Self { self }
+
+    var label: String {
+        switch self {
+        case .photo: "Foto"
+        case .file: "Datei"
+        case .dictation: "Diktat"
+        }
+    }
+
+    var glyph: Glyph {
+        switch self {
+        case .photo: .camera
+        case .file: .file
+        case .dictation: .microphone
+        }
+    }
+}
+
 /// What is being added right now, and to what.
 @Observable
 final class Capture {
@@ -9,7 +32,8 @@ final class Capture {
     private(set) var receipt: String?
     var scans = false
     var picks = false
-    var typesByHand = false
+    /// What is entered by hand for a receipt that is there.
+    var entry: EntryPage.Job?
     let dictation = Dictation()
 
     func start(_ kind: CaptureKind, for receipt: String? = nil) {
@@ -18,7 +42,6 @@ final class Capture {
         case .photo: scans = true
         case .file: picks = true
         case .dictation: Task { await dictation.start() }
-        case .byHand: typesByHand = true
         }
     }
 }
@@ -37,8 +60,8 @@ struct CaptureHost: ViewModifier {
             .fileImporter(isPresented: $capture.picks, allowedContentTypes: [.pdf, .image, .xml], allowsMultipleSelection: true) { result in
                 store.attempt { try handIn(result.get()) }
             }
-            .sheet(isPresented: $capture.typesByHand) {
-                ByHandSheet { id in navigator.path = [.receipt(id)] }
+            .fullScreenCover(item: $capture.entry) { job in
+                NavigationStack { EntryPage(job: job).tint(.onAction) }.calmMotion()
             }
     }
 
@@ -59,75 +82,15 @@ struct CaptureHost: ViewModifier {
 
     /// Without an AI a new receipt opens by itself: somebody has to enter what it says.
     private func takeIn(_ id: String) {
-        guard capture.receipt == nil, !store.home.ai else { return store.takeIn() }
+        guard capture.receipt == nil else { return store.takeIn() }
+        // that is where it can be seen
+        navigator.show([])
+        guard !store.home.ai else { return store.takeIn() }
         let before = navigator.path
         Task {
             await store.importer.run(store)
             // whoever has gone on to another page meanwhile stays there
-            if navigator.path == before, store.receipt(id)?.toFill == true { navigator.path = [.receipt(id)] }
-        }
-    }
-}
-
-/// An expense without a receipt: what, how much, when.
-private struct ByHandSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    @Environment(Store.self) private var store
-    @Environment(\.dynamicTypeSize) private var size
-    let open: (String) -> Void
-    @State private var what = ""
-    @State private var amount = ""
-    @State private var day = Date.now
-    @FocusState private var focus: Int?
-
-    var body: some View {
-        NavigationStack {
-            VStack(alignment: .leading, spacing: 0) {
-                TextField("Was war es?", text: $what, axis: .vertical)
-                    .font(.title3.weight(.medium))
-                    .lineLimit(1...3)
-                    .focused($focus, equals: 0)
-                    .submitLabel(.next)
-                    .onChange(of: what) { _, now in
-                        // in a field that grows, return would make a new line
-                        guard now.contains("\n") else { return }
-                        what = now.replacing("\n", with: " ").trimmingCharacters(in: .whitespaces)
-                        focus = 1
-                    }
-                    .padding(.vertical, 14)
-                Hairline()
-                TextField("0,00 €", text: $amount)
-                    .font(.largeTitle.weight(.semibold))
-                    .monospacedDigit()
-                    .keyboardType(.decimalPad)
-                    .focused($focus, equals: 1)
-                    .padding(.vertical, 12)
-                Hairline()
-                // large type leaves no room for the word beside the date, and a date explains itself
-                let date = DatePicker("Datum", selection: $day, in: ...Date.now, displayedComponents: .date)
-                Group { if size.isAccessibilitySize { date.labelsHidden() } else { date } }
-                    .padding(.vertical, 12)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, Metrics.margin)
-            .padding(.top, 4)
-            .navigationTitle("Ohne Beleg")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", systemImage: "xmark", role: .cancel) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Anlegen", systemImage: "checkmark", action: add).disabled(what.isBlank || amount.isBlank)
-                }
-            }
-        }
-        .calmSheet([.height(320), .large])
-        .onAppear { focus = 0 }
-    }
-
-    private func add() {
-        if let id = store.add(what: what, amount: amount, day: day) {
-            dismiss()
-            open(id)
+            if navigator.path == before, store.receipt(id)?.toFill == true { capture.entry = .fill(id) }
         }
     }
 }

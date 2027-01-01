@@ -13,7 +13,7 @@ struct GroschenWidgets: WidgetBundle {
 
 private struct OpenSumWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "open", provider: Provider()) { OpenSum(snapshot: $0.snapshot).containerBackground(Color(uiColor: .systemBackground), for: .widget) }
+        StaticConfiguration(kind: "open", provider: Provider()) { OpenSum(snapshot: $0.snapshot).containerBackground(Color.paper, for: .widget) }
             .configurationDisplayName("Noch offen")
             .description("Was du noch zurückbekommst.")
             .supportedFamilies([.systemSmall, .accessoryRectangular, .accessoryInline])
@@ -23,7 +23,7 @@ private struct OpenSumWidget: Widget {
 private struct ScanControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "scan") {
-            ControlWidgetButton(action: ScanIntent()) { Label("Beleg scannen", systemImage: "camera") }
+            ControlWidgetButton(action: ScanIntent()) { Label("Beleg scannen", glyph: .camera) }
         }
         .displayName("Beleg scannen")
     }
@@ -32,7 +32,7 @@ private struct ScanControl: ControlWidget {
 private struct DictateControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "dictate") {
-            ControlWidgetButton(action: DictateIntent()) { Label("Ausgabe diktieren", systemImage: "microphone") }
+            ControlWidgetButton(action: DictateIntent()) { Label("Ausgabe diktieren", glyph: .microphone) }
         }
         .displayName("Ausgabe diktieren")
     }

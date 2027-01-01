@@ -82,10 +82,10 @@ private struct ScanTopBar: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            GlassIcon(title: "Schließen", icon: "xmark", action: close)
+            GlassIcon(title: "Schließen", glyph: .close, action: close)
             Spacer()
             if scanner.source.hasLight {
-                GlassIcon(title: scanner.light ? "Licht aus" : "Licht an", icon: scanner.light ? "flashlight.on.fill" : "flashlight.off.fill", isOn: scanner.light) {
+                GlassIcon(title: scanner.light ? "Licht aus" : "Licht an", glyph: .light, isOn: scanner.light) {
                     scanner.setLight(!scanner.light)
                 }
             }
@@ -93,7 +93,7 @@ private struct ScanTopBar: View {
                 scanner.isAutomatic.toggle()
             } label: {
                 Text(scanner.isAutomatic ? "Automatisch" : "Manuell")
-                    .font(.subheadline.weight(.medium))
+                    .font(.text(.subheadline, .medium))
                     .contentTransition(.interpolate)
                     .padding(.horizontal, 16)
                     .frame(height: 44)
@@ -115,20 +115,20 @@ private struct ScanTopBar: View {
 /// A round button of glass.
 struct GlassIcon: View {
     let title: String
-    let icon: String
+    let glyph: Glyph
     var isOn = false
     var size: CGFloat = 44
     let action: () -> Void
 
     var body: some View {
-        Button(title, systemImage: icon, action: action)
+        Button(title, glyph: glyph) { action() }
             .labelStyle(.iconOnly)
-            .font(.body.weight(.medium))
-            .foregroundStyle(isOn ? AnyShapeStyle(.onAccent) : AnyShapeStyle(.primary))
+            .font(.text(.body, .medium))
+            .foregroundStyle(isOn ? AnyShapeStyle(.onAction) : AnyShapeStyle(.primary))
             .frame(width: size, height: size)
             .contentShape(.circle)
             .buttonStyle(.plain)
-            .glassEffect(isOn ? .regular.tint(.accentColor).interactive() : .regular.interactive(), in: .circle)
+            .glassEffect(isOn ? .regular.tint(.action).interactive() : .regular.interactive(), in: .circle)
     }
 }
 
@@ -180,7 +180,7 @@ private struct ScanMessage: View {
         VStack(spacing: 18) {
             Text(text).multilineTextAlignment(.center)
             if let button {
-                Button(button, action: action).fontWeight(.medium).tint(.accentColor)
+                Button(button, action: action).fontWeight(.medium).tint(.actionText)
             }
         }
         .foregroundStyle(.white)
@@ -291,7 +291,7 @@ private struct HintView: View {
         ZStack {
             if let text {
                 Text(text)
-                    .font(.subheadline.weight(.medium))
+                    .font(.text(.subheadline, .medium))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.white)
                     .padding(.horizontal, 18)
@@ -374,8 +374,8 @@ private struct LibraryButton: View {
 
     var body: some View {
         PhotosPicker(selection: $picked, maxSelectionCount: 20, selectionBehavior: .ordered, matching: .images) {
-            Image(systemName: "photo.on.rectangle")
-                .font(.title3.weight(.medium))
+            Glyph.pictures.image
+                .font(.text(.title3, .medium))
                 .frame(width: Metrics.control, height: Metrics.control)
                 .contentShape(.circle)
         }
@@ -419,7 +419,7 @@ private struct PagesButton: View {
             .overlay(alignment: .topTrailing) {
                 if scanner.pages.count > 1 {
                     Text(scanner.pages.count, format: .number)
-                        .font(.caption.weight(.semibold))
+                        .font(.text(.caption, .semibold))
                         .monospacedDigit()
                         .foregroundStyle(.black)
                         .padding(.horizontal, 6)
@@ -444,15 +444,15 @@ struct FinishButton: View {
 
     var body: some View {
         Button(title, action: action)
-            .font(.body.weight(.semibold))
-            .foregroundStyle(isProminent ? AnyShapeStyle(.onAccent) : AnyShapeStyle(.primary))
+            .font(.text(.body, .semibold))
+            .foregroundStyle(isProminent ? AnyShapeStyle(.onAction) : AnyShapeStyle(.primary))
             .lineLimit(1)
             .fixedSize()
             .padding(.horizontal, 20)
             .frame(height: Metrics.control)
             .contentShape(.capsule)
             .buttonStyle(.plain)
-            .glassEffect(isProminent ? .regular.tint(.accentColor).interactive() : .regular.interactive(), in: .capsule)
+            .glassEffect(isProminent ? .regular.tint(.action).interactive() : .regular.interactive(), in: .capsule)
             .opacity(isEnabled ? 1 : 0.5)
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }

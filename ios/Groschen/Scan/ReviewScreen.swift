@@ -28,13 +28,13 @@ struct ReviewScreen: View {
                     PageStrip(scanner: scanner, current: $current)
                 }
             }
-            .background(Color.fill)
+            .background(Color.tile)
             .overlay { if scanner.working > 0 { ProgressView().controlSize(.large) } }
             .navigationTitle(scanner.pages.count > 1 ? "Seite \((scanner.pages.firstIndex { $0.id == page?.id } ?? 0) + 1) von \(scanner.pages.count)" : "")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Zur Kamera", systemImage: "chevron.left") { dismiss() }
+                    Button("Zur Kamera", glyph: .back) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Fertig") {
@@ -42,21 +42,23 @@ struct ReviewScreen: View {
                         finish()
                     }
                     .buttonStyle(.glassProminent)
+                    .tint(.action)
+                    .foregroundStyle(.onAction)
                     .disabled(scanner.working > 0)
                 }
                 ToolbarItemGroup(placement: .bottomBar) {
-                    Button("Zuschneiden", systemImage: "crop") { cropped = page }
+                    Button("Zuschneiden", glyph: .crop) { cropped = page }
                         .disabled((page?.shots.count ?? 0) != 1)
                     Spacer()
-                    Button("Drehen", systemImage: "rotate.left") { if let page { Task { await change(page) { await scanner.turn(page) } } } }
+                    Button("Drehen", glyph: .undo) { if let page { Task { await change(page) { await scanner.turn(page) } } } }
                         .disabled((page?.shots.count ?? 0) != 1)
                     Spacer()
-                    Button("Neu aufnehmen", systemImage: "camera") {
+                    Button("Neu aufnehmen", glyph: .camera) {
                         scanner.replaced = page?.id
                         dismiss()
                     }
                     Spacer()
-                    Button("Löschen", systemImage: "trash", role: .destructive, action: remove)
+                    Button("Löschen", glyph: .trash, role: .destructive, action: remove)
                 }
             }
             .disabled(scanner.working > 0)
@@ -92,7 +94,7 @@ private struct ReviewPage: View {
     var body: some View {
         VStack(spacing: 0) {
             if let problem = page.problem {
-                Text(problem).font(.subheadline).foregroundStyle(.attention).padding(.top, 10)
+                Text(problem).font(.text(.subheadline)).foregroundStyle(.actionText).padding(.top, 10)
             }
             ZoomView(image: page.image, margin: 16)
         }
@@ -188,9 +190,9 @@ private struct CropScreen: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(.black)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", systemImage: "xmark", role: .cancel) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", glyph: .close, role: .cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Übernehmen", systemImage: "checkmark") {
+                    Button("Übernehmen", glyph: .check) {
                         apply(quad)
                         dismiss()
                     }

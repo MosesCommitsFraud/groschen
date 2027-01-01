@@ -27,11 +27,16 @@ class Walk: XCTestCase {
         app.launch()
     }
 
-    func startPreview(_ arguments: [String] = [], largest: Bool = false) {
+    /// It starts where an amount is entered; most of the tests begin with the receipts.
+    func startPreview(_ arguments: [String] = [], largest: Bool = false, at page: String = "Belege") {
         launch(arguments, largest: largest)
         tap(app.buttons["Ansehen ohne Server"])
-        XCTAssert(app.navigationBars["Ausgaben"].waitForExistence(timeout: 20), "the overview is not there")
+        XCTAssert(app.buttons["Scannen"].waitForExistence(timeout: 20), "the page for the amount is not there")
+        if page != "Eintragen" { open(page) }
     }
+
+    /// One of the three in the bar.
+    func open(_ page: String) { tap(app.tabBars.buttons[page]) }
 
     // ---- finding
 
@@ -48,14 +53,6 @@ class Walk: XCTestCase {
 
     func value(_ e: XCUIElement) -> String { e.value as? String ?? "" }
 
-    /// A field that grows with its text must not stay larger than the text.
-    func isOneLine(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
-        let types = [XCUIElement.ElementType.textField, .textView].map { $0.rawValue }
-        let e = app.descendants(matching: .any).matching(NSPredicate(format: "elementType IN %@ AND value == %@", types, text)).firstMatch
-        guard e.exists else { return XCTFail("no field with \(text)", file: file, line: line) }
-        XCTAssertLessThan(e.frame.height, 40, "\(text) takes more than a line", file: file, line: line)
-    }
-
     // ---- touching
 
     func tap(_ e: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
@@ -67,14 +64,29 @@ class Walk: XCTestCase {
     /// Scrolls until it can be touched.
     @discardableResult
     func reach(_ e: XCUIElement, file: StaticString = #filePath, line: UInt = #line) -> Bool {
-        for _ in 0..<14 {
-            if e.exists, e.isHittable { return true }
+        for round in 0..<14 {
+            if isFree(e, scrolled: round > 0) { return true }
+            // a sheet may still be on its way
+            RunLoop.current.run(until: .now.addingTimeInterval(0.6))
+            if isFree(e, scrolled: round > 0) { return true }
             let isAbove = e.exists && e.frame.midY < app.frame.midY
-            drag(isAbove ? 0.35 : 0.7, isAbove ? 0.65 : 0.4)
+            // above the keyboard, if there is one
+            let low = app.keyboards.firstMatch.exists ? 0.5 : 0.7
+            drag(isAbove ? 0.35 : low, isAbove ? 0.65 : low - 0.3)
         }
         XCTFail("\(e) cannot be reached", file: file, line: line)
         snap("nicht-erreichbar")
         return false
+    }
+
+    /// Can be touched, and was not scrolled under the bar on top: that one takes the finger, though
+    /// what is below it still counts as hittable. Menus and alerts lie above the bar.
+    private func isFree(_ e: XCUIElement, scrolled: Bool) -> Bool {
+        guard e.exists, e.isHittable else { return false }
+        guard scrolled else { return true }
+        let bar = app.navigationBars.firstMatch
+        guard bar.exists, e.frame.midY < bar.frame.maxY else { return true }
+        return app.navigationBars.buttons.matching(NSPredicate(format: "label == %@", e.label)).firstMatch.exists
     }
 
     /// From one height of the screen to the other, without a swing.

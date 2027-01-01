@@ -199,11 +199,13 @@ private struct RecognitionWhereItWorks: SuiteTrait, TestTrait, TestScoping {
     }
 
     @Test func whatIsEnteredByHand() throws {
-        let day = try #require(Date(isoDay: "2027-01-08"))
-        let id = try #require(store.add(what: "Parkuhr", amount: "4,5", day: day))
-        let receipt = try #require(store.receipt(id))
-        #expect(receipt.amount == "4,50\u{a0}€" && receipt.field(.date).raw == "2027-01-08")
-        #expect(store.add(what: "Parkuhr", amount: "viel", day: day) == nil && store.failure != nil)
+        func values(_ amount: String) -> [FieldText] {
+            [FieldText(field: .currency, text: "EUR"), FieldText(field: .gross, text: amount), FieldText(field: .what, text: "Parkuhr"), FieldText(field: .date, text: "2027-01-08")]
+        }
+        #expect(store.add(values("4,5")))
+        let row = try #require(store.overview(.all(search: "Parkuhr")).months.flatMap(\.rows).first { $0.amount == "4,50\u{a0}€" })
+        #expect(store.receipt(row.id)?.field(.date).raw == "2027-01-08")
+        #expect(!store.add(values("viel")) && store.failure != nil)
     }
 
     @Test func moreForAReceiptThatIsThere() async throws {

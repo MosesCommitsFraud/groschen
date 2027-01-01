@@ -28,6 +28,7 @@ struct ShareCard: View {
             }
         }
         .animation(.snappy, value: isShown)
+        .font(.text(.body))
         .onAppear { isShown = true }
     }
 
@@ -53,10 +54,10 @@ struct ShareCard: View {
                     Button { add(note) } label: {
                         Text("Hinzufügen")
                             .fontWeight(.semibold)
-                            .foregroundStyle(.onAccent)
+                            .foregroundStyle(.onAction)
                             .padding(.horizontal, 24)
                             .frame(minHeight: 48)
-                            .background(Color.accentColor, in: .capsule)
+                            .background(Color.action, in: .rect(cornerRadius: Metrics.key, style: .continuous))
                     }
                 }
             }
@@ -64,7 +65,7 @@ struct ShareCard: View {
         }
         .padding(.top, 22)
         .padding([.horizontal, .bottom], 20)
-        .glassEffect(.regular.tint(Color(uiColor: .systemBackground).opacity(0.5)), in: .rect(cornerRadius: 36))
+        .glassEffect(.regular.tint(Color.paper.opacity(0.5)), in: .rect(cornerRadius: 36))
         .padding(.horizontal, 10)
         .padding(.bottom, 6)
         .accessibilityElement(children: .contain)
@@ -79,8 +80,8 @@ private struct SharedFiles: View {
         HStack(spacing: 14) {
             if let first = items.files.first { Thumbnail(url: items.folder.appending(path: first.path)) }
             VStack(alignment: .leading, spacing: 3) {
-                Text(items.files.count == 1 ? "Neuer Beleg" : "Neuer Beleg aus \(items.files.count) Dateien").font(.headline)
-                Text(items.files.map(\.name).joined(separator: ", ")).font(.subheadline).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                Text(items.files.count == 1 ? "Neuer Beleg" : "Neuer Beleg aus \(items.files.count) Dateien").font(.text(.headline, .semibold))
+                Text(items.files.map(\.name).joined(separator: ", ")).font(.text(.subheadline)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             }
         }
     }
@@ -95,7 +96,7 @@ private struct Thumbnail: View {
             if let image {
                 Image(decorative: image, scale: 1).resizable().scaledToFill()
             } else {
-                Image(systemName: "doc.text").font(.title2).foregroundStyle(.secondary)
+                Glyph.document.image.font(.text(.title2)).foregroundStyle(.secondary)
             }
         }
         .frame(width: 44, height: 56, alignment: .top)
