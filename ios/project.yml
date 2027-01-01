@@ -59,6 +59,10 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         GroschenAppGroup: $(GROSCHEN_APP_GROUP)
         NSCameraUsageDescription: Die Kamera nimmt deine Belege auf.
+        NSFaceIDUsageDescription: Damit nur du deine Ausgaben siehst.
+        CFBundleURLTypes:
+          - CFBundleURLName: $(GROSCHEN_BUNDLE_ID)
+            CFBundleURLSchemes: [groschen]
         NSMicrophoneUsageDescription: Das Mikrofon hört zu, wenn du eine Ausgabe diktierst.
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]

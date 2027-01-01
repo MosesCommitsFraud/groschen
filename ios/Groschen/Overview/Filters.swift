@@ -41,6 +41,21 @@ extension Date {
     }
 }
 
+extension Date {
+    /// "2027-01-13T07:30" as the clock on the wall shows it.
+    nonisolated var isoTime: String {
+        let c = Calendar(identifier: .gregorian).dateComponents([.hour, .minute], from: self)
+        return isoDay + String(format: "T%02d:%02d", c.hour ?? 0, c.minute ?? 0)
+    }
+
+    nonisolated init?(isoTime: String) {
+        let parts = isoTime.split(separator: "T"), time = (parts.last ?? "").split(separator: ":").compactMap { Int($0) }
+        guard parts.count == 2, time.count == 2, let day = Date(isoDay: String(parts[0])),
+              let d = Calendar(identifier: .gregorian).date(bySettingHour: time[0], minute: time[1], second: 0, of: day) else { return nil }
+        self = d
+    }
+}
+
 @Observable
 final class Filters {
     var search = ""

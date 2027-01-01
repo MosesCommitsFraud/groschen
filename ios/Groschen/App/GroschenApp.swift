@@ -8,6 +8,7 @@ struct GroschenApp: App {
         WindowGroup {
             StartView()
                 .environment(session)
+                .onOpenURL { if $0.scheme == "groschen" { session.link = $0.absoluteString } }
         }
     }
 }
@@ -16,6 +17,8 @@ struct GroschenApp: App {
 @Observable
 final class Session {
     private(set) var store: Result<Store, any Error>
+    /// A "groschen:" link that was opened and is still to be looked at.
+    var link: String?
 
     init() {
         // launch argument for screenshots: -demo YES
@@ -32,12 +35,57 @@ private struct StartView: View {
     var body: some View {
         switch session.store {
         case .success(let store):
-            RootView()
+            StandingView()
                 .environment(store)
+                .modifier(Connected(store: store))
+                .modifier(LockCover())
                 .id(ObjectIdentifier(store))
         case .failure(let error):
             // never start empty over receipts that could not be read
             ContentUnavailableView("Die Belege lassen sich nicht öffnen", systemImage: "exclamationmark.triangle", description: Text(message(of: error)))
         }
+    }
+}
+
+/// Where this iPhone stands with the company's server.
+private struct StandingView: View {
+    @Environment(Store.self) private var store
+
+    var body: some View {
+        switch store.home.demo ? .ready : store.home.standing {
+        case .new: ConnectScreen()
+        case .waiting: WaitingScreen(isBlocked: false)
+        case .blocked: WaitingScreen(isBlocked: true)
+        case .ready: RootView()
+        }
+    }
+}
+
+/// Tells the core about the world around it, and the person what went wrong.
+private struct Connected: ViewModifier {
+    @Environment(\.scenePhase) private var phase
+    @Environment(Session.self) private var session
+    let store: Store
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: store.failure) { _, text in
+                guard let text else { return }
+                store.failure = nil
+                Task { await Failure.show(text) }
+            }
+            .onChange(of: phase, initial: true) { _, now in
+                store.core.setActive(active: now != .background)
+                if now == .active { store.takeIn() }
+            }
+            .onChange(of: session.link) { _, link in
+                // the connect page takes it itself
+                guard link != nil, store.home.demo || store.home.standing != .new else { return }
+                session.link = nil
+                store.failure = store.home.demo ? "Beende zuerst die Vorschau in den Einstellungen." : "Dieses iPhone ist schon verbunden."
+            }
+            .task {
+                for await _ in Network.changes() { store.core.networkChanged() }
+            }
     }
 }

@@ -41,6 +41,7 @@ pub fn inner(admin: bool) -> Inner {
         me: Me { person: Some(anna.clone()), company: "Musterfirma".into(), ai: true, dictation: true, version: env!("CARGO_PKG_VERSION").into() },
         online: true,
         lists,
+        rates: groschen_model::rates::preset(),
         ..Default::default()
     };
     i.people.insert(ANNA.into(), anna);

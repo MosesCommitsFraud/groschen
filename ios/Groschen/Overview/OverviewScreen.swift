@@ -30,6 +30,14 @@ struct OverviewScreen: View {
         .refreshable { await store.sync() }
         .navigationTitle("Ausgaben")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink(value: Route.trips) { Label("Reisen", systemImage: "suitcase") }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink(value: Route.settings) { Label("Einstellungen", systemImage: "gearshape") }
+            }
+        }
         .safeAreaBar(edge: .bottom) {
             if capture.dictation.isActive { DictationBar(dictation: capture.dictation) } else { CaptureBar(search: $filters.search) }
         }

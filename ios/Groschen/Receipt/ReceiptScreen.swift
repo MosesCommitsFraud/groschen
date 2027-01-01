@@ -136,12 +136,13 @@ private struct ReceiptHead: View {
 
 /// What the admin asks, what is odd, and why it is not read yet.
 private struct ReceiptNotes: View {
+    @Environment(Store.self) private var store
     let receipt: ReceiptInfo
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if receipt.status == .question {
-                QuestionNote(id: receipt.id, question: receipt.question)
+                QuestionNote(question: receipt.question) { text in store.attempt { try store.core.answer(receipt: receipt.id, text: text) } }
             } else if !receipt.answer.isEmpty {
                 NoteText(text: receipt.question, detail: receipt.answer)
             }
@@ -164,7 +165,7 @@ private struct ReceiptNotes: View {
     }
 }
 
-private struct NoteText: View {
+struct NoteText: View {
     let text: String
     let detail: String?
 
@@ -179,10 +180,9 @@ private struct NoteText: View {
     }
 }
 
-private struct QuestionNote: View {
-    @Environment(Store.self) private var store
-    let id: String
+struct QuestionNote: View {
     let question: String
+    let reply: (String) -> Void
     @State private var answer = ""
 
     var body: some View {
@@ -197,7 +197,7 @@ private struct QuestionNote: View {
                     .background(Color(uiColor: .systemBackground), in: .rect(cornerRadius: 20))
                 Button("Antworten", systemImage: "arrow.up") {
                     Keyboard.close()
-                    store.attempt { try store.core.answer(receipt: id, text: answer) }
+                    reply(answer)
                 }
                 .labelStyle(.iconOnly)
                 .fontWeight(.semibold)

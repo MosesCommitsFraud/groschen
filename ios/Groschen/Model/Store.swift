@@ -53,13 +53,16 @@ final class Store {
     }
 
     private func refresh() {
-        let now = core.home()
+        let now = core.home(), wasReady = home.standing == .ready
         if now != home { home = now }
         revision += 1
+        if !wasReady, home.standing == .ready { takeIn() }
     }
 
     /// Turns what waits in the inbox into receipts.
     func takeIn() {
+        // without a server nobody would read them; they wait
+        guard home.demo || home.standing == .ready else { return }
         Task { await importer.run(self) }
     }
 
@@ -71,6 +74,16 @@ final class Store {
     func receipt(_ id: String) -> ReceiptInfo? {
         _ = revision
         return core.receipt(id: id)
+    }
+
+    var trips: [TripRow] {
+        _ = revision
+        return core.trips()
+    }
+
+    func trip(_ id: String) -> TripInfo? {
+        _ = revision
+        return core.trip(id: id)
     }
 
     var choices: Choices {
@@ -105,6 +118,19 @@ final class Store {
             }
             return true
         }()
+    }
+
+    func delete(trip id: String) -> Bool {
+        guard let draft = trip(id)?.draft, attempt({ try core.deleteTrip(trip: id) }) else { return false }
+        toast = Toast(text: "Reise gelöscht") { [weak self] in
+            self?.attempt { try self?.core.putTrip(draft: draft) }
+        }
+        return true
+    }
+
+    /// Off the server, and everything here is deleted.
+    func leave() async {
+        do { try await core.leave() } catch { failure = message(of: error) }
     }
 
     /// For pull to refresh. Being offline is shown in the list and needs no alert.
