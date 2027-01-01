@@ -2,7 +2,8 @@
 
 use crate::desk::Desk;
 use crate::popup::Choice;
-use crate::theme::{EDGE, HEAD, Look as _, Type as _, alpha};
+use crate::coin::{self, Face};
+use crate::theme::{CONTROL, EDGE, HEAD, Look as _, PANEL, Type as _, alpha};
 use crate::ui::*;
 use chrono::{Datelike, Months, NaiveDate};
 use gpui_kit::component::{VirtualListScrollHandle, v_virtual_list};
@@ -56,6 +57,18 @@ fn is_turn(r: &Receipt, me: &str) -> bool {
         Status::Question => r.person == me,
         Status::Open => r.is_to_fill() || r.needs_attention(),
         _ => false,
+    }
+}
+
+fn belongs(r: &Receipt, place: &Place, me: &str) -> bool {
+    match place {
+        Place::All => true,
+        Place::Turn => is_turn(r, me),
+        Place::Check => !r.status.is_closed() && !is_turn(r, me),
+        Place::Refund => r.status == Status::Checked,
+        Place::Refunded => r.status == Status::Refunded,
+        Place::Trip(t) => r.fields.trip == *t,
+        Place::Person(p) => r.person == *p,
     }
 }
 
@@ -120,7 +133,7 @@ impl Period {
     }
 
     /// First and last day.
-    fn days(self, today: NaiveDate) -> (Option<NaiveDate>, Option<NaiveDate>) {
+    pub fn days(self, today: NaiveDate) -> (Option<NaiveDate>, Option<NaiveDate>) {
         let first = today.with_day(1).unwrap_or(today);
         let (start, months) = match self {
             Period::All => return (None, None),
@@ -135,10 +148,11 @@ impl Period {
 }
 
 const GROUP_H: f32 = 40.;
-const ROW: f32 = 58.;
-/// The list keeps this distance from the panel, a row from its own edge: together they are `EDGE`.
-const SIDES: f32 = 16.;
-const INSET: f32 = EDGE - SIDES;
+const ROW: f32 = 56.;
+/// The names of the columns.
+const HEADS: f32 = 36.;
+/// From the frame around the list to what stands in it.
+const INSET: f32 = 16.;
 
 /// Which columns there is room for.
 #[derive(Clone, Copy)]
@@ -153,7 +167,7 @@ const COL_ICON: f32 = 34.;
 const COL_DATE: f32 = 88.;
 const COL_PERSON: f32 = 156.;
 const COL_CATEGORY: f32 = 150.;
-const COL_STATUS: f32 = 124.;
+const COL_STATUS: f32 = 138.;
 const COL_AMOUNT: f32 = 100.;
 const BETWEEN: f32 = 16.;
 /// From this width on the head of the list has room for the choice of the category.
@@ -182,15 +196,7 @@ impl Desk {
         let today = self.clock;
         (l.filter.from, l.filter.until) = l.period.days(today);
         let mut shown: Vec<&Receipt> = s.receipts.iter().filter(|r| {
-            (match &l.place {
-                Place::All => true,
-                Place::Turn => is_turn(r, me),
-                Place::Check => !r.status.is_closed() && !is_turn(r, me),
-                Place::Refund => r.status == Status::Checked,
-                Place::Refunded => r.status == Status::Refunded,
-                Place::Trip(t) => r.fields.trip == *t,
-                Place::Person(p) => r.person == *p,
-            }) && l.filter.fits(r, &s.lists, s.person_name(&r.person))
+            belongs(r, &l.place, me) && l.filter.fits(r, &s.lists, s.person_name(&r.person))
         }).collect();
         overview::sort(&mut shown);
         let text = |r: &Receipt, c: Column| match c {
@@ -271,6 +277,39 @@ impl Desk {
             Place::Trip(t) => self.state.trip(t).map(|t| if t.title.is_empty() { "Reise".into() } else { t.title.clone() }).unwrap_or_default(),
             Place::Person(p) => self.state.person_name(p).into(),
         }
+    }
+
+    pub fn is_at(&self, r: &Receipt, place: &Place) -> bool {
+        r.deleted.is_none() && belongs(r, place, &self.state.me.id)
+    }
+
+    /// "12. Jan.", with the year when it is another one.
+    pub fn short_day(&self, r: &Receipt) -> String {
+        let day = overview::day_of(r);
+        if day.year() == self.clock.year() { format!("{}. {}", day.day(), short_month(day)) } else { format::date(day) }
+    }
+
+    /// The same as [`Desk::mark`] in coins.
+    fn face(&self, r: &Receipt) -> Face {
+        match (r.status, self.mark(r).0) {
+            (_, Tone::Bad) => Face::Bad,
+            (_, Tone::Warn) => Face::Act,
+            (Status::Reading, _) => Face::Ring,
+            (Status::Checked, _) => Face::Checked,
+            (Status::Refunded, _) => Face::Refunded,
+            _ => Face::Pale,
+        }
+    }
+
+    /// Where a receipt stands, as a word with its coins. They turn over when it has just got there.
+    pub fn status(&self, r: &Receipt, column: bool, cx: &App) -> Div {
+        let (tone, word) = self.mark(r);
+        let face = self.face(r);
+        let coins = match self.moved.get(&r.id) {
+            Some(at) if at.elapsed() < coin::TURN => coin::turning(SharedString::from(format!("turn-{}-{word}", r.id)), face, 4.5, cx),
+            _ => coin::coins(face, 4.5, 0., cx).into_any_element(),
+        };
+        standing(word, tone, coins, column, cx)
     }
 
     /// How many receipts are where, whatever is searched or filtered: for `Place::STATES`.
@@ -524,6 +563,8 @@ impl Desk {
             div().headline().truncate().child(name).into_any_element()
         };
         let focused = self.search.read(cx).focus_handle(cx).is_focused(window);
+        let queue = self.to_review().len();
+        let room = width >= 700.;
         div()
             .flex()
             .flex_col()
@@ -542,43 +583,48 @@ impl Desk {
                             this.show_trip(Some(id.clone()), w, cx);
                         })))
                     })
+                    .when(queue > 0 && matches!(self.list.place, Place::All | Place::Turn | Place::Check), |d| {
+                        let b = if room { button("review", Kind::Plain, cx).child(icon("checks").size(px(15.)).text_color(t.muted)).child(format!("{queue} prüfen")) } else { icon_button("review", "checks", "Einen Beleg nach dem anderen prüfen", cx) };
+                        d.child(b.on_click(cx.listener(|this, _, w, cx| this.start_review(w, cx))))
+                    })
+                    .map(|d| {
+                        let b = if room { button("export-list", Kind::Plain, cx).child(icon("export").size(px(15.)).text_color(t.muted)).child("Zusammenstellen") } else { icon_button("export-list", "export", "Zusammenstellen", cx) };
+                        d.child(b.on_click(cx.listener(|this, _, w, cx| this.export_list(w, cx))))
+                    }),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .px(px(EDGE))
+                    .pb(px(12.))
+                    .child(self.search_box(focused, cx).map(|d| if width < 560. { d.flex_1() } else { d.w(px(280.)) }))
                     .when(width >= CATEGORY_FROM, |d| {
                         d.child(
                             button("filter-category", Kind::Plain, cx)
                                 .relative()
-                                .w(px(170.))
-                                .px(px(10.))
-                                .font_weight(FontWeight::NORMAL)
+                                .max_w(px(220.))
                                 .child(self.anchor("filter-category"))
-                                .child(div().flex_1().min_w_0().truncate().child(category.unwrap_or("Alle Kategorien".into())))
-                                .child(icon("caret-down").size(px(14.)).text_color(t.muted))
+                                .child(div().min_w_0().truncate().when(category.is_none(), |d| d.text_color(t.muted)).child(category.unwrap_or("Kategorie".into())))
+                                .child(icon("caret-down").size(px(12.)).text_color(t.muted))
                                 .on_click(cx.listener(|this, _, w, cx| this.open_filter("category", w, cx))),
                         )
                     })
-                    .child(icon_button("filter", "funnel-simple", "Filter", cx).when(on, |b| b.text_color(t.accent).bg(alpha(t.accent, 0.1))).on_click(cx.listener(|this, _, _, cx| {
+                    .child(button("filter", Kind::Plain, cx).child(icon("funnel-simple").size(px(15.)).text_color(if on { t.accent } else { t.muted })).when(room, |b| b.child("Filter")).when(on, |b| b.border_color(alpha(t.accent, 0.5))).tip("Filter").on_click(cx.listener(|this, _, _, cx| {
                         this.list.filter_open ^= true;
                         cx.notify();
-                    })))
-                    .map(|d| {
-                        let b = if width >= 700. { button("export-list", Kind::Plain, cx).child("Zusammenstellen") } else { icon_button("export-list", "export", "Zusammenstellen", cx) };
-                        d.child(b.on_click(cx.listener(|this, _, w, cx| this.export_list(w, cx))))
-                    })
-                    .when(!alone, |d| {
-                        let tip = if cfg!(target_os = "macos") { "⌘N" } else { "Strg+N" };
-                        d.child(button("add", Kind::Primary, cx).child(icon("plus").size(px(14.))).child("Neuer Beleg").tip(tip).on_click(cx.listener(|this, _, w, cx| this.open_add(w, cx))))
-                    }),
+                    }))),
             )
-            .when(alone, |d| d.child(div().flex().px(px(EDGE)).pb(px(12.)).child(self.search_box(focused, cx).flex_1())))
     }
 
     pub fn search_box(&self, focused: bool, cx: &mut Context<Self>) -> Stateful<Div> {
         let t = cx.look().clone();
         let searching = !self.list.filter.search.trim().is_empty();
         box_shell("search", focused, cx)
-            .occlude()
-            .h(px(32.))
-            .px(px(10.))
-            .child(icon("magnifying-glass").text_color(t.muted))
+            .h(px(CONTROL))
+            .px(px(9.))
+            .child(icon("magnifying-glass").size(px(14.)).text_color(t.muted))
             .child(div().flex_1().min_w_0().child(input(&self.search).appearance(false).px_0().body()))
             .when(searching, |d| d.child(div().id("clear-search").cursor_pointer().text_color(t.muted).hover(|s| s.text_color(t.ink)).child(icon("x").size(px(14.))).on_click(cx.listener(|this, _, w, cx| this.clear_search(w, cx)))))
     }
@@ -601,27 +647,30 @@ impl Desk {
             let on = now == column;
             div()
                 .id(text)
+                .group(text)
                 .flex()
                 .h_full()
                 .items_center()
-                .gap(px(4.))
+                .gap(px(5.))
                 .cursor_pointer()
+                .when(on, |d| d.text_color(t.ink))
                 .hover(|s| s.text_color(t.ink))
-                .child(text)
-                .when(on, |d| d.child(icon(if down { "caret-down" } else { "caret-up" }).size(px(12.))))
+                .when(column == Column::Amount, |d| d.flex_row_reverse())
+                .child(meta(text))
+                .child(div().when(!on, |d| d.opacity(0.).group_hover(text, |s| s.opacity(0.6))).child(icon(if on && !down { "caret-up" } else { "caret-down" }).size(px(10.))))
                 .on_click(cx.listener(move |this, _, _, cx| this.sort_by(column, cx)))
         };
         let cell = |w: f32| div().flex().w(px(w)).h_full().flex_shrink_0();
         div()
-            .mx(px(SIDES))
             .px(px(INSET))
-            .h(px(32.))
+            .h(px(HEADS))
             .flex()
             .flex_shrink_0()
             .gap(px(BETWEEN))
             .border_b_1()
             .border_color(t.line)
-            .small()
+            .rounded_t(px(PANEL - 1.))
+            .bg(t.head)
             .text_color(t.muted)
             .child(div().w(px(COL_ICON)).flex_shrink_0())
             .child(div().flex().flex_1().h_full().min_w_0().child(head(Column::What, "Was", cx)))
@@ -634,7 +683,8 @@ impl Desk {
 
     pub fn render_list(&mut self, width: f32, window: &Window, cx: &mut Context<Self>) -> Div {
         let t = cx.look().clone();
-        let columns = Columns::of(width, self.state.all);
+        let columns = Columns::of(width - 2. * EDGE, self.state.all);
+        let heads = columns.date;
         let words = self.filter_words();
         let filtered = !words.is_empty();
         let searching = !self.list.filter.search.trim().is_empty();
@@ -665,15 +715,18 @@ impl Desk {
                         .child(div().id("clear-filter").cursor_pointer().child(icon("x").size(px(14.))).on_click(cx.listener(|this, _, _, cx| this.clear_filter(cx))).tip("Filter aufheben")),
                 )
             })
-            .when(!empty && columns.date, |d| d.child(self.column_heads(columns, cx)))
-            .child(div().relative().flex_1().min_h_0().map(|d| if empty { d.child(self.nothing(filtered || searching, cx)) } else { d.child(list) }))
+            .child(div().flex().flex_col().flex_1().min_h_0().px(px(EDGE)).pb(px(EDGE)).map(|d| if empty { d.child(self.nothing(filtered || searching, cx)) } else {
+                // as high as its rows, and not higher than there is room
+                let full: f32 = self.list.sizes.iter().map(|s| f32::from(s.height)).sum::<f32>() + if heads { HEADS } else { 0. } + 2.;
+                d.child(div().flex().flex_col().flex_1().min_h_0().max_h(px(full)).rounded(px(PANEL)).border_1().border_color(t.line).bg(t.card).when(heads, |d| d.child(self.column_heads(columns, cx))).child(div().relative().flex_1().min_h_0().child(list)))
+            }))
             .children(self.several_bar(cx))
             .map(|d| div().size_full().child(d))
     }
 
-    fn nothing(&self, narrowed: bool, cx: &mut Context<Self>) -> Div {
+    pub fn nothing(&self, narrowed: bool, cx: &mut Context<Self>) -> Div {
         let t = cx.look().clone();
-        let d = div().size_full().flex().flex_col().items_center().justify_center().gap(px(12.)).px(px(EDGE * 2.)).text_center().text_color(t.muted);
+        let d = div().w_full().flex().flex_col().items_center().justify_center().gap(px(12.)).px(px(EDGE * 2.)).py(px(56.)).rounded(px(PANEL)).border_1().border_dashed().border_color(t.line_strong).text_center().text_color(t.muted);
         if narrowed {
             d.child("Kein Beleg passt dazu.").child(button("show-all", Kind::Plain, cx).child("Alle zeigen").on_click(cx.listener(|this, _, w, cx| {
                 this.clear_search(w, cx);
@@ -696,10 +749,12 @@ impl Desk {
                     .flex()
                     .w_full()
                     .h(px(GROUP_H))
-                    .items_end()
-                    .pb(px(8.))
-                    .px(px(EDGE))
+                    .items_center()
+                    .px(px(INSET))
                     .gap(px(12.))
+                    .border_b_1()
+                    .border_color(t.line)
+                    .bg(t.head)
                     .child(div().flex_1().min_w_0().truncate().strong().child(name.clone()))
                     .child(div().text_color(t.muted).digits().child(format::money(sum.euro, "EUR")))
                     .into_any_element();
@@ -713,7 +768,7 @@ impl Desk {
         let active = if self.list.picked.is_empty() { here && (self.open.is_some() || self.list_focus.is_focused(window)) } else { picked };
         let (click, tick) = (id.clone(), id.clone());
         let group = SharedString::from(format!("row-{i}"));
-        let (tone, word) = self.mark(r);
+        let (tone, _) = self.mark(r);
         let hot = matches!(tone, Tone::Warn | Tone::Bad);
         // the picture of the category gives way to the box for choosing
         let plate = div()
@@ -724,7 +779,7 @@ impl Desk {
             .flex_shrink_0()
             .items_center()
             .justify_center()
-            .rounded(px(9.))
+            .rounded(px(PANEL))
             .border_1()
             .map(|d| if hot { d.bg(t.warn_soft).border_color(t.warn_line).text_color(t.warn) } else { d.bg(t.selected).border_color(transparent_black()).text_color(t.mid) })
             .child(div().map(|d| if picked { d.opacity(0.) } else { d.group_hover(group.clone(), |s| s.opacity(0.)) }).child(icon(category_icon(&r.fields.category)).size(px(18.))))
@@ -735,26 +790,24 @@ impl Desk {
                 cx.stop_propagation();
             }));
         let last = !matches!(rows.get(i + 1), Some(Row::Receipt { .. }));
-        let day = overview::day_of(r);
-        let day = if day.year() == self.clock.year() { format!("{}. {}", day.day(), short_month(day)) } else { format::date(day) };
+        let day = self.short_day(r);
         let unsent = self.state.unsent.contains(&r.id).then(|| icon("cloud-arrow-up").size(px(14.)).text_color(t.muted));
         let merchant = if r.fields.merchant == r.title() { String::new() } else { r.fields.merchant.clone() };
         let below = if columns.date { merchant } else { [day.clone(), merchant].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ") };
         // the name of a photo is not what it was for, as long as somebody is still finding that out
         let unknown = r.status == Status::Reading && r.fields.what.is_empty() && r.fields.merchant.is_empty();
-        let title = div().truncate().text_size(px(14.)).line_height(px(19.)).strong().when(unknown, |d| d.text_color(t.muted)).child(if unknown { "Neuer Beleg".to_string() } else { r.title().to_string() });
+        let title = div().truncate().line_height(px(19.)).strong().when(unknown, |d| d.text_color(t.muted)).child(if unknown { "Neuer Beleg".to_string() } else { r.title().to_string() });
         let what = div().flex_1().min_w_0().child(title).when(!below.is_empty(), |d| d.child(div().truncate().small().text_color(t.muted).child(below)));
         let cell = |w: f32| div().flex().w(px(w)).flex_shrink_0().items_center().gap(px(8.)).text_color(t.mid);
         let person = self.state.person_name(&r.person).to_string();
         // what the receipt itself says, where the list shows euros
         let original = r.fields.gross.filter(|_| r.is_foreign() && r.euro().is_some()).map(|g| format::money(g, r.currency()));
-        let amount = div().flex().flex_col().w(px(COL_AMOUNT)).flex_shrink_0().items_end().child(div().digits().child(Self::amount_of(r))).when_some(original, |d, o| d.child(div().small().digits().text_color(t.muted).child(o))).when(!columns.status, |d| d.child(div().pt(px(2.)).child(badge(word, tone, cx))));
+        let amount = div().flex().flex_col().w(px(COL_AMOUNT)).flex_shrink_0().items_end().child(div().digits().child(Self::amount_of(r))).when_some(original, |d, o| d.child(div().small().digits().text_color(t.muted).child(o))).when(!columns.status, |d| d.child(div().small().child(self.status(r, false, cx))));
         div()
             .relative()
             .w_full()
             .h(px(ROW))
-            .px(px(SIDES))
-            .when(!last, |d| d.child(div().absolute().bottom_0().left(px(SIDES)).right(px(SIDES)).h(px(1.)).bg(t.line)))
+            .when(!last, |d| d.child(div().absolute().bottom_0().left_0().right_0().h(px(1.)).bg(t.line)))
             .child(
                 div()
                     .id(("receipt", i))
@@ -764,7 +817,8 @@ impl Desk {
                     .items_center()
                     .gap(px(BETWEEN))
                     .px(px(INSET))
-                    .rounded(px(8.))
+                    .when(i + 1 == rows.len(), |d| d.rounded_b(px(PANEL - 1.)))
+                    .when(i == 0 && !columns.date, |d| d.rounded_t(px(PANEL - 1.)))
                     .cursor_pointer()
                     .map(|d| if active { d.bg(t.selected) } else { d.hover(|s| s.bg(t.hover)) })
                     .on_click(cx.listener(move |this, e: &ClickEvent, w, cx| {
@@ -777,7 +831,7 @@ impl Desk {
                     .when(columns.date, |d| d.child(cell(COL_DATE).digits().child(day)))
                     .when(columns.person, |d| d.child(cell(COL_PERSON).child(who(&r.person, &person, 20., cx)).child(div().min_w_0().truncate().child(person))))
                     .when(columns.category, |d| d.child(cell(COL_CATEGORY).child(div().min_w_0().truncate().child(self.state.lists.category(&r.fields.category).unwrap_or("").to_string()))))
-                    .when(columns.status, |d| d.child(cell(COL_STATUS).child(badge(word, tone, cx)).children(unsent)))
+                    .when(columns.status, |d| d.child(cell(COL_STATUS).child(self.status(r, true, cx)).children(unsent)))
                     .child(amount),
             )
             .into_any_element()
@@ -785,7 +839,7 @@ impl Desk {
 }
 
 /// "Jan.", but "Mai" and "Juni" in full.
-fn short_month(d: NaiveDate) -> String {
+pub fn short_month(d: NaiveDate) -> String {
     let m = format::MONTHS[d.month0() as usize];
     if m.chars().count() <= 4 { m.into() } else { format!("{}.", m.chars().take(3).collect::<String>()) }
 }

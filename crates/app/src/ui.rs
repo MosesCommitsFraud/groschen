@@ -30,7 +30,7 @@ pub fn button(id: impl Into<ElementId>, kind: Kind, cx: &App) -> Stateful<Div> {
         .flex()
         .flex_shrink_0()
         .h(px(CONTROL))
-        .px(px(12.))
+        .px(px(10.))
         .gap(px(6.))
         .items_center()
         .justify_center()
@@ -45,11 +45,11 @@ pub fn button(id: impl Into<ElementId>, kind: Kind, cx: &App) -> Stateful<Div> {
         .tab_index(0)
         .role(Role::Button)
         .focus_visible(|s| s.border_color(t.accent));
-    let lifted = |b: Stateful<Div>| b.shadow(vec![BoxShadow { color: hsla(0., 0., 0., 0.07), offset: point(px(0.), px(1.)), blur_radius: px(1.5), spread_radius: px(0.), inset: false }]).active(|s| s.opacity(0.85));
+    let lifted = |b: Stateful<Div>| b.active(|s| s.opacity(0.8));
     match kind {
         Kind::Primary => lifted(b).bg(t.primary).border_color(t.primary_line).text_color(t.on_primary).hover(|s| s.bg(t.primary_hover)).focus_visible(|s| s.border_color(t.ink)),
         Kind::Danger => lifted(b).bg(t.danger).text_color(t.on_accent).hover(|s| s.bg(alpha(t.danger, 0.88))).focus_visible(|s| s.border_color(t.ink)),
-        Kind::Plain => lifted(b).bg(t.raised).border_color(t.line_strong).text_color(t.ink).hover(|s| s.border_color(t.muted)),
+        Kind::Plain => lifted(b).bg(t.raised).border_color(t.line_strong).text_color(t.ink).hover(|s| s.bg(if t.dark { rgb(0x242625).into() } else { t.paper }).border_color(alpha(t.ink, 0.28))),
         Kind::Quiet => b.text_color(t.muted).hover(|s| s.bg(t.hover).text_color(t.ink)),
     }
 }
@@ -62,6 +62,22 @@ pub fn icon_button(id: impl Into<ElementId>, name: &str, tip: impl Into<SharedSt
 
 pub fn disabled(b: Stateful<Div>, off: bool) -> Stateful<Div> {
     if off { b.opacity(0.4).cursor_default() } else { b }
+}
+
+/// The name of a column or of a figure, in capitals with room between them: see [`badge`].
+pub fn meta(text: &str) -> Div {
+    div().flex().flex_shrink_0().whitespace_nowrap().meta().gap(px(0.5)).children(text.to_uppercase().chars().map(|c| if c == ' ' { div().w(px(6.)) } else { div().child(c.to_string()) }))
+}
+
+/// A key to press, as it is written on the keyboard.
+pub fn kbd(text: impl Into<SharedString>, cx: &App) -> Div {
+    let t = cx.look();
+    div().flex().flex_shrink_0().h(px(18.)).px(px(5.)).items_center().rounded(px(4.)).border_1().border_color(t.line_strong).text_color(t.muted).meta().text_size(px(10.5)).child(text.into())
+}
+
+/// The main modifier with another key: "Strg K", "⌘K".
+pub fn keys(key: &str) -> String {
+    if cfg!(target_os = "macos") { format!("⌘{key}") } else { format!("Strg {key}") }
 }
 
 /// A hairline over the whole width.
@@ -124,7 +140,19 @@ pub enum Tone {
     Bad,
 }
 
-/// Where something stands, in one word.
+/// Where something stands: its coins say it already, the word says it exactly. In a
+/// `column` the words stand below each other, however many coins there are.
+pub fn standing(text: &'static str, tone: Tone, coins: AnyElement, column: bool, cx: &App) -> Div {
+    let t = cx.look();
+    let color = match tone {
+        Tone::Warn => t.warn,
+        Tone::Bad => t.danger,
+        _ => t.mid,
+    };
+    div().flex().flex_shrink_0().items_center().gap(px(6.)).whitespace_nowrap().text_color(color).child(div().flex().flex_shrink_0().when(column, |d| d.w(px(18.))).child(coins)).child(text)
+}
+
+/// What somebody or something is besides its name, in one word.
 pub fn badge(text: &str, tone: Tone, cx: &App) -> Div {
     let t = cx.look();
     let (bg, line, fg) = match tone {
@@ -228,13 +256,10 @@ pub fn card(rows: Vec<Div>, cx: &App) -> Div {
     let t = cx.look();
     let last = rows.len().saturating_sub(1);
     // the corners of a coloured row would stick out
-    div().flex().flex_col().rounded(px(9.)).border_1().border_color(t.line).bg(t.card).children(rows.into_iter().enumerate().map(|(i, r)| r.when(i > 0, |r| r.border_t_1().border_color(t.line)).when(i == 0, |r| r.rounded_t(px(8.))).when(i == last, |r| r.rounded_b(px(8.)))))
+    div().flex().flex_col().rounded(px(PANEL)).border_1().border_color(t.line).bg(t.card).children(rows.into_iter().enumerate().map(|(i, r)| r.when(i > 0, |r| r.border_t_1().border_color(t.line)).when(i == 0, |r| r.rounded_t(px(PANEL - 1.))).when(i == last, |r| r.rounded_b(px(PANEL - 1.)))))
 }
 
-/// Shows that something is going on, without moving the layout.
-pub fn spinner(size: f32, color: Hsla) -> impl IntoElement {
-    icon("hourglass-medium").size(px(size)).text_color(color).with_animation("wait", Animation::new(Duration::from_millis(1600)).repeat().with_easing(ease_in_out), |i, d| i.opacity(0.45 + 0.55 * (d * 2. - 1.).abs()))
-}
+pub use crate::coin::spinner;
 
 /// Set while a menu or calendar is open.
 pub struct MenuOpen;

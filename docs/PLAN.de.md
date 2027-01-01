@@ -74,7 +74,10 @@ Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte ver
 
 ### Desktop
 
-- Links eine Leiste, die zu den Belegen führt: nach dem, was zu tun ist (Du bist dran, Zu prüfen, Zu erstatten, Erstattet), nach Reise und, für Admins, nach Person. Die Überschriften „Reisen“ und „Personen“ öffnen deren Seiten, Listen und Meine/Alle stehen im Menü unter dem Firmennamen, unten die Einstellungen. Im schmalen Fenster wird daraus ein Menü in der Titelleiste.
+- Start ist die **Übersicht**: oben groß, was noch offen ist, darunter, was auf die Person wartet, erst was zu tun ist und dann wofür. Danach die Ausgaben im Monat oder Jahr, als Balken mit einer Tabelle nach Kategorie, Reise oder Person in derselben Karte.
+- Links eine Leiste, die zur Übersicht und zu den Belegen führt: nach dem, was zu tun ist (Du bist dran, Zu prüfen, Zu erstatten, Erstattet), nach Reise und, für Admins, nach Person. Die Überschriften „Reisen“ und „Personen“ öffnen deren Seiten, Meine/Alle steht im Menü unter dem Firmennamen, unten die Einstellungen. Sie lässt sich bis auf die Icons einklappen. Im schmalen Fenster wird daraus ein Menü in der Titelleiste.
+- Strg+K öffnet ein **Befehlsmenü**, das Belege, Reisen, Personen, Seiten und Befehle findet.
+- **Prüfen am Stück** (Admins): der Beleg, das Gelesene und je eine Taste für Geprüft, Rückfrage und Überspringen. Auffälliges kommt zuerst.
 - Die Belege sind eine Tabelle, sortierbar über die Spaltenköpfe. Ein Beleg öffnet sich als Blatt von rechts mit Bild und Feldern nebeneinander, die Liste bleibt dahinter. Mit der Tastatur bedienbar.
 - „Neuer Beleg“ fragt, woher er kommt: Datei, von Hand oder Diktat.
 - Dateien hineinziehen, auch Anhänge aus Outlook.
@@ -94,10 +97,11 @@ Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte ver
 - **Phosphor-Icons, nie Lucide.** Keine Funkel-Symbole für KI.
 - Beträge mit Tabellenziffern, rechtsbündig.
 - Änderbare Werte sehen antippbar aus. Knöpfe stehen in einer Flucht.
-- **Schrift:** Familjen Grotesk (OFL), liegt in `crates/app/assets/fonts/`.
+- **Schrift:** Familjen Grotesk (OFL), am Desktop dazu Geist Mono (OFL) für Spaltenköpfe, Zähler und Tasten, liegt in `crates/app/assets/fonts/`.
 - **Farbe:** Minze `#35D98F` ist die Farbe der App. Am Desktop steht sie nur für die eine wichtige Aktion, die Auswahl und Erledigtes, Bernstein für alles, was auf jemanden wartet, alles andere ist neutral. Am iPhone ist auch „Du bist dran“ Minze.
-- Desktop: ruhiges Arbeitsfenster. Leiste und Kopf liegen auf dem Fenstergrund, der Inhalt in einer Fläche mit feinem Rand. Tabellenzeilen mit Haarlinien und dem Zeichen der Kategorie davor, der Stand als kleine Marke in Großbuchstaben. Felder stehen als Zeilen in Karten (Name links, Wert rechts), ein leerer Wert heißt „Leer“, was fehlt oder unsicher ist, hat eine bernsteinfarbene Zeile. Die Hauptaktion steht rechts.
-- Bewegung nur, wo sie etwas erklärt: Das Blatt gleitet herein, die Auswahl in der Leiste wandert mit. Wer im System weniger Bewegung eingestellt hat, sieht keine.
+- Desktop: ruhiges Arbeitsfenster. Alles liegt auf einem Grund, geteilt durch Haarlinien; Karten und Tabellen haben einen feinen Rand. Tabellenzeilen mit Haarlinien und dem Zeichen der Kategorie davor, der Stand wie auf dem iPhone: seine Münzen und daneben das Wort. Spaltenköpfe sind klein, in Großbuchstaben und dicktengleich. Felder stehen als Zeilen in Karten (Name links, Wert rechts), ein leerer Wert heißt „Leer“, was fehlt oder unsicher ist, hat eine bernsteinfarbene Zeile. Die Hauptaktion steht rechts.
+- **Diagramme:** schlichte Balken in einer Farbe mit eckigen Kanten, darunter eine Haarlinie, nur das erste und das letzte Datum. Kein Raster, keine Legende, keine Verzierung. Der Balken unter dem Zeiger behält seine Farbe, die anderen treten zurück, ein kleines Feld nennt Tag, Belege und Beträge. Unter dem Diagramm stehen dieselben Zahlen als Tabelle.
+- Bewegung nur, wo sie etwas erklärt: Das Blatt gleitet herein, die Auswahl in der Leiste wandert mit, die Münzen drehen sich um, wenn ein Beleg geprüft ist, Ziffern rollen weiter, wenn sich ein Betrag ändert. Wer im System weniger Bewegung eingestellt hat, sieht keine.
 - iPhone: Der Grund ist neutral, dazu **eine** kräftige Farbe: Minze `#35d98f`, für das Eintragen, den Hauptknopf und alles, was auf die Person wartet. Darauf steht nur Dunkles (`#101213`), nie Weiß. Als Textfarbe auf Weiß `#007e3b`. Schrift ist Familjen Grotesk (OFL), die Dateien liegen für alle Apps in `crates/app/assets/fonts/`. Farben und Schrift stehen nur in `ios/Shared/Theme.swift`.
 - iPhone: Vor jedem Beleg steht eine **Münze** mit der Kategorie. Nur der Rand: wird gelesen. Hell: offen. Minze: du bist dran. Dunkel mit einer zweiten dahinter: geprüft. Drei: erstattet. Das Wort steht daneben, außer bei „Offen“. Eine Sache pro Bildschirm.
 - iPhone: Glas nur für Bedienelemente, Überschriften ohne Blase, Filter ohne Symbole, kein Logo über der Liste.
