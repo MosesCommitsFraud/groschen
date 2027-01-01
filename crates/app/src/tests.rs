@@ -198,3 +198,64 @@ async fn admins_check_one_after_the_other(cx: &mut TestAppContext) {
     b.keys(cx, &[&main("enter")]);
     assert_eq!(b.read(cx, |d| d.state.receipt(&id).unwrap().status), Status::Open);
 }
+
+#[gpui_kit::test]
+async fn several_are_assigned_and_it_can_be_taken_back(cx: &mut TestAppContext) {
+    let a = open(cx, false).await;
+    a.show(cx, "Frühstück");
+    a.keys(cx, &["shift-down", "shift-down"]);
+    let ids = a.read(cx, |d| d.chosen_receipts());
+    let projects = |a: &App1, cx: &mut TestAppContext| a.read(cx, |d| ids.iter().map(|i| d.state.receipt(i).unwrap().fields.project.clone()).collect::<Vec<_>>());
+    let (before, open) = (projects(&a, cx), a.read(cx, |d| ids.iter().filter(|i| d.may_edit(d.state.receipt(i).unwrap())).count()));
+    assert!(ids.len() == 3 && open > 0);
+    cx.update_window(a.window, |_, w, cx| a.desk.update(cx, |d, cx| d.ask_assign("project", w, cx))).unwrap();
+    a.keys(cx, &["=Neubau Halle 4", "enter"]);
+    assert_eq!(projects(&a, cx).iter().filter(|p| *p == "Neubau Halle 4").count(), open);
+    a.keys(cx, &[&main("z")]);
+    assert_eq!(projects(&a, cx), before);
+}
+
+#[gpui_kit::test]
+async fn what_is_listed_is_put_together(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let a = open(cx, true).await;
+    cx.update_window(a.window, |_, w, cx| a.desk.update(cx, |d, cx| d.export_list(w, cx))).unwrap();
+    a.keys(cx, &["=Januar", "enter"]);
+    let to = a.dir.join("zusammen");
+    cx.simulate_new_path_selection(|_| Some(to.clone()));
+    let file = a.dir.join("zusammen.pdf");
+    for _ in 0..600 {
+        cx.run_until_parked();
+        if file.exists() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    assert!(std::fs::read(&file).unwrap().starts_with(b"%PDF"));
+    a.keys(cx, &["escape"]);
+    assert!(a.read(cx, |d| d.export.is_none()));
+}
+
+#[gpui_kit::test]
+async fn pages_for_admins_are_only_for_them(cx: &mut TestAppContext) {
+    let a = open(cx, false).await;
+    cx.update_window(a.window, |_, w, cx| a.desk.update(cx, |d, cx| { d.go(desk::Page::People, w, cx); d.refresh(w, cx) })).unwrap();
+    assert_eq!(a.read(cx, |d| d.page), desk::Page::Receipts);
+    let b = open(cx, true).await;
+    assert_eq!(b.read(cx, |d| d.waiting()), 1);
+    cx.update_window(b.window, |_, w, cx| b.desk.update(cx, |d, cx| d.go(desk::Page::Settings, w, cx))).unwrap();
+    b.keys(cx, &["escape"]);
+    assert_eq!(b.read(cx, |d| d.page), desk::Page::Receipts);
+}
+
+#[gpui_kit::test]
+async fn a_question_before_removing_is_answered_with_keys(cx: &mut TestAppContext) {
+    let a = open(cx, false).await;
+    let ask = |a: &App1, cx: &mut TestAppContext| cx.update_window(a.window, |_, w, cx| a.desk.update(cx, |d, cx| d.confirm("Weg?", "", "Weg", |d, _, _| d.list.filter_open = true, w, cx))).unwrap();
+    ask(&a, cx);
+    a.keys(cx, &["escape"]);
+    assert!(a.read(cx, |d| d.dialog.is_none() && !d.list.filter_open));
+    ask(&a, cx);
+    a.keys(cx, &["enter"]);
+    assert!(a.read(cx, |d| d.dialog.is_none() && d.list.filter_open));
+}

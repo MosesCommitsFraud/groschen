@@ -57,7 +57,7 @@ pub enum Period {
 impl Period {
     const ALL: [Period; 6] = [Period::All, Period::ThisMonth, Period::LastMonth, Period::ThisQuarter, Period::ThisYear, Period::LastYear];
 
-    fn label(self, today: NaiveDate) -> String {
+    pub fn label(self, today: NaiveDate) -> String {
         let (from, _) = self.days(today);
         match (self, from) {
             (Period::ThisMonth | Period::LastMonth, Some(d)) => format::month(d),
@@ -398,7 +398,12 @@ impl Desk {
                 this.list.filter_open ^= true;
                 cx.notify();
             })))
-            .child(icon_button("filter-group", "rows", format!("Gruppieren nach {}", self.list.by.label()), cx).relative().child(self.anchor("filter-group")).on_click(cx.listener(|this, _, w, cx| this.open_filter("group", w, cx))));
+            .child(icon_button("filter-group", "rows", format!("Gruppieren nach {}", self.list.by.label()), cx).relative().child(self.anchor("filter-group")).on_click(cx.listener(|this, _, w, cx| this.open_filter("group", w, cx))))
+            .child(icon_button("export-list", "export", "Zusammenstellen", cx).on_click(cx.listener(|this, _, w, cx| {
+                // everything that is listed; a selection has its own button
+                this.list.picked.clear();
+                this.export_list(w, cx)
+            })));
         let rows = self.list.rows.clone();
         let me = cx.entity();
         let list = v_virtual_list(me, "receipts", self.list.sizes.clone(), move |this, range, window, cx| range.map(|i| this.row_at(&rows[i], i, wide, &columns, window, cx)).collect::<Vec<_>>()).track_scroll(&self.list.scroll).size_full();
@@ -429,6 +434,7 @@ impl Desk {
                 )
             })
             .child(div().relative().flex_1().min_h_0().map(|d| if empty { d.child(self.nothing(filtered || searching, cx)) } else { d.child(list) }))
+            .children(self.several_bar(cx))
             .child(self.list_foot(cx))
             .map(|d| div().size_full().child(d))
     }

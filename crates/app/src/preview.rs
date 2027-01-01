@@ -63,6 +63,14 @@ impl Preview {
             "filter" => d.list.filter_open = true,
             "compose" => d.compose(crate::compose::Purpose::New, true, window, cx),
             "trip" => d.go(crate::desk::Page::Trips, window, cx),
+            "people" => d.go(crate::desk::Page::People, window, cx),
+            "lists" => d.go(crate::desk::Page::Lists, window, cx),
+            "settings" => d.go(crate::desk::Page::Settings, window, cx),
+            "export" => d.export_list(window, cx),
+            "several" => {
+                d.list.picked = d.listed().into_iter().skip(1).take(4).collect();
+                cx.notify();
+            }
             "drop" => (d.hover, d.posed) = (Some(crate::add::Hover { receipt: d.open.clone() }), true),
             "invoice" => d.take_in(vec![Incoming::Data { name: "Rechnung 2027-118.xml".into(), data: INVOICE.into() }], None, window, cx),
             "question" | "foreign" | "doubt" => {

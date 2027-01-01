@@ -1,6 +1,6 @@
 //! The controls everything is made of.
 
-use crate::theme::{CONTROL, Look as _, RADIUS, Type as _};
+use crate::theme::{CONTROL, Look as _, RADIUS, Type as _, alpha};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use std::time::Duration;
@@ -14,6 +14,8 @@ pub fn icon(name: &str) -> component::Icon {
 pub enum Kind {
     /// The one thing to do here.
     Primary,
+    /// The same, for what cannot be undone.
+    Danger,
     /// Everything else with a border.
     Plain,
     /// Only text or icon until the pointer is there.
@@ -44,6 +46,7 @@ pub fn button(id: impl Into<ElementId>, kind: Kind, cx: &App) -> Stateful<Div> {
         .focus_visible(|s| s.border_color(t.accent));
     match kind {
         Kind::Primary => b.bg(t.accent).text_color(t.on_accent).hover(|s| s.bg(t.accent_hover)).focus_visible(|s| s.border_color(t.ink)),
+        Kind::Danger => b.bg(t.danger).text_color(t.on_accent).hover(|s| s.bg(alpha(t.danger, 0.88))).focus_visible(|s| s.border_color(t.ink)),
         Kind::Plain => b.border_color(t.line_strong).text_color(t.ink).hover(|s| s.bg(t.field)),
         Kind::Quiet => b.text_color(t.muted).hover(|s| s.bg(t.field_hover).text_color(t.ink)),
     }
@@ -133,3 +136,30 @@ pub fn floating(cx: &App) -> Div {
     let t = cx.look();
     div().flex().flex_col().rounded(px(10.)).border_1().border_color(t.line_strong).bg(t.raised).text_color(t.ink).font_family(crate::theme::FONT).body().shadow(vec![BoxShadow { color: t.shadow, offset: point(px(0.), px(8.)), blur_radius: px(28.), spread_radius: px(-6.), inset: false }])
 }
+
+/// Two or three choices side by side, of which one is on.
+pub fn segments(id: &'static str, labels: &[&'static str], on: usize, pick: impl Fn(usize, &mut Window, &mut App) + 'static, cx: &App) -> Div {
+    let t = cx.look().clone();
+    let pick = std::rc::Rc::new(pick);
+    div().flex().flex_shrink_0().h(px(CONTROL)).p(px(2.)).rounded(px(RADIUS)).bg(alpha(t.ink, 0.07)).children(labels.iter().enumerate().map(|(i, l)| {
+        let pick = pick.clone();
+        div()
+            .id((id, i))
+            .occlude()
+            .flex()
+            .h_full()
+            .px(px(11.))
+            .items_center()
+            .rounded(px(RADIUS - 1.5))
+            .body()
+            .cursor_pointer()
+            .tab_index(0)
+            .border_1()
+            .border_color(transparent_black())
+            .focus_visible(|s| s.border_color(t.accent))
+            .map(|d| if i == on { d.bg(t.raised).text_color(t.ink).strong() } else { d.text_color(t.muted).hover(|s| s.text_color(t.ink)) })
+            .child(*l)
+            .on_click(move |_, w, cx| pick(i, w, cx))
+    }))
+}
+

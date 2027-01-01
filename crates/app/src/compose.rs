@@ -13,7 +13,7 @@ use std::time::Duration;
 actions!(compose, [Send, Leave]);
 
 pub fn bind_keys(cx: &mut App) {
-    cx.bind_keys([KeyBinding::new(crate::desk::main_key!("enter"), Send, Some("Compose")), KeyBinding::new("escape", Leave, Some("Compose"))]);
+    cx.bind_keys([KeyBinding::new(crate::desk::main_key!("enter"), Send, Some("Compose")), KeyBinding::new("escape", Leave, Some("Compose")), KeyBinding::new("escape", Leave, Some("Dialog"))]);
 }
 
 #[derive(Clone, PartialEq)]

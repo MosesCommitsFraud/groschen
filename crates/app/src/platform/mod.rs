@@ -2,6 +2,7 @@
 
 pub mod instance;
 pub mod keys;
+pub mod presence;
 
 use gpui_kit::App;
 

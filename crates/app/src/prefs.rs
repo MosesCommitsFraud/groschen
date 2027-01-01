@@ -17,13 +17,16 @@ pub struct Prefs {
     pub group: usize,
     /// Ask for Windows Hello or Touch ID before the receipts of everybody are shown.
     pub confirm_all: bool,
+    /// What was put together last, one of `groschen_export::Kind::ALL`, and where it was saved.
+    pub export: usize,
+    pub export_dir: Option<PathBuf>,
     #[serde(skip)]
     file: Option<PathBuf>,
 }
 
 impl Default for Prefs {
     fn default() -> Self {
-        Self { theme: Choice::System, window: None, maximized: false, list_width: 400., fields_width: 392., group: 0, confirm_all: true, file: None }
+        Self { theme: Choice::System, window: None, maximized: false, list_width: 400., fields_width: 392., group: 0, confirm_all: true, export: 0, export_dir: None, file: None }
     }
 }
 

@@ -6,7 +6,7 @@ use crate::picture::Viewer;
 use crate::compose::Purpose;
 use crate::popup::{Choice, Popup};
 use crate::prefs::Prefs;
-use crate::theme::{self, BAR, EDGE, Look as _, TITLE_BAR, Type as _, alpha};
+use crate::theme::{self, BAR, CONTROL, EDGE, Look as _, TITLE_BAR, Type as _, alpha};
 use crate::ui::*;
 use chrono::NaiveDate;
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -95,6 +95,21 @@ pub enum Page {
     #[default]
     Receipts,
     Trips,
+    People,
+    Lists,
+    Settings,
+}
+
+impl Page {
+    fn name(self) -> &'static str {
+        match self {
+            Page::Receipts => "Belege",
+            Page::Trips => "Reisen",
+            Page::People => "Personen",
+            Page::Lists => "Listen",
+            Page::Settings => "Einstellungen",
+        }
+    }
 }
 
 pub struct Desk {
@@ -112,6 +127,9 @@ pub struct Desk {
     pub form: Form,
     pub page: Page,
     pub trips: crate::trips::TripForm,
+    pub people: crate::people::People,
+    pub lists: crate::lists::ListsPage,
+    pub settings: crate::settings::Settings,
     pub viewer: Entity<Viewer>,
     pub popup: Option<Popup>,
     pub toast: Option<Toast>,
@@ -124,6 +142,10 @@ pub struct Desk {
     /// Files being read and converted.
     pub preparing: usize,
     pub compose: Option<crate::compose::Compose>,
+    pub dialog: Option<crate::dialog::Dialog>,
+    pub export: Option<crate::export::Export>,
+    /// Windows Hello or Touch ID is being asked.
+    asking: bool,
     pub connect: crate::connect::Connect,
     /// A state made up for a screenshot, which the client knows nothing of.
     pub posed: bool,
@@ -151,7 +173,14 @@ impl Desk {
         subs.push(cx.observe_window_activation(window, |this, window, cx| {
             this.client.set_active(window.is_window_active());
             this.turn_page_of_calendar(cx);
+            if window.is_window_active() {
+                this.look_for_people(window, cx);
+            }
         }));
+        // whoever starts the app has not shown yet who they are
+        if prefs.confirm_all && !client.is_demo() {
+            client.show_all(false);
+        }
         let clock = if client.is_demo() { NaiveDate::from_ymd_opt(2027, 1, 21).unwrap_or_default() } else { chrono::Local::now().date_naive() };
         let mut list = ListState::default();
         list.by = overview::GroupBy::ALL.get(prefs.group).copied().unwrap_or_default();
@@ -166,6 +195,9 @@ impl Desk {
             form: Form::new(window, cx),
             page: Page::default(),
             trips: crate::trips::TripForm::new(window, cx),
+            people: crate::people::People::new(window, cx),
+            lists: Default::default(),
+            settings: Default::default(),
             viewer: cx.new(|_| Viewer::new(client.clone())),
             popup: None,
             toast: None,
@@ -174,6 +206,9 @@ impl Desk {
             resizing: None,
             hover: None,
             compose: None,
+            dialog: None,
+            export: None,
+            asking: false,
             preparing: 0,
             connect: crate::connect::Connect::new(window, cx),
             client,
@@ -188,6 +223,7 @@ impl Desk {
             this.open(Some(first.clone()), window, cx);
         }
         window.focus(&this.list_focus, cx);
+        this.look_for_people(window, cx);
         this.listen(changed, window, cx);
         #[cfg(windows)]
         Self::listen_to_drops(window, cx);
@@ -219,13 +255,95 @@ impl Desk {
         }
         self.show_open(window, cx);
         self.fill_trip(window, cx);
+        if self.page == Page::Lists {
+            self.fill_lists(false, window, cx);
+        }
+        if !self.people.is_loaded() {
+            self.look_for_people(window, cx);
+        }
+        // somebody is an admin no longer
+        if !self.pages().contains(&self.page) && self.page != Page::Settings {
+            self.go(Page::Receipts, window, cx);
+        }
         cx.notify();
     }
 
-    pub fn go(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
+    fn pages(&self) -> Vec<Page> {
+        let mut p = vec![Page::Receipts, Page::Trips];
+        if self.state.me.admin {
+            p.extend([Page::People, Page::Lists]);
+        }
+        p
+    }
+
+    /// What is typed somewhere but not taken yet.
+    fn take_everything(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.take_all(window, cx);
         self.take_trip(window, cx);
+        match self.page {
+            Page::People => self.take_name(window, cx),
+            Page::Lists => self.take_lists(window, cx),
+            _ => {}
+        }
+    }
+
+    /// Admins: everybody's receipts, or only one's own.
+    pub fn switch_all(&mut self, all: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if all == self.state.all || self.asking {
+            return;
+        }
+        self.take_everything(window, cx);
+        if all && self.prefs.confirm_all && !self.client.is_demo() {
+            return self.ask_presence("Alle Belege zeigen", |this, _, _| this.client.show_all(true), window, cx);
+        }
+        self.client.show_all(all);
+        self.refresh(window, cx);
+    }
+
+    /// Whether the receipts of everybody are only shown to whoever can prove to be the one at this computer.
+    pub fn toggle_confirm(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.asking {
+            return;
+        }
+        let turn = |this: &mut Self, _: &mut Window, _: &mut Context<Self>| {
+            this.prefs.confirm_all ^= true;
+            this.prefs.save();
+        };
+        // or anybody could switch it off first
+        if self.prefs.confirm_all && !self.client.is_demo() {
+            return self.ask_presence("Abfrage ausschalten", turn, window, cx);
+        }
+        turn(self, window, cx);
+        cx.notify();
+    }
+
+    fn ask_presence(&mut self, why: &'static str, then: impl FnOnce(&mut Self, &mut Window, &mut Context<Self>) + 'static, window: &mut Window, cx: &mut Context<Self>) {
+        self.asking = true;
+        let handle = crate::platform::presence::handle(window);
+        cx.spawn_in(window, async move |this, cx| {
+            let yes = cx.background_spawn(async move { crate::platform::presence::confirm(handle, why) }).await;
+            this.update_in(cx, |this, w, cx| {
+                this.asking = false;
+                if yes {
+                    then(this, w, cx);
+                    this.refresh(w, cx);
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    pub fn go(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
+        self.take_everything(window, cx);
         self.page = page;
+        match page {
+            Page::People => self.load_people(window, cx),
+            Page::Lists => self.fill_lists(true, window, cx),
+            Page::Settings => self.load_devices(cx),
+            _ => {}
+        }
         if page == Page::Trips && self.open_trip().is_none() && room(window.viewport_size().width.into()) != Room::One {
             let first = self.state.trips.iter().filter(|t| t.deleted.is_none()).max_by_key(|t| t.start).map(|t| t.id.clone());
             self.show_trip(first, window, cx);
@@ -259,8 +377,7 @@ impl Desk {
 
     /// The window is about to close.
     pub fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.take_all(window, cx);
-        self.take_trip(window, cx);
+        self.take_everything(window, cx);
         if self.client.is_demo() {
             return;
         }
@@ -398,8 +515,13 @@ impl Desk {
     /// Esc: step by step back to the list.
     fn cancel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.page != Page::Receipts {
-            if self.page == Page::Trips && self.trips.open.is_some() && room(window.viewport_size().width.into()) == Room::One {
+            let one = room(window.viewport_size().width.into()) == Room::One;
+            if self.page == Page::Lists && self.undo_list(window, cx) || self.page == Page::People && self.undo_name(window, cx) {
+                window.focus(&self.focus, cx);
+            } else if one && self.page == Page::Trips && self.trips.open.is_some() {
                 self.show_trip(None, window, cx);
+            } else if one && self.page == Page::People && self.leave_person(window, cx) {
+                cx.notify();
             } else {
                 self.go(Page::Receipts, window, cx);
             }
@@ -481,6 +603,8 @@ impl Desk {
     fn title_bar(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.look().clone();
         let mac = cfg!(target_os = "macos");
+        let narrow = room(window.viewport_size().width.into()) == Room::One;
+        let everybody = self.state.me.admin && matches!(self.page, Page::Receipts | Page::Trips);
         let offline = self.state.standing == Standing::Ready && !self.state.online;
         // nothing on the system's side of the bar swallows the first click: see `caption`
         div()
@@ -496,22 +620,50 @@ impl Desk {
             .when(mac, |d| d.on_click_bar())
             .pl(px(if mac && !window.is_fullscreen() { 84. } else { EDGE }))
             .when(!mac, |d| d.child(img("app/icon-small.svg").size(px(18.)).flex_shrink_0()).child(div().strong().child("Groschen")))
-            .when(self.state.standing == Standing::Ready, |d| d.child(self.tabs(cx)))
+            .when(self.state.standing == Standing::Ready, |d| d.child(self.tabs(narrow, cx)))
             .child(div().flex_1().h_full())
             .when(offline, |d| d.child(div().id("offline").occlude().flex().items_center().gap(px(6.)).text_color(t.muted).child(icon("cloud-slash")).child("Offline").tip("Änderungen werden übertragen, sobald der Server erreichbar ist")))
             .when(self.preparing > 0, |d| d.child(div().flex().items_center().gap(px(6.)).text_color(t.muted).child(spinner(16., t.muted)).child(if self.preparing == 1 { "Datei wird vorbereitet".to_string() } else { format!("{} Dateien werden vorbereitet", self.preparing) })))
             .when(self.state.standing == Standing::Ready, |d| {
-                d.when(self.state.dictation, |d| d.child(icon_button("dictate-new", "microphone", if mac { "Beleg diktieren (⌘D)" } else { "Beleg diktieren (Strg+D)" }, cx).occlude().on_click(cx.listener(|this, _, w, cx| this.compose(Purpose::New, true, w, cx)))))
-                    .child(button("add", Kind::Primary, cx).relative().child(self.anchor("add")).occlude().child(icon("plus").size(px(14.))).child("Beleg").tip(if mac { "Beleg hinzufügen (⌘N)" } else { "Beleg hinzufügen (Strg+N)" }).on_click(cx.listener(|this, _, w, cx| this.open_add(w, cx))))
+                d.when(everybody && !narrow, |d| {
+                    let me = cx.entity();
+                    d.child(segments("everybody", &["Meine", "Alle"], self.state.all as usize, move |i, w, cx| me.update(cx, |this, cx| this.switch_all(i == 1, w, cx)), cx).mr(px(4.)))
+                })
+                    .when(!narrow, |d| {
+                        let on = self.page == Page::Settings;
+                        d.child(icon_button("settings", "gear", "Einstellungen", cx).occlude().when(on, |b| b.text_color(t.accent)).on_click(cx.listener(|this, _, w, cx| this.go(Page::Settings, w, cx))))
+                    })
+                    .when(self.state.dictation && !narrow, |d| d.child(icon_button("dictate-new", "microphone", if mac { "Beleg diktieren (⌘D)" } else { "Beleg diktieren (Strg+D)" }, cx).occlude().on_click(cx.listener(|this, _, w, cx| this.compose(Purpose::New, true, w, cx)))))
+                    .child(button("add", Kind::Primary, cx).relative().child(self.anchor("add")).occlude().child(icon("plus").size(px(14.))).when(!narrow, |b| b.child("Beleg")).when(narrow, |b| b.w(px(CONTROL)).px_0()).tip(if mac { "Beleg hinzufügen (⌘N)" } else { "Beleg hinzufügen (Strg+N)" }).on_click(cx.listener(|this, _, w, cx| this.open_add(w, cx))))
             })
             .child(div().w(px(if mac { EDGE - 8. } else { 4. })).flex_shrink_0())
             .when(!mac, |d| d.child(caption(window.is_maximized(), cx)))
     }
 
-    fn tabs(&self, cx: &mut Context<Self>) -> Div {
+    /// All pages in one menu, where there is no room for them side by side.
+    fn open_pages(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let n = self.waiting();
+        let mut pages = self.pages();
+        pages.push(Page::Settings);
+        let mut c: Vec<Choice> = pages.iter().map(|p| Choice::new(p.name(), p.name()).detail(if *p == Page::People && n > 0 { format!("{n} neu") } else { String::new() })).collect();
+        if self.state.me.admin && matches!(self.page, Page::Receipts | Page::Trips) {
+            c.push(Choice::new("switch", if self.state.all { "Nur meine zeigen" } else { "Alle Personen zeigen" }).line());
+        }
+        self.choose("pages", c, self.page.name(), false, move |this, v, w, cx| match pages.iter().find(|p| p.name() == v) {
+            Some(p) => this.go(*p, w, cx),
+            None => this.switch_all(!this.state.all, w, cx),
+        }, window, cx);
+    }
+
+    fn tabs(&self, narrow: bool, cx: &mut Context<Self>) -> Div {
         let t = cx.look().clone();
-        let pages = [(Page::Receipts, "Belege"), (Page::Trips, "Reisen")];
-        div().flex().h_full().when(!cfg!(target_os = "macos"), |d| d.ml(px(14.))).children(pages.into_iter().enumerate().map(|(i, (page, name))| {
+        let bar = div().flex().h_full().items_center().when(!cfg!(target_os = "macos"), |d| d.ml(px(if narrow { 4. } else { 14. })));
+        if narrow {
+            return bar.child(button("pages", Kind::Quiet, cx).occlude().relative().text_color(t.ink).child(self.anchor("pages")).child(self.page.name()).child(icon("caret-down").size(px(12.)).text_color(t.muted)).on_click(cx.listener(|this, _, w, cx| this.open_pages(w, cx))));
+        }
+        let waiting = self.waiting();
+        bar.children(self.pages().into_iter().enumerate().map(|(i, page)| {
+            let name = page.name();
             let on = self.page == page;
             div()
                 .id(("page", i))
@@ -529,6 +681,7 @@ impl Desk {
                 .focus_visible(|s| s.bg(t.field_hover))
                 .when(on, |d| d.strong().child(div().absolute().left(px(10.)).right(px(10.)).bottom(px(-1.)).h(px(2.)).bg(t.accent)))
                 .child(name)
+                .when(page == Page::People && waiting > 0, |d| d.child(div().pl(px(6.)).digits().text_color(t.warn).child(waiting.to_string())))
                 .on_click(cx.listener(move |this, _, w, cx| this.go(page, w, cx)))
         }))
     }
@@ -805,8 +958,13 @@ impl Render for Desk {
                 _ if !ready => d.child(self.render_connect(window, cx)),
                 Page::Receipts => d.child(self.panes(window, cx)),
                 Page::Trips => d.child(self.render_trips(window, cx)),
+                Page::People => d.child(self.render_people(window, cx)),
+                Page::Lists => d.child(self.render_lists(window, cx)),
+                Page::Settings => d.child(self.render_settings(cx)),
             })
             .children(self.render_compose(window, cx))
+            .children(self.render_export(window, cx))
+            .children(self.render_dialog(window, cx))
             .children(self.render_hover(window, cx))
             .children(self.render_popup(window, cx))
             .children(self.render_toast(cx))

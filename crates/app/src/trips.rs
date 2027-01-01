@@ -337,8 +337,15 @@ impl Desk {
 
     fn open_trip_more(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(t) = self.open_trip().cloned() else { return };
-        self.choose("trip-more", vec![Choice::new("delete", "Löschen").icon("trash").danger()], "", false, move |this, _, w, cx| {
-            if this.act(Action::DeleteTrip { trip: t.id.clone() }, cx) {
+        let mut c = vec![Choice::new("export", "Zusammenstellen").icon("export")];
+        if !t.status.is_closed() {
+            c.push(Choice::new("delete", "Löschen").icon("trash").danger().line());
+        }
+        self.choose("trip-more", c, "", false, move |this, v, w, cx| {
+            if v == "export" {
+                this.take_trip(w, cx);
+                this.export_trip(&t, w, cx);
+            } else if this.act(Action::DeleteTrip { trip: t.id.clone() }, cx) {
                 this.trips.open = None;
                 this.toast("Reise gelöscht".into(), Some(vec![Action::PutTrip(t.clone())]), cx);
                 this.refresh(w, cx);
@@ -485,7 +492,7 @@ impl Desk {
             .border_color(t.line)
             .child(dot(color))
             .child(div().flex_1().strong().child(standing))
-            .when(!trip.status.is_closed(), |d| d.child(icon_button("trip-more", "dots-three", "Mehr", cx).relative().child(self.anchor("trip-more")).on_click(cx.listener(|this, _, w, cx| this.open_trip_more(w, cx)))))
+            .child(icon_button("trip-more", "dots-three", "Mehr", cx).relative().child(self.anchor("trip-more")).on_click(cx.listener(|this, _, w, cx| this.open_trip_more(w, cx))))
             .child(icon_button("trip-close", "x", "Schließen (Esc)", cx).on_click(cx.listener(|this, _, w, cx| this.show_trip(None, w, cx))));
         let group = || div().flex().flex_col().gap(px(4.)).px(px(EDGE)).py(px(14.));
         let wrong = |fields: &[Typed]| self.trips.wrong.filter(|w| fields.contains(&w.0)).map(|w| div().pt(px(3.)).pl(px(10.)).small().text_color(t.danger).child(w.1));
