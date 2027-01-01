@@ -186,11 +186,12 @@ async fn exchange(c: &Arc<Client>) -> Result<(), LinkOr> {
             return Err(LinkOr::Link(LinkError::Refused { code: ErrorCode::NotPaired, text: "Dieses Gerät ist nicht mehr verbunden.".into() }));
         }
         let active = me.person.as_ref().is_some_and(|p| p.access == Access::Active);
-        lock(&c.disk).set_json("me", &me).map_err(broken)?;
-        lock(&c.inner).me = me;
         if !active {
+            forget(c, &me).map_err(broken)?;
             return Ok(());
         }
+        lock(&c.disk).set_json("me", &me).map_err(broken)?;
+        lock(&c.inner).me = me;
     }
     let result = async {
         send(c, &l).await?;
@@ -339,6 +340,11 @@ async fn fetch_changes(c: &Arc<Client>, l: &Link) -> Result<(), LinkOr> {
             }
             r => r?,
         };
+        // blocked just while the server was putting this together: nothing of it is theirs to see any more
+        if changes.me.person.as_ref().is_none_or(|p| p.access != Access::Active) {
+            forget(c, &changes.me).map_err(broken)?;
+            return Ok(());
+        }
         let more = changes.more;
         store(c, changes).map_err(broken)?;
         c.redraw();
