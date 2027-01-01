@@ -116,6 +116,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
+      contents: read
       packages: write
     env:
       TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -131,8 +132,11 @@ jobs:
         run: |
           docker logout ghcr.io
           mapfile -t args < <(jq -r '.mcpServers.groschen.args[]' plugins/groschen/mcp.json)
-          printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}' '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"groschen_status"}}' '{"jsonrpc":"2.0","id":3,"method":"resources/read","params":{"uri":"ui://groschen/admin"}}' \
+          # the input stays open for a while: a platform keeps it open, and the server needs a moment to note its address
+          { printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}' '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"groschen_status"}}' '{"jsonrpc":"2.0","id":3,"method":"resources/read","params":{"uri":"ui://groschen/admin"}}'; sleep 15; } \
             | RELAY_URL=off "$(jq -r .mcpServers.groschen.command plugins/groschen/mcp.json)" "${args[@]}" > out.txt
-          grep -q '"serverInfo"' out.txt && grep -q AI_BASE_URL out.txt && grep -q 'mcp-app' out.txt
+          grep -q '"serverInfo"' out.txt
+          grep -q AI_BASE_URL out.txt
+          grep -q 'mcp-app' out.txt
           # the volume it leaves has the code the devices are coupled with
           docker run --rm -v groschen:/data "ghcr.io/mosescommitsfraud/groschen:${GITHUB_REF_NAME#server-v}" company-code | grep -q '^GR1-'

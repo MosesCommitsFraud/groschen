@@ -45,14 +45,19 @@ if ! grep -qE '^ *DEVELOPMENT_TEAM *= *[A-Z0-9]{10}' Config/Local.xcconfig 2>/de
   echo "Config/Local.xcconfig fehlt oder ist unvollständig, Vorlage: Config/Local.example.xcconfig" >&2
   exit 1
 fi
+for tool in cargo xcodegen; do
+  command -v $tool >/dev/null || { echo "$tool fehlt. Was gebraucht wird, steht in docs/ANLEITUNG.md unter „iPhone“." >&2; exit 1; }
+done
 ./build-core.sh
+# left behind by a build in Xcode that failed; the project would stop at it
+rm -f build/core-failed
 xcodegen --quiet
 echo "Baue für „$name“ …"
 SKIP_CORE=1 xcodebuild build -quiet -project Groschen.xcodeproj -scheme Groschen -configuration Release -destination "id=$udid" \
-  -derivedDataPath build/dd -allowProvisioningUpdates
+  -derivedDataPath build/dd -allowProvisioningUpdates -allowProvisioningDeviceRegistration
 app=build/dd/Build/Products/Release-iphoneos/Groschen.app
 xcrun devicectl device install app --device $udid $app >/dev/null
 id=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" $app/Info.plist)
 # a locked iPhone takes the app but does not start it
-xcrun devicectl device process launch --device $udid $id >/dev/null 2>&1 || echo "Installiert. Zum Starten das iPhone entsperren."
+xcrun devicectl device process launch --device $udid $id >/dev/null 2>&1 || echo "Installiert, aber nicht gestartet. Das iPhone entsperren; beim ersten Mal dort dem Entwickler vertrauen: Einstellungen, Allgemein, VPN & Geräteverwaltung."
 echo "Groschen $(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" $app/Info.plist) ist auf „$name“."
