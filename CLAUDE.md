@@ -7,7 +7,8 @@ Was gebaut wird: `docs/KONZEPT.md`. Meilensteine der Reihe nach, das Konzept bei
 - Keine Claude-Zeilen: kein `Co-Authored-By`, kein „Generated with“. Commits mit der noreply-Adresse aus der lokalen Git-Konfiguration.
 - Version mit jedem neuen Stand erhöhen.
 - Das Repo ist öffentlich. Keine echten Belege, Firmennamen, Adressen, Zugänge. Lokales gehört in `*.local.md`, `.env*` oder `testbelege/`.
-- Releases, Images und TestFlight nur nach ausdrücklicher Freigabe veröffentlichen.
+- Keine Namen anderer eigener Projekte oder von Firmen in Code, Texten, Commits und Pull Requests. Übernommener Code wird vollständig umbenannt. Woher er kommt, steht in `NOTIZEN.local.md`.
+- Server-Image und Windows-Installer dürfen als Vorabversion veröffentlicht werden. TestFlight und App Store nicht.
 
 ## Speicherplatz
 - Alle Worktrees bauen in denselben Ordner: `CARGO_TARGET_DIR` auf `target` im Haupt-Checkout setzen.

@@ -18,6 +18,7 @@ Foto machen oder Datei teilen, fertig. Die KI auf dem eigenen Server liest aus, 
 | Datenhaltung | Der Server hat den gültigen Stand, Geräte haben eine Kopie und einen Postausgang |
 | Originale | Unveränderliche Dateien, benannt nach SHA-256. SQLite enthält nur die Daten dazu |
 | KI | Jedes Modell mit OpenAI-kompatibler Schnittstelle. Leere Einstellung = das Modell, das gerade läuft |
+| Zugang von unterwegs | Die Geräte sprechen nur mit dem Server, nie direkt mit der KI. Die Verbindung läuft über iroh: ausgehend, verschlüsselt, direkt oder über ein Relay. Kein VPN, kein offener Port. Der Server leitet Auslesen und Diktat an die KI im eigenen Netz weiter |
 | Icons | Phosphor auf allen Plattformen, kein Lucide |
 
 ## Anmeldung
@@ -25,11 +26,11 @@ Foto machen oder Datei teilen, fertig. Die KI auf dem eigenen Server liest aus, 
 Kein Passwort. Das gekoppelte Gerät ist die Anmeldung, sein Schlüssel liegt im Schlüsselspeicher des Systems.
 
 1. Neue Person gibt Firmencode und Namen ein.
-2. Ein Admin bestätigt sie einmal, in der Desktop-App oder in Talos. Vorher sieht und sendet das Gerät nichts.
+2. Ein Admin bestätigt sie einmal, in der Desktop-App oder auf der Verwaltungsseite. Vorher sieht und sendet das Gerät nichts.
 3. Weitere eigene Geräte koppelt die Person mit einem QR-Code von einem bestätigten Gerät.
 4. Gerät verloren: Admin sperrt es und ordnet das neue derselben Person zu.
 
-Der Server prüft bei jeder Anfrage, wem ein Beleg gehört. Admin-Rechte vergibt Talos. Sie gelten nur in der Desktop-App, und der Admin-Bereich fragt zusätzlich nach Windows Hello oder Touch ID, sofern eingerichtet.
+Der Server prüft bei jeder Anfrage, wem ein Beleg gehört. Admin-Rechte vergibt die Verwaltungsseite. Sie gelten nur in der Desktop-App, und der Admin-Bereich fragt zusätzlich nach Windows Hello oder Touch ID, sofern eingerichtet.
 
 ## Beleg
 
@@ -51,11 +52,11 @@ Status: `wird gelesen → offen → geprüft → erstattet`, dazu `Rückfrage` m
 - **Admin:** derselbe Aufbau mit allen Personen. Prüfen, Rückfrage, Original herunterladen. Zusammenstellung als PDF mit Summen und Belegen, als ZIP der Originale und als Excel.
 - Ein gemeinsamer Satz Farben, Abstände und Schriftgrößen, hell und dunkel. Text nur, wo er gebraucht wird.
 
-## Talos-Plugin
+## Verwaltungsseite
 
-Eigene Seite nach MCP Apps, wie beim Mindpalace-Gateway: Status und KI, Personen, Geräte, Codes, Admin-Rechte, Listen, Spesensätze, Speicher. Belege selbst zeigt sie nicht.
+Der Server lässt sich als Agent Plugin installieren und bringt eine Seite nach dem Standard MCP Apps mit: Status und KI, Personen, Geräte, Codes, Admin-Rechte, Listen, Spesensätze, Speicher. Belege selbst zeigt sie nicht.
 
-Talos erlaubt nur benannte Volumes, keine Ordner des Hosts, und gibt einem Plugin 512 MB Arbeitsspeicher. Die Daten liegen deshalb im Volume. Auf der Seite lässt sich ein zweiter Ort eintragen (S3-kompatibel oder WebDAV, etwa ein NAS), an den jede Nacht gesichert wird. Buchungsbelege müssen 8 Jahre aufbewahrt werden; das Löschen ist bis dahin gesperrt.
+Der Server kommt mit 512 MB Arbeitsspeicher aus. Die Daten liegen in einem benannten Volume, weil Plugin-Plattformen oft keine Ordner des Hosts zulassen. Auf der Seite lässt sich ein zweiter Ort eintragen (S3-kompatibel oder WebDAV, etwa ein NAS), an den jede Nacht gesichert wird. Buchungsbelege müssen 8 Jahre aufbewahrt werden; das Löschen ist bis dahin gesperrt.
 
 ## Reisen und Spesensätze
 
@@ -63,7 +64,7 @@ Reise mit Beginn, Ende und Ort. Inland: 14 € für An- und Abreisetag und ab 8 
 
 ## Meilensteine
 
-1. **Gerüst:** Server, Kopplung, Rollen, Talos-Seite, leere Apps. *Fertig, wenn Tests belegen, dass niemand fremde Belege abrufen kann.*
+1. **Gerüst:** Server, Kopplung, Rollen, Verwaltungsseite, leere Apps. *Fertig, wenn Tests belegen, dass niemand fremde Belege abrufen kann.*
 2. **Belege rein:** Foto, Datei, Teilen, Hineinziehen, Postausgang. *Fertig, wenn offline erfasste Belege genau einmal ankommen, auch nach einem Abbruch.*
 3. **Auslesen:** Warteschlange, KI, Gegenprüfung, E-Rechnung. *Fertig, wenn erzeugte Testbelege stimmen und kein falscher Betrag ohne Markierung durchgeht.*
 4. **Desktop:** Übersicht, Bearbeiten, Summen, Diktat. *Fertig, wenn Tests und Bildschirmfotos auf Windows stimmen.*
