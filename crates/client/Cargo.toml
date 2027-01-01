@@ -16,3 +16,8 @@ thiserror.workspace = true
 chrono.workspace = true
 rusqlite.workspace = true
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros", "fs"] }
+
+[dev-dependencies]
+groschen-server = { path = "../server" }
+iroh.workspace = true
+rusqlite = { workspace = true, features = ["backup"] }
