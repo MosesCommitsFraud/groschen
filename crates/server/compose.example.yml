@@ -1,0 +1,19 @@
+# docker compose -f compose.example.yml up -d
+# Firmencode: docker compose -f compose.example.yml exec server /usr/local/bin/groschen-server company-code
+services:
+  server:
+    image: ghcr.io/mosescommitsfraud/groschen:0.1.5
+    restart: unless-stopped
+    environment:
+      AI_BASE_URL: http://ki-server.example:8000/v1
+      AI_MODEL: ""
+      AI_API_KEY: ${AI_API_KEY:-}
+      DICTATION_BASE_URL: ""
+    volumes:
+      - data:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+volumes:
+  data:
