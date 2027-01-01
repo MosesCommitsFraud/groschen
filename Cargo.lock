@@ -1116,6 +1116,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "groschen-reading"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "groschen-link",
+ "groschen-model",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "groschen-samples"
 version = "0.1.0"
 dependencies = [

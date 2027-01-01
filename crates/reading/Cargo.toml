@@ -1,0 +1,14 @@
+[package]
+name = "groschen-reading"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# From "a receipt with files has arrived" to "these are its values, and these are doubtful". Runs in the server's
+# container: little memory, pure Rust, no native libraries.
+[dependencies]
+groschen-model.workspace = true
+groschen-link.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
