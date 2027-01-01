@@ -127,12 +127,14 @@ impl Desk {
         };
         let scroll = ScrollHandle::new();
         scroll.scroll_to_item(index);
+        cx.set_global(crate::ui::MenuOpen);
         self.popup = Some(Popup { under: self.under(&key, window), key, what, index, day, pick, focus, back, scroll, _sub: sub });
         cx.notify();
     }
 
     pub fn close_popup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(p) = self.popup.take() {
+            cx.remove_global::<crate::ui::MenuOpen>();
             if let Some(b) = p.back {
                 window.focus(&b, cx);
             }

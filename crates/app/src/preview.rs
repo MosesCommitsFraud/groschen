@@ -7,7 +7,11 @@ use crate::desk::Desk;
 use crate::theme::Choice;
 use gpui_kit::*;
 use groschen_client::{Standing, State};
+use groschen_intake::Incoming;
 use std::sync::Arc;
+
+/// Made up.
+const INVOICE: &str = include_str!("../assets/beispiel-rechnung.xml");
 
 #[derive(Clone, Debug, Default)]
 pub struct Preview {
@@ -57,6 +61,8 @@ impl Preview {
         match self.view.as_str() {
             "list" => d.open(None, window, cx),
             "filter" => d.list.filter_open = true,
+            "drop" => (d.hover, d.posed) = (Some(crate::add::Hover { receipt: d.open.clone() }), true),
+            "invoice" => d.take_in(vec![Incoming::Data { name: "Rechnung 2027-118.xml".into(), data: INVOICE.into() }], None, window, cx),
             "question" | "foreign" | "doubt" => {
                 let want = self.view.clone();
                 let found = d.state.receipts.iter().find(|r| match want.as_str() {

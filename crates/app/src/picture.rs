@@ -7,6 +7,7 @@ use groschen_client::Client;
 use groschen_model::FileRef;
 use image::RgbaImage;
 use std::sync::Arc;
+use groschen_intake::invoice::{self, Line};
 
 /// One page that can be shown.
 #[derive(Clone, Debug, PartialEq)]
@@ -15,6 +16,8 @@ pub struct PageRef {
     pub file: usize,
     /// None: the file has nothing to show.
     pub picture: Option<String>,
+    /// An electronic invoice, shown by its values.
+    pub invoice: Option<String>,
     pub name: String,
 }
 
@@ -33,6 +36,7 @@ pub struct Viewer {
     pub pages: Vec<PageRef>,
     pub at: usize,
     full: Option<(String, Arc<RgbaImage>)>,
+    lines: Option<(String, Vec<Line>)>,
     problem: Option<String>,
     turns: u8,
     /// Points of the screen per point of the picture; None fits it into the pane.
@@ -54,9 +58,9 @@ pub fn pages_of(files: &[FileRef]) -> Vec<PageRef> {
     for (file, f) in files.iter().enumerate() {
         let pictures = f.pictures();
         if pictures.is_empty() {
-            out.push(PageRef { file, picture: None, name: f.name.clone() });
+            out.push(PageRef { file, picture: None, invoice: (f.kind == "text/xml").then(|| f.id.clone()), name: f.name.clone() });
         }
-        out.extend(pictures.into_iter().map(|p| PageRef { file, picture: Some(p.into()), name: f.name.clone() }));
+        out.extend(pictures.into_iter().map(|p| PageRef { file, picture: Some(p.into()), invoice: None, name: f.name.clone() }));
     }
     out
 }
@@ -89,7 +93,7 @@ fn prepare(full: &RgbaImage, cut: &Cut) -> Arc<RenderImage> {
 
 impl Viewer {
     pub fn new(client: Arc<Client>) -> Self {
-        Self { client, receipt: String::new(), pages: vec![], at: 0, full: None, problem: None, turns: 0, zoom: None, offset: point(0., 0.), area: size(0., 0.), scale: 1., shown: None, making: None, drag: None }
+        Self { client, receipt: String::new(), pages: vec![], at: 0, full: None, lines: None, problem: None, turns: 0, zoom: None, offset: point(0., 0.), area: size(0., 0.), scale: 1., shown: None, making: None, drag: None }
     }
 
     /// Shows the files of a receipt; stays where it is when they are the same as before.
@@ -116,6 +120,9 @@ impl Viewer {
     }
 
     fn load(&mut self, cx: &mut Context<Self>) {
+        if let Some(id) = self.page().and_then(|p| p.invoice.clone()) {
+            return self.load_invoice(id, cx);
+        }
         let Some(id) = self.page().and_then(|p| p.picture.clone()) else { return };
         if self.full.as_ref().is_some_and(|(f, _)| *f == id) {
             return;
@@ -136,6 +143,30 @@ impl Viewer {
                     Err(e) => v.problem = Some(e),
                 }
                 cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn load_invoice(&mut self, id: String, cx: &mut Context<Self>) {
+        if self.lines.as_ref().is_some_and(|(l, _)| *l == id) {
+            return;
+        }
+        let client = self.client.clone();
+        cx.spawn(async move |this, cx| {
+            let found = match client.file(&id).await {
+                Ok(path) => std::fs::read(path).ok().and_then(|d| invoice::values(&d)).ok_or("Die E-Rechnung lässt sich nicht lesen.".to_string()),
+                Err(e) => Err(e.to_string()),
+            };
+            this.update(cx, |v, cx| {
+                if v.page().and_then(|p| p.invoice.as_ref()) == Some(&id) {
+                    match found {
+                        Ok(l) => v.lines = Some((id, l)),
+                        Err(e) => v.problem = Some(e),
+                    }
+                    cx.notify();
+                }
             })
             .ok();
         })
@@ -241,7 +272,7 @@ impl Render for Viewer {
         let note = |text: String| div().absolute().inset_0().flex().items_center().justify_center().px(px(EDGE * 2.)).text_color(t.muted).body().child(text);
         let empty = match self.page() {
             None => Some("Ohne Beleg erfasst".to_string()),
-            Some(p) if p.picture.is_none() => Some(p.name.clone()),
+            Some(p) if p.picture.is_none() && p.invoice.is_none() => Some(p.name.clone()),
             _ => self.problem.clone(),
         };
         let me = cx.entity();
@@ -272,6 +303,7 @@ impl Render for Viewer {
                 .size_full(),
             )
             .when_some(empty, |d, e| d.child(note(e)))
+            .when_some(self.page().and_then(|p| p.invoice.as_ref()).and_then(|id| self.lines.as_ref().filter(|(l, _)| l == id)), |d, (_, lines)| d.child(paper(lines, &t)))
             .on_scroll(cx.listener(move |v, e: &ScrollEvent, window, cx| {
                 let d = e.delta.pixel_delta(window.line_height());
                 if e.modifiers.control || e.modifiers.platform || v.zoom.is_none() && !e.delta.precise() {
@@ -326,6 +358,16 @@ impl Render for Viewer {
                 }
             }))
     }
+}
+
+/// An electronic invoice, set like a printed one.
+fn paper(lines: &[Line], t: &crate::theme::Tokens) -> impl IntoElement + use<> {
+    let rows = lines.iter().map(|l| match l {
+        Line::Heading(h) => div().pt(px(18.)).pb(px(6.)).mb(px(6.)).border_b_1().border_color(t.line).strong().child(h.clone()),
+        Line::Value { label, text } => div().flex().gap(px(12.)).py(px(3.)).child(div().w(px(90.)).flex_shrink_0().text_color(t.muted).child(*label)).child(div().flex_1().min_w_0().digits().child(text.clone())),
+        Line::Item { text, amount } => div().flex().gap(px(16.)).py(px(3.)).child(div().flex_1().min_w_0().child(text.clone())).child(div().flex_shrink_0().digits().child(amount.clone())),
+    });
+    div().id("invoice").absolute().inset_0().overflow_y_scroll().p(px(EDGE)).flex().flex_col().items_center().child(div().w_full().max_w(px(560.)).flex_shrink_0().p(px(28.)).bg(t.surface).border_1().border_color(t.line).rounded(px(2.)).body().text_color(t.ink).children(rows.collect::<Vec<_>>()))
 }
 
 #[cfg(test)]

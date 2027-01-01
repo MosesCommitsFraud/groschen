@@ -19,7 +19,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
-actions!(desk, [Find, Add, Cancel, Remove, Check, TakeBack, All, Up, Down, UpMore, DownMore, PageUp, PageDown, First, Last, NextPage, PreviousPage, Enter]);
+actions!(desk, [Find, Add, Files, Paste, Cancel, Remove, Check, TakeBack, All, Up, Down, UpMore, DownMore, PageUp, PageDown, First, Last, NextPage, PreviousPage, Enter]);
 
 /// Strg, and ⌘ on a Mac.
 macro_rules! main_key {
@@ -33,7 +33,8 @@ pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new(main_key!("f"), Find, Some("Desk")),
         KeyBinding::new(main_key!("n"), Add, Some("Desk")),
-        KeyBinding::new(main_key!("o"), Add, Some("Desk")),
+        KeyBinding::new(main_key!("o"), Files, Some("Desk")),
+        KeyBinding::new(main_key!("v"), Paste, Some("Desk && !Input")),
         KeyBinding::new(main_key!("enter"), Check, Some("Desk")),
         KeyBinding::new("escape", Cancel, Some("Desk")),
         KeyBinding::new(main_key!("z"), TakeBack, Some("Desk && !Input")),
@@ -105,6 +106,10 @@ pub struct Desk {
     /// Where elements that something opens under were drawn last.
     pub anchors: Rc<RefCell<HashMap<SharedString, Bounds<Pixels>>>>,
     resizing: Option<Edge>,
+    /// Files held over the window.
+    pub hover: Option<crate::add::Hover>,
+    /// Files being read and converted.
+    pub preparing: usize,
     pub connect: crate::connect::Connect,
     /// A state made up for a screenshot, which the client knows nothing of.
     pub posed: bool,
@@ -151,6 +156,8 @@ impl Desk {
             toasts: 0,
             anchors: Default::default(),
             resizing: None,
+            hover: None,
+            preparing: 0,
             connect: crate::connect::Connect::new(window, cx),
             client,
             prefs,
@@ -165,6 +172,8 @@ impl Desk {
         }
         window.focus(&this.list_focus, cx);
         this.listen(changed, window, cx);
+        #[cfg(windows)]
+        Self::listen_to_drops(window, cx);
         this
     }
 
@@ -308,6 +317,9 @@ impl Desk {
         let mut c = vec![];
         if self.may_edit(&r) {
             c.push(Choice::new("files", "Datei hinzufügen").icon("paperclip"));
+            if r.files.len() > 1 {
+                c.push(Choice::new("drop-file", "Diese Datei entfernen").icon("minus"));
+            }
             if !r.files.is_empty() && self.state.ai {
                 c.push(Choice::new("read", "Neu lesen").icon("arrow-clockwise"));
             }
@@ -323,6 +335,13 @@ impl Desk {
             false,
             move |this, v, w, cx| match v {
                 "files" => this.choose_files_for(Some(id.clone()), w, cx),
+                "drop-file" => {
+                    let file = this.viewer.read(cx).page().and_then(|p| this.state.receipt(&id)?.files.get(p.file)).map(|f| f.id.clone());
+                    if let Some(file) = file {
+                        this.act(Action::RemoveFile { receipt: id.clone(), file }, cx);
+                        this.refresh(w, cx);
+                    }
+                }
                 "read" => {
                     this.act(Action::Read { receipt: id.clone() }, cx);
                 }
@@ -434,14 +453,15 @@ impl Desk {
             .when(!mac, |d| d.child(img("app/icon.svg").size(px(18.)).flex_shrink_0()).child(div().strong().child("Groschen")))
             .child(div().flex_1().h_full())
             .when(offline, |d| d.child(div().id("offline").occlude().flex().items_center().gap(px(6.)).text_color(t.muted).child(icon("cloud-slash")).child("Offline").tip("Änderungen werden übertragen, sobald der Server erreichbar ist")))
+            .when(self.preparing > 0, |d| d.child(div().flex().items_center().gap(px(6.)).text_color(t.muted).child(spinner(16., t.muted)).child(if self.preparing == 1 { "Datei wird vorbereitet".to_string() } else { format!("{} Dateien werden vorbereitet", self.preparing) })))
             .when(self.state.standing == Standing::Ready, |d| {
-                d.child(button("add", Kind::Primary, cx).occlude().child(icon("plus").size(px(14.))).child("Beleg").tip(if mac { "Beleg hinzufügen (⌘N)" } else { "Beleg hinzufügen (Strg+N)" }).on_click(cx.listener(|this, _, w, cx| this.choose_files(w, cx))))
+                d.child(button("add", Kind::Primary, cx).relative().child(self.anchor("add")).occlude().child(icon("plus").size(px(14.))).child("Beleg").tip(if mac { "Beleg hinzufügen (⌘N)" } else { "Beleg hinzufügen (Strg+N)" }).on_click(cx.listener(|this, _, w, cx| this.open_add(w, cx))))
             })
             .child(div().w(px(if mac { EDGE - 8. } else { 4. })).flex_shrink_0())
             .when(!mac, |d| d.child(caption(window.is_maximized(), cx)))
     }
 
-    fn picture_bar(&self, r: &Receipt, cx: &mut Context<Self>) -> Div {
+    fn picture_bar(&self, cx: &mut Context<Self>) -> Div {
         let t = cx.look().clone();
         let v = self.viewer.read(cx);
         let (at, n) = (v.at, v.pages.len());
@@ -450,7 +470,6 @@ impl Desk {
             let v = self.viewer.clone();
             icon_button(id, name, tip, cx).on_click(move |_, _, cx| v.update(cx, f))
         };
-        let _ = r;
         div()
             .flex()
             .h(px(BAR))
@@ -473,6 +492,10 @@ impl Desk {
                     .child(tool("larger", "magnifying-glass-plus", "Größer", |v, cx| v.zoom_by(1.25, point(0., 0.), cx), cx))
                     .child(disabled(tool("fit", "arrows-in", "Einpassen", |v, cx| v.fit(cx), cx), fit))
                     .child(tool("turn", "arrow-clockwise", "Drehen", |v, cx| v.turn(cx), cx))
+            })
+            .when(n > 0, |d| {
+                d.child(icon_button("save-file", "download-simple", "Original speichern", cx).on_click(cx.listener(|this, _, w, cx| this.save_original(w, cx))))
+                    .child(icon_button("open-file", "arrow-square-out", "Mit dem Standardprogramm öffnen", cx).on_click(cx.listener(|this, _, w, cx| this.open_original(w, cx))))
             })
     }
 
@@ -515,13 +538,18 @@ impl Desk {
         )
     }
 
+    /// Of the list beside an open receipt.
+    pub fn list_width(&self, window: &Window) -> f32 {
+        self.prefs.list_width.clamp(300., (f32::from(window.viewport_size().width) * 0.45).max(300.))
+    }
+
     fn panes(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let t = cx.look().clone();
         let w = f32::from(window.viewport_size().width);
         let room = room(w);
         let d = div().flex().flex_1().min_h_0().w_full();
         let Some(r) = self.open_receipt().cloned() else { return d.child(self.render_list(w, window, cx)) };
-        let list_w = self.prefs.list_width.clamp(300., (w * 0.45).max(300.));
+        let list_w = self.list_width(window);
         let fields_w = self.prefs.fields_width.clamp(340., 560.);
         let foot = self.fields_foot(&r, cx);
         let fields = div()
@@ -532,7 +560,7 @@ impl Desk {
             .bg(t.surface)
             .child(self.fields_bar(&r, cx))
             .child(div().id(SharedString::from(format!("fields-{}", r.id))).flex_1().min_h_0().overflow_y_scroll()
-                .when(room != Room::Three && !r.files.is_empty(), |d| d.child(div().h(px((f32::from(window.viewport_size().height) * 0.4).max(180.))).flex().flex_col().border_b_1().border_color(t.line).child(self.picture_bar(&r, cx)).child(div().flex_1().min_h_0().child(self.viewer.clone()))))
+                .when(room != Room::Three && !r.files.is_empty(), |d| d.child(div().h(px((f32::from(window.viewport_size().height) * 0.4).max(180.))).flex().flex_col().border_b_1().border_color(t.line).child(self.picture_bar(cx)).child(div().flex_1().min_h_0().child(self.viewer.clone()))))
                 .child(self.render_fields(&r, window, cx)))
             .children(foot);
         match room {
@@ -541,7 +569,7 @@ impl Desk {
             Room::Three => d
                 .child(div().w(px(list_w)).h_full().flex_shrink_0().child(self.render_list(list_w, window, cx)))
                 .child(self.divider(Edge::List, cx))
-                .child(div().flex().flex_col().flex_1().min_w_0().h_full().child(self.picture_bar(&r, cx)).child(div().flex_1().min_h_0().child(self.viewer.clone())))
+                .child(div().flex().flex_col().flex_1().min_w_0().h_full().child(self.picture_bar(cx)).child(div().flex_1().min_h_0().child(self.viewer.clone())))
                 .child(self.divider(Edge::Fields, cx))
                 .child(fields.w(px(fields_w)).flex_shrink_0()),
         }
@@ -632,7 +660,11 @@ impl Render for Desk {
                     i.select_all(w, cx);
                 })
             }))
-            .on_action(cx.listener(|this, _: &Add, w, cx| this.choose_files(w, cx)))
+            .on_action(cx.listener(|this, _: &Add, w, cx| this.open_add(w, cx)))
+            .on_action(cx.listener(|this, _: &Files, w, cx| this.choose_files(w, cx)))
+            .on_action(cx.listener(|this, _: &Paste, w, cx| {
+                this.paste(w, cx);
+            }))
             .on_action(cx.listener(|this, _: &Cancel, w, cx| this.cancel(w, cx)))
             .on_action(cx.listener(|this, _: &Check, w, cx| this.check(w, cx)))
             .on_action(cx.listener(|this, _: &TakeBack, w, cx| this.take_back(w, cx)))
@@ -683,9 +715,14 @@ impl Render for Desk {
                         cx.notify();
                     }))
             })
-            .on_drop(cx.listener(|this, p: &ExternalPaths, w, cx| this.take_paths(p.paths().to_vec(), None, w, cx)))
+            .on_drag_move(cx.listener(|this, e: &DragMoveEvent<ExternalPaths>, w, cx| this.hover_files(Some(e.event.position.x.into()), w, cx)))
+            .on_drop(cx.listener(|this, p: &ExternalPaths, w, cx| {
+                let files = p.paths().iter().cloned().map(groschen_intake::Incoming::Path).collect();
+                this.drop_files(w.mouse_position().x.into(), files, w, cx);
+            }))
             .child(self.title_bar(window, cx))
             .map(|d| if ready { d.child(self.panes(window, cx)) } else { d.child(self.render_connect(window, cx)) })
+            .children(self.render_hover(window, cx))
             .children(self.render_popup(window, cx))
             .children(self.render_toast(cx))
     }

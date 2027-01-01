@@ -13,6 +13,7 @@ groschen-link = { path = "crates/link" }
 groschen-reading = { path = "crates/reading" }
 groschen-samples = { path = "crates/samples" }
 groschen-client = { path = "crates/client" }
+groschen-intake = { path = "crates/intake" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 thiserror = "2"

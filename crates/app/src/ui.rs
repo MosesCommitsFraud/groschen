@@ -101,10 +101,18 @@ pub fn spinner(size: f32, color: Hsla) -> impl IntoElement {
     icon("hourglass-medium").size(px(size)).text_color(color).with_animation("wait", Animation::new(Duration::from_millis(1600)).repeat().with_easing(ease_in_out), |i, d| i.opacity(0.45 + 0.55 * (d * 2. - 1.).abs()))
 }
 
+/// Set while a menu or calendar is open.
+pub struct MenuOpen;
+impl Global for MenuOpen {}
+
 struct TipView(SharedString);
 
 impl Render for TipView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // a menu that has just opened under the pointer comes first
+        if cx.has_global::<MenuOpen>() {
+            return div();
+        }
         let t = cx.look();
         let (bg, fg) = if t.dark { (t.field_hover, t.ink) } else { (t.ink, t.surface) };
         div().pt(px(4.)).child(div().max_w(px(320.)).px(px(8.)).py(px(4.)).rounded(px(RADIUS - 1.)).bg(bg).text_color(fg).font_family(crate::theme::FONT).small().child(self.0.clone()))
