@@ -1,8 +1,8 @@
 import UIKit
 import XCTest
 
-/// Somebody with a finger who knows only what is on the screen. Runs on the Macs of the CI and leaves a picture of
-/// every step there.
+/// Somebody with a finger who knows only what is on the screen. Leaves a picture of every
+/// step in the folder PICTURES, if there is one.
 @MainActor
 class Walk: XCTestCase {
     let app = XCUIApplication()

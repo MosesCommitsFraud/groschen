@@ -1,0 +1,46 @@
+# Goes through the preview of the iPhone app with a finger and keeps the pictures. Only by hand: the machines of the CI have
+# so far been too slow for it, it has never got through there. On a Mac with more memory the scheme "Bedienung" does the same.
+name: iPhone-Bedienung
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  walk:
+    name: iPhone-Bedienung
+    runs-on: xcode-27
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios, aarch64-apple-ios-sim
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: app # the other job builds the same core and saves it
+          save-if: false
+      - run: command -v xcodegen || brew install xcodegen
+      - run: ios/build-core.sh
+      - run: xcodegen
+        working-directory: ios
+      - name: Build
+        working-directory: ios
+        run: |
+          xcodebuild build-for-testing -quiet -project Groschen.xcodeproj -scheme Bedienung -derivedDataPath build/dd \
+            -destination "generic/platform=iOS Simulator" ARCHS=arm64
+      - name: Walk through the app
+        timeout-minutes: 52
+        run: |
+          mkdir -p ios/build/walk/pictures
+          export TEST_RUNNER_PICTURES="$PWD/ios/build/walk/pictures"
+          ios/ci-test.sh build/walk 12 Bedienung
+      - uses: actions/upload-artifact@v4
+        if: always()
+        timeout-minutes: 5
+        with:
+          name: bedienung
+          path: ios/build/walk
+          retention-days: 14

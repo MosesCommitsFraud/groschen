@@ -148,7 +148,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(GROSCHEN_BUNDLE_ID).tests
         GENERATE_INFOPLIST_FILE: YES
-  # goes through the app with a finger; runs in the CI, which has a Mac for it
+  # goes through the app with a finger, see .github/workflows/iphone-bedienung.yml
   GroschenUITests:
     type: bundle.ui-testing
     platform: iOS
