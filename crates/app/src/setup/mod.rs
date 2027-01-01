@@ -27,39 +27,32 @@ const GUTTER: f32 = 32.;
 /// A coin of the finished row across, which is 42 of the icon's 100 units.
 const COIN: f32 = 105.;
 
-/// Colours and shapes of this window, all in one place.
+/// Colours and shapes of this window. The colours all come from one; the rest of the window is the app's own theme.
 mod look {
     use super::*;
 
+    const COLOR: u32 = 0x1d4b3e;
+
     /// The ground the coins lie on, the same in light and dark.
-    pub const GREEN: u32 = 0x1d4b3e;
-    pub const LIGHT_GREEN: u32 = 0x3b7a66;
-    pub const CREAM: u32 = 0xf4ebdd;
-    /// Only where the person has something to do.
-    pub const YELLOW: u32 = 0xf7c244;
-    pub const ON_YELLOW: u32 = 0x14261f;
+    pub const GROUND: u32 = COLOR;
+    pub const COIN: u32 = mix(COLOR, 0xffffff, 92);
+    /// Some of the coins, so that a heap is not one single area.
+    pub const COIN_BEHIND: u32 = mix(COLOR, 0xffffff, 24);
     pub const BUTTON: f32 = 40.;
     pub const ROUND: f32 = 10.;
     pub const ROUND_AREA: f32 = 16.;
 
+    /// `a` with so many percent of `b`.
+    const fn mix(a: u32, b: u32, percent: u32) -> u32 {
+        const fn part(a: u32, b: u32, percent: u32, shift: u32) -> u32 {
+            (((a >> shift & 0xff) * (100 - percent) + (b >> shift & 0xff) * percent) / 100) << shift
+        }
+        part(a, b, percent, 16) | part(a, b, percent, 8) | part(a, b, percent, 0)
+    }
+
     pub fn tokens(t: Tokens) -> Tokens {
         let c = |light: u32, dark: u32| -> Hsla { rgb(if t.dark { dark } else { light }).into() };
-        let ink = c(0x14261f, 0xeef2ec);
-        Tokens {
-            canvas: c(0xeef2ed, 0x1b2622),
-            surface: c(0xffffff, 0x0f1714),
-            raised: c(0xffffff, 0x1b2622),
-            ink,
-            muted: c(0x55655e, 0x9dada5),
-            faint: c(0x55655e, 0x9dada5),
-            line_strong: c(0xc9d4cb, 0x3a4a43),
-            field: c(0xeef2ed, 0x1b2622),
-            field_hover: c(0xdfe8df, 0x27362f),
-            accent: c(GREEN, CREAM),
-            accent_hover: c(0x2b6152, 0xffffff),
-            on_accent: c(CREAM, ON_YELLOW),
-            ..t
-        }
+        Tokens { accent: c(GROUND, COIN), accent_hover: c(mix(COLOR, 0xffffff, 10), 0xffffff), on_accent: c(COIN, mix(COLOR, 0, 50)), ..t }
     }
 }
 
@@ -225,9 +218,9 @@ fn paint(d: &Disc, color: Hsla, origin: Point<Pixels>, window: &mut Window) {
     }
 }
 
-/// Minimise and close like the main window's, in the cream of the coins. This window has no maximise.
+/// Minimise and close like the main window's, in the colour of the coins. This window has no maximise.
 fn caption(id: &'static str, glyph: char, area: WindowControlArea) -> Stateful<Div> {
-    let cream: Hsla = rgb(look::CREAM).into();
+    let coin: Hsla = rgb(look::COIN).into();
     let close = area == WindowControlArea::Close;
     div()
         .id(id)
@@ -239,9 +232,9 @@ fn caption(id: &'static str, glyph: char, area: WindowControlArea) -> Stateful<D
         .justify_center()
         .font_family("Segoe Fluent Icons")
         .text_size(px(10.))
-        .text_color(cream)
+        .text_color(coin)
         .window_control_area(area)
-        .map(|d| if close { d.hover(|s| s.bg(rgb(0xc42b1c)).text_color(white())) } else { d.hover(move |s| s.bg(alpha(cream, 0.12))) })
+        .map(|d| if close { d.hover(|s| s.bg(rgb(0xc42b1c)).text_color(white())) } else { d.hover(move |s| s.bg(alpha(coin, 0.12))) })
         .child(glyph.to_string())
 }
 
@@ -432,8 +425,8 @@ impl Setup {
     }
 
     fn coins(&self, unit: f32) -> impl IntoElement {
-        let (green, cream, light): (Hsla, Hsla, Hsla) = (rgb(look::GREEN).into(), rgb(look::CREAM).into(), rgb(look::LIGHT_GREEN).into());
-        let color = move |d: &Disc| if d.tone == Tone::Cream { cream } else { light };
+        let (ground, coin, behind): (Hsla, Hsla, Hsla) = (rgb(look::GROUND).into(), rgb(look::COIN).into(), rgb(look::COIN_BEHIND).into());
+        let color = move |d: &Disc| if d.tone == Tone::Front { coin } else { behind };
         let (heap, row): (Vec<Disc>, _) = (self.coins.heap().collect(), self.coins.row(unit));
         canvas(
             |_, _, _| {},
@@ -441,7 +434,7 @@ impl Setup {
                 heap.iter().for_each(|d| paint(d, color(d), bounds.origin, window));
                 for p in row.iter().flatten() {
                     if let Some((x, r)) = p.cut {
-                        paint(&Disc { x, r, open: 1., ..p.coin }, green, bounds.origin, window);
+                        paint(&Disc { x, r, open: 1., ..p.coin }, ground, bounds.origin, window);
                     }
                     paint(&p.coin, color(&p.coin), bounds.origin, window);
                 }
@@ -459,7 +452,7 @@ impl Setup {
             .flex()
             .flex_shrink_0()
             .h(px(HERO))
-            .bg(rgb(look::GREEN))
+            .bg(rgb(look::GROUND))
             .overflow_hidden()
             .window_control_area(WindowControlArea::Drag)
             // a Mac window is moved by the app when it draws the bar itself
@@ -529,7 +522,7 @@ impl Render for Setup {
         let head = div()
             .child(div().figure().child(words.title))
             .when(!words.line.is_empty(), |d| d.child(div().mt(px(2.)).when(!asked, |d| d.text_color(t.muted)).child(words.line)))
-            .when(asked, |d| d.mx(px(-16.)).px(px(16.)).py(px(12.)).rounded(px(look::ROUND_AREA)).bg(rgb(look::YELLOW)).text_color(rgb(look::ON_YELLOW)));
+            .when(asked, |d| d.mx(px(-16.)).px(px(16.)).py(px(12.)).rounded(px(look::ROUND_AREA)).bg(t.accent).text_color(t.on_accent));
         div()
             .id("setup")
             .track_focus(&self.focus)

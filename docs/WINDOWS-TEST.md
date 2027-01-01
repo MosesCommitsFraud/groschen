@@ -18,7 +18,7 @@ The app is in German. Its labels are quoted here as they appear on screen.
 - [ ] During “Wird installiert” the window cannot be closed, not even with Alt+F4.
 - [ ] Start the installer again while the same version is installed: “Groschen neu installieren”.
 - [ ] Start the installer over an older version: “Groschen aktualisieren” with “Von … auf …”, the folder cannot be changed. Afterwards connection and receipts are still there.
-- [ ] Start the installer while Groschen is running: the window says so on a yellow ground. After closing the app it carries on, or it works on the second try through “Zurück”.
+- [ ] Start the installer while Groschen is running: the window says so on a coloured ground. After closing the app it carries on, or it works on the second try through “Zurück”.
 - [ ] Two screens with different scaling: drag the window to the other one. Type stays sharp, nothing is cut off.
 - [ ] With the next version, “Aktualisieren” appears at the top of the app. Afterwards it is back with the new version, without “Groschen Setup” appearing.
 - [ ] A link `groschen:GR1-…` opens the app with the code.

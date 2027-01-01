@@ -1,4 +1,4 @@
-//! The coins in the green part of the setup window: how many there are is the progress. They fall in, hit one another
+//! The coins in the upper part of the setup window: how many there are is the progress. They fall in, hit one another
 //! and come to rest; at the end the floor opens, and three of them stay and line up as the icon. Only numbers here,
 //! nothing is drawn: see `Setup::hero`.
 
@@ -10,7 +10,7 @@ mod feel {
     /// Below this speed nothing bounces any more, or a heap never comes to rest.
     pub const QUIET: f32 = 60.;
     pub const FRICTION: f32 = 0.12;
-    /// The green that stays between two coins.
+    /// The ground that stays between two coins.
     pub const GAP: f32 = 3.;
     pub const SIZES: [f32; 3] = [14., 19., 25.];
     /// Waiting at the start, and there when all is installed.
@@ -27,8 +27,8 @@ const STEP: f32 = 1. / 480.;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Tone {
-    Cream,
-    Green,
+    Front,
+    Behind,
 }
 
 /// A coin as it is drawn.
@@ -136,7 +136,7 @@ impl Coins {
         self.still = 0.;
     }
 
-    /// Opens the floor under all but three. The cream ones nearest to the middle stay.
+    /// Opens the floor under all but three. The light ones nearest to the middle stay.
     pub fn finish(&mut self) {
         if self.row.is_some() {
             return;
@@ -146,7 +146,7 @@ impl Coins {
         near.sort_by(|a, b| {
             let d = |i: &usize| {
                 let c = &self.heap[*i];
-                (c.x - mx).powi(2) + (c.y - my).powi(2) + if c.tone == Tone::Cream { 0. } else { 1e9 }
+                (c.x - mx).powi(2) + (c.y - my).powi(2) + if c.tone == Tone::Front { 0. } else { 1e9 }
             };
             d(a).total_cmp(&d(b))
         });
@@ -203,7 +203,7 @@ impl Coins {
         // spread from the first one on, and more in the middle than at the sides
         let side = 2. * (0.5 + self.poured as f32 * 0.618_034).fract() - 1.;
         let x = self.w * (0.5 + 0.46 * side.signum() * (1. - (1. - side.abs()).sqrt()));
-        let tone = if self.chance() < 0.24 { Tone::Green } else { Tone::Cream };
+        let tone = if self.chance() < 0.24 { Tone::Behind } else { Tone::Front };
         let (vx, vy) = ((self.chance() - 0.5) * 160., 240. + self.chance() * 160.);
         let (turn, spin) = (self.chance() * 3., 10. + self.chance() * 9.);
         let lean = (self.chance() - 0.5) * 1.6;
@@ -397,7 +397,7 @@ mod tests {
         let [back, middle, front] = c.row(unit).expect("row");
         for (p, x) in [(back, 62.), (middle, 50.), (front, 38.)] {
             assert!((p.coin.x - (340. + (x - 50.) * unit)).abs() < 0.01 && (p.coin.y - 145.).abs() < 0.01 && (p.coin.r - 21. * unit).abs() < 0.01);
-            assert!(p.coin.tone == Tone::Cream && p.coin.open == 1.);
+            assert!(p.coin.tone == Tone::Front && p.coin.open == 1.);
         }
         assert!(back.cut.is_none() && front.cut.is_some_and(|(x, r)| (x - (340. - 11. * unit)).abs() < 0.01 && r == 25. * unit));
     }

@@ -16,7 +16,7 @@ mit nachgebauten Outlook-Daten. Der Rest braucht einen Menschen, Windows 10 und 
 - [ ] Während „Wird installiert“ lässt sich das Fenster nicht schließen, auch nicht mit Alt+F4.
 - [ ] Installer noch einmal starten, während dieselbe Version installiert ist: „Groschen neu installieren“.
 - [ ] Installer über eine ältere Version starten: „Groschen aktualisieren“ mit „Von … auf …“, der Ordner lässt sich nicht ändern. Danach sind Verbindung und Belege noch da.
-- [ ] Installer starten, während Groschen läuft: Das Fenster sagt auf gelbem Grund, dass Groschen noch läuft. Nach dem Schließen der App geht es weiter, oder es klappt über „Zurück“ beim zweiten Versuch.
+- [ ] Installer starten, während Groschen läuft: Das Fenster sagt auf farbigem Grund, dass Groschen noch läuft. Nach dem Schließen der App geht es weiter, oder es klappt über „Zurück“ beim zweiten Versuch.
 - [ ] Zwei Bildschirme mit verschiedener Skalierung: Das Fenster auf den anderen ziehen. Die Schrift bleibt scharf, nichts ist abgeschnitten.
 - [ ] Beim nächsten Stand erscheint in der App oben „Aktualisieren“. Danach ist sie mit der neuen Version wieder da, ohne dass „Groschen Setup“ erscheint.
 - [ ] Ein Link `groschen:GR1-…` öffnet die App mit dem Code.
