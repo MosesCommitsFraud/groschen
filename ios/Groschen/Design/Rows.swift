@@ -241,6 +241,9 @@ private struct DayChips: View {
                 Button { pick(date) } label: {
                     Text(name)
                         .fontWeight(.semibold)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .padding(.horizontal, 8)
                         .foregroundStyle(isOn ? .onAction : .ink)
                         .frame(maxWidth: .infinity, minHeight: 48)
                         .background(isOn ? Color.action : .tile, in: .rect(cornerRadius: Metrics.field, style: .continuous))

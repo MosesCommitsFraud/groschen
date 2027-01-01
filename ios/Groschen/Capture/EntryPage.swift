@@ -22,6 +22,7 @@ struct EntryPage: View {
     }
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var size
     @Environment(Store.self) private var store
     @Environment(Capture.self) private var capture
     @Environment(Navigator.self) private var navigator
@@ -44,6 +45,12 @@ struct EntryPage: View {
         return store.home.toFill.first { $0 != id }
     }
 
+    /// In its tab with nothing above it. What opens above it follows the phone, light or dark.
+    private var isAlone: Bool {
+        job == .new && navigator.page == .entry && navigator.path.isEmpty && !asksPurpose
+            && !capture.scans && !capture.picks && capture.entry == nil
+    }
+
     var body: some View {
         ZStack {
             Color.action.ignoresSafeArea()
@@ -61,6 +68,8 @@ struct EntryPage: View {
         .toolbarBackground(Color.action, for: .navigationBar)
         .toolbarBackgroundVisibility(.visible, for: .navigationBar)
         .toolbarColorScheme(.light, for: .navigationBar, .tabBar)
+        // in a tab that is not enough for the clock, which would be white
+        .preferredColorScheme(isAlone ? .light : nil)
         .toolbarVisibility(done == nil ? .automatic : .hidden, for: .navigationBar, .tabBar)
         .toolbar {
             if job == .new {
@@ -101,18 +110,24 @@ struct EntryPage: View {
     private var amount: some View {
         VStack(spacing: 0) {
             if pictures.isEmpty {
-                figure(nil).frame(maxHeight: .infinity)
+                // the sheet says it again, and would cut it in half
+                figure(nil).frame(maxHeight: .infinity).opacity(asksPurpose ? 0 : 1).animation(.easeOut(duration: 0.15), value: asksPurpose)
             } else {
                 PagesPane(pages: pictures).frame(maxHeight: .infinity)
                 figure(48).padding(.vertical, 4)
             }
             if job == .new, capture.dictation.isActive {
-                DictationBar(dictation: capture.dictation)
+                DictationBar(dictation: capture.dictation).padding(.horizontal, -Metrics.edge)
             } else {
                 Keypad(entry: $entry, refusals: $refusals, isLow: !pictures.isEmpty)
                 HStack(spacing: 10) {
                     if job == .new {
-                        Button { capture.start(.photo) } label: { Label("Scannen", glyph: .camera) }.buttonStyle(.big(.besideOnAction))
+                        // there is no room for the word beside the other
+                        let isLarge = size.isAccessibilitySize
+                        Button { capture.start(.photo) } label: {
+                            if isLarge { Glyph.camera.image.accessibilityLabel("Scannen") } else { Label("Scannen", glyph: .camera) }
+                        }
+                        .buttonStyle(.big(.besideOnAction))
                     }
                     if case .amount = job {
                         Button("Fertig") { if keepAmount() { dismiss() } }.buttonStyle(.big(.onAction))
@@ -283,8 +298,11 @@ private struct PurposeSheet: View {
     }
 
     private var dayButton: some View {
-        let day = purpose.day
-        let text = day.map { $0.isoDay == Date.now.isoDay ? "Heute" : formatDay(seconds: Int64($0.timeIntervalSince1970)) }
+        let text = purpose.day.map { day in
+            if Calendar.current.isDateInToday(day) { return "Heute" }
+            if Calendar.current.isDateInYesterday(day) { return "Gestern" }
+            return day.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "de_DE")))
+        }
         return Button {
             Keyboard.close()
             picksDay = true

@@ -7,6 +7,12 @@ final class PreviewTests: Walk {
     private func row(_ title: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch }
     /// A card says first what is to be done.
     private func todo(_ title: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND value == 'Du bist dran'", title)).firstMatch }
+    private func any(_ title: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch }
+    /// In the sheet, which lies above a bar with a page of the same name.
+    private var save: XCUIElement {
+        let all = app.buttons.matching(identifier: "Eintragen").allElementsBoundByIndex
+        return all.first { $0.isHittable } ?? app.buttons["Eintragen"].firstMatch
+    }
     /// On the pad.
     private func enter(_ amount: String) { for c in amount { tap(app.buttons[c == "," ? "Komma" : String(c)]) } }
     /// The filters are there while somebody searches.
@@ -38,13 +44,13 @@ final class PreviewTests: Walk {
         tap(app.buttons["Suche beenden"])
         wait("all again") { self.todo("Abendessen").exists }
 
-        for (chip, choice, seen, gone) in [("Status", "Geprüft", "Taxi", "Frühstück"), ("Kategorie", "Übernachtung", "2 Übernachtungen", "Taxi"), ("Reise", "Messe Musterstadt", "Taxi", "Druckerpapier")] {
+        for (chip, choice, seen, gone) in [("Status", "Geprüft", "Taxi", "Frühstück"), ("Kategorie", "Übernachtung", "2 Übernachtungen", "Taxi"), ("Reise", "Messe Musterstadt", "2 Übernachtungen", "Super E10")] {
             filter(chip, by: choice)
-            wait("\(chip) filters") { self.row(seen).exists && !self.row(gone).exists }
+            wait("\(chip) filters") { self.any(seen).exists && !self.any(gone).exists }
             XCTAssertEqual(value(app.buttons[chip]), choice)
             snap("gefiltert-\(chip)")
             filter(chip, by: "Alle")
-            wait("\(chip) is off") { self.row(gone).exists }
+            wait("\(chip) is off") { self.any(gone).exists }
         }
         filter("Zeitraum", by: "Letztes Jahr")
         tap(app.buttons["Filter entfernen"])
@@ -64,12 +70,11 @@ final class PreviewTests: Walk {
         audit("Eintragen")
         // nothing is refused, not passed on
         tap(app.buttons["Weiter"])
-        XCTAssertFalse(app.buttons["Eintragen"].exists && thing(with: "wofür").exists)
+        XCTAssertFalse(thing(with: "wofür").exists)
         enter("4,505")
         snap("betrag")
         tap(app.buttons["Weiter"])
         XCTAssert(thing(with: "4,50 € wofür").waitForExistence(timeout: 10))
-        let save = app.buttons["Eintragen"].firstMatch
         XCTAssertFalse(save.isEnabled)
         snap("wofuer")
         audit("Wofür")
@@ -79,7 +84,7 @@ final class PreviewTests: Walk {
         wait("the keyboard is gone") { !self.app.keyboards.firstMatch.exists }
         tap(app.buttons["Datum"])
         tap(app.buttons["Gestern"])
-        wait("the day is taken") { self.value(self.app.buttons["Datum"]) != "Heute" }
+        wait("the day is taken") { self.value(self.app.buttons["Datum"]) == "Gestern" }
         snap("ausgewaehlt")
         tap(save)
         XCTAssert(app.buttons["Fertig"].waitForExistence(timeout: 10))
@@ -91,7 +96,7 @@ final class PreviewTests: Walk {
         wait("the page is empty again") { self.value(self.thing("Betrag")) == "0 EUR" }
         open("Belege")
         wait("it is in the sum") { self.sum.label.contains("513,00") }
-        XCTAssert(row("Parkuhr").exists)
+        reach(row("Parkuhr"))
         snap("in-der-liste")
 
         // guests can follow later
@@ -181,7 +186,7 @@ final class PreviewTests: Walk {
         snap("verlauf")
         tap(app.buttons["Schließen"])
         back()
-        wait("the list follows") { self.todo("Super E10").label.contains("80,00") }
+        wait("the list follows") { self.row("Super E10").label.contains("80,00") }
     }
 
     func testQuestion() {
@@ -232,8 +237,9 @@ final class PreviewTests: Walk {
         fillIn("Parken")
         tap(app.buttons["Fertig"])
         XCTAssert(app.navigationBars["Belege"].waitForExistence(timeout: 10))
-        XCTAssert(row("Taxi zum Kunden").exists)
         XCTAssertFalse(thing(with: "Ausfüllen").exists)
+        // further down, after the ones of the demo
+        reach(row("Taxi zum Kunden"))
         snap("alles-ausgefuellt")
     }
 
@@ -244,11 +250,11 @@ final class PreviewTests: Walk {
         app.typeText(what + "\n")
         wait("the keyboard is gone") { !self.app.keyboards.firstMatch.exists }
         snap("was")
-        XCTAssertFalse(app.buttons["Eintragen"].isEnabled, "the date is missing")
+        XCTAssertFalse(save.isEnabled, "the date is missing")
         tap(app.buttons["Datum"])
         tap(app.buttons["Heute"])
         wait("the day is taken") { self.value(self.app.buttons["Datum"]) == "Heute" }
-        tap(app.buttons["Eintragen"])
+        tap(save)
         XCTAssert(app.buttons["Fertig"].waitForExistence(timeout: 10) || app.buttons["Nächster Beleg"].exists)
     }
 
@@ -322,6 +328,7 @@ final class PreviewTests: Walk {
         snap("mittagessen")
 
         // two days over one night
+        drag(0.3, 0.9)
         tap(app.buttons["Ende"])
         snap("kalender")
         tap(app.datePickers.buttons.matching(NSPredicate(format: "label CONTAINS '14'")).firstMatch)
@@ -413,7 +420,7 @@ final class PreviewTests: Walk {
         snap("wofuer")
         audit("Wofür")
         reach(app.buttons["Sonstiges"])
-        drag(0.05, 0.9)
+        thing(with: "wofür").swipeDown(velocity: .fast)
         open("Belege")
 
         // further down than one page

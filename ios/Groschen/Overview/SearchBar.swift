@@ -29,5 +29,7 @@ struct SearchBar: View {
             FilterBar(filters: filters)
         }
         .padding(.bottom, 6)
+        // the keyboard would hide what was found
+        .onChange(of: filters.chosen) { isFocused.wrappedValue = false }
     }
 }

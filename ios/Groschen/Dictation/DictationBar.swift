@@ -41,6 +41,7 @@ struct DictationBar: View {
                     Text(Duration.seconds(dictation.seconds), format: .time(pattern: .minuteSecond))
                         .font(.footnote.weight(.medium))
                         .monospacedDigit()
+                        .fixedSize()
                         .foregroundStyle(.secondary)
                     Spacer(minLength: 0)
                 }

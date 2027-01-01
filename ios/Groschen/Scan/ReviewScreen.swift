@@ -42,6 +42,8 @@ struct ReviewScreen: View {
                         finish()
                     }
                     .buttonStyle(.glassProminent)
+                    .tint(.action)
+                    .foregroundStyle(.onAction)
                     .disabled(scanner.working > 0)
                 }
                 ToolbarItemGroup(placement: .bottomBar) {

@@ -71,6 +71,9 @@ final class Filters {
         return Query(search: search, status: status, category: category, trip: trip, project: nil, from: days?.from, until: days?.until, attention: false)
     }
 
+    /// Everything but the words.
+    var chosen: [AnyHashable?] { [status, category, trip, period] }
+
     func clear() {
         (search, status, category, trip, period) = ("", nil, nil, nil, nil)
     }
