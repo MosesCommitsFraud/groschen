@@ -15,6 +15,8 @@ struct TaxEditor: View {
     @Environment(Store.self) private var store
     let receipt: ReceiptInfo
     @State private var lines: [Line]
+    /// The line whose amount is being typed.
+    @State private var typed: UUID?
 
     init(receipt: ReceiptInfo) {
         self.receipt = receipt
@@ -31,40 +33,58 @@ struct TaxEditor: View {
         let entries = lines.map(entry)
         NavigationStack {
             List {
-                ForEach($lines) { $line in
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Menu {
-                                Picker("Satz", selection: Binding { line.rate } set: { line.rate = $0; line.entry = nil }) {
-                                    ForEach(Self.rates.contains(line.rate) ? Self.rates : Self.rates + [line.rate], id: \.self) { Text(Self.label($0)).tag($0) }
+                Group {
+                    ForEach($lines) { $line in
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Menu {
+                                    Picker("Satz", selection: Binding { line.rate } set: { line.rate = $0; line.entry = nil }) {
+                                        ForEach(Self.rates.contains(line.rate) ? Self.rates : Self.rates + [line.rate], id: \.self) { Text(Self.label($0)).tag($0) }
+                                    }
+                                } label: {
+                                    HStack(spacing: 6) {
+                                        Text(Self.label(line.rate)).fontWeight(.semibold)
+                                        Glyph.choose.image.font(.text(.footnote)).foregroundStyle(.muted).accessibilityHidden(true)
+                                    }
+                                    .frame(minHeight: 44)
                                 }
-                            } label: {
-                                ChoiceLabel(text: Self.label(line.rate), isEditable: true)
+                                Spacer()
+                                Button { typed = line.id } label: {
+                                    Text(line.gross.isEmpty ? "Brutto" : line.gross)
+                                        .font(.figure(.title3))
+                                        .foregroundStyle(line.gross.isEmpty ? Color.muted : .ink)
+                                        .frame(minHeight: 44)
+                                        .contentShape(.rect)
+                                }
+                                .accessibilityLabel("Brutto \(Self.label(line.rate))")
+                                .accessibilityValue(line.gross)
                             }
-                            Spacer()
-                            TextField("Brutto", text: Binding { line.gross } set: { if $0 != line.gross { line.gross = $0; line.entry = nil } })
-                                .keyboardType(.decimalPad)
-                                .multilineTextAlignment(.trailing)
-                                .monospacedDigit()
-                                .foregroundStyle(.tint)
+                            if let entry = entry(line) {
+                                Text("Netto \(entry.net), Steuer \(entry.tax)").font(.text(.subheadline)).foregroundStyle(.secondary).monospacedDigit()
+                            }
                         }
-                        if let entry = entry(line) {
-                            Text("Netto \(entry.net), Steuer \(entry.tax)").font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
-                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(Color.tile, in: .rect(cornerRadius: Metrics.field, style: .continuous))
+                        .listRowInsets(EdgeInsets(top: 4, leading: Metrics.edge, bottom: 4, trailing: Metrics.edge))
                     }
-                    .padding(.vertical, 4)
+                    .onDelete { lines.remove(atOffsets: $0) }
+                    Button("Satz hinzufügen") { lines.append(Line(rate: Self.rates.first { r in !lines.contains { $0.rate == r } } ?? 1900, gross: "")) }
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.actionText)
                 }
-                .onDelete { lines.remove(atOffsets: $0) }
-                Button("Satz hinzufügen") { lines.append(Line(rate: Self.rates.first { r in !lines.contains { $0.rate == r } } ?? 1900, gross: "")) }
-                    .foregroundStyle(.tint)
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
             }
             .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .buttonStyle(.borderless)
             .navigationTitle("Steuer")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", systemImage: "xmark", role: .cancel) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", glyph: .close, role: .cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern", systemImage: "checkmark", role: .confirm) {
+                    Button("Sichern", glyph: .check, role: .confirm) {
                         if store.attempt({ try store.core.editTaxes(receipt: receipt.id, taxes: entries.compactMap(\.self)) }) { dismiss() }
                     }
                     .disabled(entries.contains { $0 == nil })
@@ -72,6 +92,13 @@ struct TaxEditor: View {
             }
         }
         .calmSheet([.medium, .large])
+        .sheet(item: Binding { lines.first { $0.id == typed } } set: { typed = $0?.id }) { line in
+            AmountSheet(title: "Brutto \(Self.label(line.rate))", raw: line.gross, currency: receipt.currency) { text in
+                guard let i = lines.firstIndex(where: { $0.id == line.id }) else { return false }
+                if text != line.gross { (lines[i].gross, lines[i].entry) = (text, nil) }
+                return true
+            }
+        }
     }
 
     private static func label(_ rate: UInt32) -> String {

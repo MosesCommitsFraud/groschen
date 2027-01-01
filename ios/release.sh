@@ -19,7 +19,7 @@ xcodegen --quiet
 archive=build/Groschen.xcarchive
 rm -rf $archive
 SKIP_CORE=1 xcodebuild archive -quiet -project Groschen.xcodeproj -scheme Groschen -destination "generic/platform=iOS" \
-  -derivedDataPath build/dd -archivePath $archive $signing
+  -derivedDataPath build/dd -archivePath $archive -allowProvisioningUpdates $signing
 app=$archive/Products/Applications/Groschen.app
 # no path from this Mac belongs into the app
 for binary in $app/Groschen $app/PlugIns/*/GroschenShare(N) $app/PlugIns/*/GroschenWidget(N); do
@@ -29,6 +29,11 @@ for binary in $app/Groschen $app/PlugIns/*/GroschenShare(N) $app/PlugIns/*/Grosc
     exit 1
   fi
 done
+# an app that claims the iPad has to turn in all directions, and App Store Connect refuses it
+if [[ "$(plutil -extract UIDeviceFamily json -o - $app/Info.plist)" != "[1]" ]]; then
+  echo "The archive is not for the iPhone only, App Store Connect refuses it like this." >&2
+  exit 1
+fi
 value() { /usr/libexec/PlistBuddy -c "Print :$1" $app/Info.plist }
 echo "Archive: ${archive:A}"
 echo "Version $(value CFBundleShortVersionString) ($(value CFBundleVersion)), $(value CFBundleIdentifier), $(du -sh $app | cut -f1)"

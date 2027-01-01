@@ -2,7 +2,7 @@
 
 [Deutsch](PLAN.de.md)
 
-As of 1 January 2027. All milestones are built, server and Windows installer are published as pre-releases. Everything has only been tested with made-up receipts and a mock AI, on no real iPhone and no Windows PC with a screen. What is still missing for that is listed under [Open](#open). This document applies to everything that gets built and is updated with every change. Short version of the working rules: [`CLAUDE.md`](../CLAUDE.md).
+As of 1 January 2027. All milestones are built, server and Windows installer are published. Everything has only been tested with made-up receipts and a mock AI, on no real iPhone and no Windows PC with a screen. What is still missing for that is listed under [Open](#open). This document applies to everything that gets built and is updated with every change. Short version of the working rules: [`CLAUDE.md`](../CLAUDE.md).
 
 ## Goal
 
@@ -66,8 +66,10 @@ The server checks on **every** request who a receipt belongs to. Only the admin 
 
 ### iPhone
 
-- Starts in the **overview** with the sum and list of your own expenses, never in the camera.
-- **Plus button:** photo, file, dictation.
+- Three pages in a bar at the bottom: receipts, enter, settings. The app starts at **enter** (“Eintragen”), never in the camera.
+- **Enter** as in a payment app: a large amount and a keypad on full color. “Weiter” asks what it was for and when, then the coin confirms it. Scanning, dictation, files and trips start from here too.
+- **Receipts:** on top what is still open, then a card for everything that waits for the person, below it the rest by month. Search and filters only appear behind the magnifier.
+- **One receipt:** coin, title and amount in the middle. Below them either the one thing to do or the progress (entered, checked, refunded). Every value is a row, a tap opens the step for it.
 - **Share extension:** images, PDFs and XML from Mail, Files and other apps land directly in Groschen.
 
 ### Desktop
@@ -96,6 +98,8 @@ The server checks on **every** request who a receipt belongs to. Only the admin 
 - **Color:** mint `#35D98F` is the color of the app. On the desktop it only stands for the one important action, the selection and what is done, amber for whatever waits for somebody, everything else is neutral. On the iPhone “Du bist dran” (your turn) is mint as well.
 - Desktop: a calm working window. Bar and top strip lie on the window ground, the content in one surface with a fine border. Table rows with hairlines and the sign of the category in front, the status as a small label in capitals. Fields are rows in cards (name on the left, value on the right), an empty value reads “Leer”, what is missing or doubtful has an amber row. The main action is on the right.
 - Motion only where it explains something: the sheet slides in, the selection in the bar moves along. Whoever has set the system to less motion sees none.
+- iPhone: neutral ground and **one** strong color: mint `#35d98f`, for entering, the main button and everything that waits for the person. Only dark (`#101213`) stands on it, never white. As text on white it is `#007e3b`. The typeface is Familjen Grotesk (OFL), its files for all apps lie in `crates/app/assets/fonts/`. Colors and typeface are set only in `ios/Shared/Theme.swift`.
+- iPhone: a **coin** with the category stands before every receipt. Only the edge: being read. Light: open. Mint: your turn. Dark with a second one behind it: checked. Three: refunded. The word stands beside it, except for “Offen”. One thing per screen.
 - iPhone: glass only for controls, headings without a bubble, filters without symbols, no logo above the list.
 - Dictation writes live into the field and leaves it open afterwards.
 - Nothing that looks like a template or AI-generated: no decorative gradients, no gloss, no illustrations.
@@ -195,7 +199,7 @@ In order. Each one ends runnable, with tests, a new version and an updated plan.
 - [x] Mac app: `scripts/mac-app.sh` builds the app and a disk image for Apple silicon. Signed for your own Mac only, without updates and not published
 - [x] Short guide for server and apps
 - [x] TestFlight prepared but not uploaded: [`TESTFLIGHT.md`](TESTFLIGHT.md)
-- [x] The installer opens a setup window of its own, drawn by the app: falling coins are the progress, at the end they form the row of the icon. Every merge that changes the desktop app publishes its version as a pre-release
+- [x] The installer opens a setup window of its own, drawn by the app: falling coins are the progress, at the end they form the row of the icon. Every merge that changes the desktop app publishes its version as a release on GitHub
 - [x] App Store Connect: app created, store page in German and English, texts in [`APPSTORE.md`](APPSTORE.md). Nothing uploaded or submitted
 
 *Done when installation and update run through on a fresh Windows.*
@@ -223,7 +227,7 @@ In order. Each one ends runnable, with tests, a new version and an updated plan.
 
 ### Allowed without asking
 
-Pushing, opening and merging pull requests, maintaining the GitHub page, publishing server image and Windows installer as pre-releases, emptying this project's build folders. Making decisions within this plan yourself and recording them here.
+Pushing, opening and merging pull requests, maintaining the GitHub page, publishing server image and Windows installer (as a full release on GitHub), emptying this project's build folders. Making decisions within this plan yourself and recording them here.
 
 ### Not allowed
 

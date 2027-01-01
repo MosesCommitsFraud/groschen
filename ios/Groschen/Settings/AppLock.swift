@@ -85,10 +85,8 @@ private struct LockedScreen: View {
 
     var body: some View {
         ZStack {
-            Color(uiColor: .systemBackground).ignoresSafeArea()
-            if isLocked {
-                Button("Entsperren", action: unlock).fontWeight(.medium).tint(.accentColor).frame(minHeight: 48)
-            }
+            Color.paper.ignoresSafeArea()
+            if isLocked { Button("Entsperren", action: unlock).buttonStyle(.big).padding(.horizontal, 60) }
         }
     }
 }

@@ -2,7 +2,7 @@
 
 [English](PLAN.md)
 
-Stand: 01.01.2027. Alle Meilensteine sind gebaut, Server und Windows-Installer als Vorabversion veröffentlicht. Getestet ist alles nur mit erfundenen Belegen und nachgebauter KI, auf keinem echten iPhone und keinem Windows-PC mit Bildschirm. Was dafür noch fehlt, steht unter [Offen](#offen). Dieses Dokument gilt für alles, was gebaut wird, und wird bei jeder Änderung nachgezogen. Kurzfassung der Arbeitsregeln: [`CLAUDE.md`](../CLAUDE.md).
+Stand: 01.01.2027. Alle Meilensteine sind gebaut, Server und Windows-Installer veröffentlicht. Getestet ist alles nur mit erfundenen Belegen und nachgebauter KI, auf keinem echten iPhone und keinem Windows-PC mit Bildschirm. Was dafür noch fehlt, steht unter [Offen](#offen). Dieses Dokument gilt für alles, was gebaut wird, und wird bei jeder Änderung nachgezogen. Kurzfassung der Arbeitsregeln: [`CLAUDE.md`](../CLAUDE.md).
 
 ## Ziel
 
@@ -66,8 +66,10 @@ Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte ver
 
 ### iPhone
 
-- Startet in der **Übersicht** mit Summe und Liste der eigenen Spesen, nie in der Kamera.
-- **Plus-Knopf:** Foto, Datei, Diktat.
+- Drei Seiten in einer Leiste unten: Belege, Eintragen, Einstellungen. Die App startet bei **Eintragen**, nie in der Kamera.
+- **Eintragen** wie in einer Bezahl-App: großer Betrag und Ziffern auf voller Farbe. „Weiter“ fragt, wofür und wann, danach kommt die Bestätigung mit der Münze. Von hier geht es auch zu Scannen, Diktat, Datei und Reisen.
+- **Belege:** oben, was noch offen ist, dann eine Karte für alles, was auf die Person wartet, darunter der Rest nach Monat. Suche und Filter erscheinen erst über die Lupe.
+- **Beleg:** Münze, Titel und Betrag in der Mitte. Darunter entweder die eine Sache, die zu tun ist, oder der Stand (eingetragen, geprüft, erstattet). Jeder Wert ist eine Zeile, ein Tipp öffnet den Schritt dafür.
 - **Teilen-Erweiterung:** Bilder, PDFs und XML aus Mail, Dateien und anderen Apps landen direkt in Groschen.
 
 ### Desktop
@@ -96,6 +98,8 @@ Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte ver
 - **Farbe:** Minze `#35D98F` ist die Farbe der App. Am Desktop steht sie nur für die eine wichtige Aktion, die Auswahl und Erledigtes, Bernstein für alles, was auf jemanden wartet, alles andere ist neutral. Am iPhone ist auch „Du bist dran“ Minze.
 - Desktop: ruhiges Arbeitsfenster. Leiste und Kopf liegen auf dem Fenstergrund, der Inhalt in einer Fläche mit feinem Rand. Tabellenzeilen mit Haarlinien und dem Zeichen der Kategorie davor, der Stand als kleine Marke in Großbuchstaben. Felder stehen als Zeilen in Karten (Name links, Wert rechts), ein leerer Wert heißt „Leer“, was fehlt oder unsicher ist, hat eine bernsteinfarbene Zeile. Die Hauptaktion steht rechts.
 - Bewegung nur, wo sie etwas erklärt: Das Blatt gleitet herein, die Auswahl in der Leiste wandert mit. Wer im System weniger Bewegung eingestellt hat, sieht keine.
+- iPhone: Der Grund ist neutral, dazu **eine** kräftige Farbe: Minze `#35d98f`, für das Eintragen, den Hauptknopf und alles, was auf die Person wartet. Darauf steht nur Dunkles (`#101213`), nie Weiß. Als Textfarbe auf Weiß `#007e3b`. Schrift ist Familjen Grotesk (OFL), die Dateien liegen für alle Apps in `crates/app/assets/fonts/`. Farben und Schrift stehen nur in `ios/Shared/Theme.swift`.
+- iPhone: Vor jedem Beleg steht eine **Münze** mit der Kategorie. Nur der Rand: wird gelesen. Hell: offen. Minze: du bist dran. Dunkel mit einer zweiten dahinter: geprüft. Drei: erstattet. Das Wort steht daneben, außer bei „Offen“. Eine Sache pro Bildschirm.
 - iPhone: Glas nur für Bedienelemente, Überschriften ohne Blase, Filter ohne Symbole, kein Logo über der Liste.
 - Diktat schreibt live ins Feld und lässt es danach offen.
 - Nichts, was nach Baukasten oder KI-generiert aussieht: keine Zierverläufe, kein Glanz, keine Illustrationen.
@@ -195,7 +199,7 @@ Der Reihe nach. Jeder endet lauffähig, mit Tests, neuer Version und aktualisier
 - [x] Mac-App: `scripts/mac-app.sh` baut App und Disk-Image für Apple-Chips. Nur für den eigenen Mac signiert, ohne Updates und nicht veröffentlicht
 - [x] Kurzanleitung für Server und Apps
 - [x] TestFlight vorbereitet, aber nicht hochgeladen: [`TESTFLIGHT.de.md`](TESTFLIGHT.de.md)
-- [x] Der Installer öffnet ein eigenes Setup-Fenster, das die App zeichnet: Fallende Münzen sind der Fortschritt, am Ende bilden sie die Münzreihe aus dem Icon. Jeder Merge, der die Desktop-App ändert, veröffentlicht ihre Version als Vorabversion
+- [x] Der Installer öffnet ein eigenes Setup-Fenster, das die App zeichnet: Fallende Münzen sind der Fortschritt, am Ende bilden sie die Münzreihe aus dem Icon. Jeder Merge, der die Desktop-App ändert, veröffentlicht ihre Version als Release auf GitHub
 - [x] App Store Connect: App angelegt, Store-Seite auf Deutsch und Englisch, Texte in [`APPSTORE.de.md`](APPSTORE.de.md). Nichts hochgeladen oder eingereicht
 
 *Fertig, wenn Installation und Update auf einem frischen Windows durchlaufen.*
@@ -223,7 +227,7 @@ Der Reihe nach. Jeder endet lauffähig, mit Tests, neuer Version und aktualisier
 
 ### Ohne Rückfrage erlaubt
 
-Pushen, Pull Requests öffnen und mergen, GitHub-Seite pflegen, Server-Image und Windows-Installer als Vorabversion veröffentlichen, Build-Ordner dieses Projekts leeren. Entscheidungen innerhalb dieses Plans selbst treffen und hier eintragen.
+Pushen, Pull Requests öffnen und mergen, GitHub-Seite pflegen, Server-Image und Windows-Installer (als richtiges Release auf GitHub) veröffentlichen, Build-Ordner dieses Projekts leeren. Entscheidungen innerhalb dieses Plans selbst treffen und hier eintragen.
 
 ### Nicht erlaubt
 

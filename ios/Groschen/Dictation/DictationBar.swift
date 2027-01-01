@@ -6,6 +6,7 @@ import SwiftUI
 struct DictationBar: View {
     @Environment(Store.self) private var store
     @Environment(Capture.self) private var capture
+    @Environment(Navigator.self) private var navigator
     @Bindable var dictation: Dictation
     @FocusState private var typing: Bool
 
@@ -13,24 +14,24 @@ struct DictationBar: View {
         VStack(alignment: .leading, spacing: 10) {
             if let problem = dictation.problem {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(problem).foregroundStyle(.attention).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(problem).foregroundStyle(.actionText).frame(maxWidth: .infinity, alignment: .leading)
                     if dictation.canRetry {
                         Button("Noch einmal") { Task { await dictation.stop() } }.buttonStyle(.word)
                     }
                 }
-                .font(.subheadline)
+                .font(.text(.subheadline))
             }
             TextField(prompt, text: $dictation.text, axis: .vertical)
-                .font(.body)
+                .font(.text(.body))
                 .lineLimit(1...8)
                 .focused($typing)
                 .disabled(dictation.phase != .editing)
                 .frame(maxWidth: .infinity, minHeight: 28, alignment: .topLeading)
                 .padding(.trailing, 12)
             HStack(spacing: 14) {
-                Button("Verwerfen", systemImage: "xmark") { dictation.close() }
+                Button("Verwerfen", glyph: .close) { dictation.close() }
                     .labelStyle(.iconOnly)
-                    .font(.body.weight(.medium))
+                    .font(.text(.body, .medium))
                     .foregroundStyle(.secondary)
                     .frame(width: 44, height: 44)
                     .contentShape(.circle)
@@ -38,8 +39,9 @@ struct DictationBar: View {
                 if dictation.phase != .editing {
                     LevelBars(levels: dictation.levels, isOn: dictation.phase == .recording)
                     Text(Duration.seconds(dictation.seconds), format: .time(pattern: .minuteSecond))
-                        .font(.footnote.weight(.medium))
+                        .font(.text(.footnote, .medium))
                         .monospacedDigit()
+                        .fixedSize()
                         .foregroundStyle(.secondary)
                     Spacer(minLength: 0)
                 }
@@ -51,7 +53,7 @@ struct DictationBar: View {
         .padding(.trailing, 8)
         .padding(.top, 18)
         .padding(.bottom, 8)
-        .glassEffect(.regular.tint(Color(uiColor: .systemBackground).opacity(0.5)), in: .rect(cornerRadius: 30))
+        .glassEffect(.regular.tint(Color.paper.opacity(0.5)), in: .rect(cornerRadius: 30))
         .padding(.horizontal, 12)
         .padding(.bottom, 4)
         .animation(.snappy, value: dictation.phase)
@@ -96,6 +98,8 @@ struct DictationBar: View {
         if isDone {
             Keyboard.close()
             dictation.close()
+            // that is where it can be seen
+            if capture.receipt == nil { navigator.show([]) }
         }
     }
 }
@@ -108,16 +112,16 @@ private struct DictationEnd: View {
     var body: some View {
         let isEditing = dictation.phase == .editing
         let isOff = isEditing ? dictation.text.isBlank : dictation.phase != .recording
-        Button(isEditing ? "Übernehmen" : "Aufnahme beenden", systemImage: isEditing ? "arrow.up" : "stop.fill") {
+        Button(isEditing ? "Übernehmen" : "Aufnahme beenden", glyph: isEditing ? .send : .stop) {
             if isEditing { finish() } else { Task { await dictation.stop() } }
         }
         .labelStyle(.iconOnly)
-        .font(.body.weight(.semibold))
-        .foregroundStyle(.onAccent)
+        .font(.text(.body, .semibold))
+        .foregroundStyle(.onAction)
         .contentTransition(.symbolEffect(.replace))
         .dynamicTypeSize(...DynamicTypeSize.xxLarge) // the circle does not grow with it
         .frame(width: 44, height: 44)
-        .background(isEditing ? AnyShapeStyle(.tint) : AnyShapeStyle(.danger), in: .circle)
+        .background(isEditing ? AnyShapeStyle(.action) : AnyShapeStyle(.danger), in: .circle)
         .contentShape(.circle)
         .opacity(isOff ? 0.35 : 1)
         .disabled(isOff)
@@ -135,7 +139,7 @@ private struct LevelBars: View {
             }
         }
         .frame(height: 26)
-        .foregroundStyle(.tint)
+        .foregroundStyle(.actionText)
         .opacity(isOn ? 1 : 0.3)
         .accessibilityElement()
         .accessibilityLabel(isOn ? "Aufnahme läuft" : "Wird geschrieben")

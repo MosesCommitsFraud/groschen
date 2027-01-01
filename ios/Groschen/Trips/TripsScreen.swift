@@ -11,15 +11,17 @@ struct TripsScreen: View {
             NavigationLink(value: Route.trip(trip.id)) { TripRowView(trip: trip) }
                 .navigationLinkIndicatorVisibility(.hidden)
                 .listRowInsets(EdgeInsets(top: 11, leading: Metrics.margin, bottom: 11, trailing: Metrics.margin))
-                .listRowSeparator(trip.id == trips.first?.id ? .hidden : .automatic, edges: .top)
-                .alignmentGuide(.listRowSeparatorTrailing) { $0.width }
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
                 .swipeActions(edge: .trailing) {
                     if trip.status != .checked && trip.status != .refunded {
-                        Button("Löschen", systemImage: "trash", role: .destructive) { _ = store.delete(trip: trip.id) }
+                        Button("Löschen", glyph: .trash, role: .destructive) { _ = store.delete(trip: trip.id) }
                     }
                 }
         }
         .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(Color.paper)
         .overlay {
             if trips.isEmpty { Text("Noch keine Reisen.").foregroundStyle(.secondary) }
         }
@@ -27,7 +29,7 @@ struct TripsScreen: View {
         .navigationTitle("Reisen")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) { Button("Neue Reise", systemImage: "plus") { adds = true } }
+            ToolbarItem(placement: .topBarTrailing) { Button("Neue Reise", glyph: .plus) { adds = true } }
         }
         .sheet(isPresented: $adds) { NewTripSheet(draft: store.core.newTrip()) }
         .onAppear {
@@ -42,30 +44,34 @@ private struct TripRowView: View {
     @Environment(\.dynamicTypeSize) private var size
     let trip: TripRow
 
-    private var state: (String, Color)? {
-        if trip.unsent { return ("Nicht gesendet", .secondary) }
-        return switch trip.status {
-        case .question: ("Rückfrage", .attention)
-        case .checked, .refunded: (trip.statusLabel, .secondary)
-        case .open, .reading: nil
+    private var word: String {
+        switch trip.status {
+        case .question, .checked, .refunded: trip.statusLabel
+        case .open, .reading: trip.unsent ? "Nicht gesendet" : ""
         }
     }
 
     var body: some View {
-        let isLarge = size.isAccessibilitySize
-        let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 16))
-        layout {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(trip.title).lineLimit(isLarge ? 4 : 2)
-                Text(trip.period).font(.subheadline).foregroundStyle(.secondary)
+        let isLarge = size.isAccessibilitySize, coin = CoinState(trip: trip.status)
+        let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+        // and the coin stands above, or long words break in the middle
+        let outer = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(alignment: .center, spacing: 10))
+        outer {
+            Coin(glyph: .suitcase, state: coin, isInColumn: true)
+            layout {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(trip.title).fontWeight(.semibold).lineLimit(isLarge ? 4 : 2)
+                    Text(trip.period).font(.text(.subheadline)).foregroundStyle(.muted)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: isLarge ? .leading : .trailing, spacing: 2) {
+                    Text(trip.refund).font(.figure(.body))
+                    if !word.isEmpty { Text(word).font(.text(.subheadline)).foregroundStyle(.muted) }
+                }
+                .layoutPriority(1)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            VStack(alignment: isLarge ? .leading : .trailing, spacing: 3) {
-                Text(trip.refund).monospacedDigit()
-                if let state { Text(state.0).font(.subheadline).foregroundStyle(state.1) }
-            }
-            .layoutPriority(1)
         }
+        .foregroundStyle(.ink)
         .accessibilityElement(children: .combine)
     }
 }
@@ -82,7 +88,7 @@ private struct NewTripSheet: View {
         NavigationStack {
             ScrollView {
                 if case .success(let trip) = looked {
-                    TripForm(trip: trip) { new in
+                    TripForm(trip: trip, isNew: true) { new in
                         store.attempt {
                             _ = try store.core.lookAtTrip(draft: new)
                             draft = new
@@ -92,27 +98,23 @@ private struct NewTripSheet: View {
                     .padding(.bottom, 24)
                 }
             }
-            .scrollDismissesKeyboard(.interactively)
+            .background(Color.paper)
             .navigationTitle("Neue Reise")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", systemImage: "xmark", role: .cancel) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Anlegen", systemImage: "checkmark", action: add) }
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", glyph: .close, role: .cancel) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Anlegen", glyph: .check, action: add) }
             }
         }
     }
 
     private func add() {
-        // takes over the field that still has the keyboard
-        Keyboard.close()
-        Task {
-            guard !draft.title.isBlank || !draft.place.isBlank else {
-                store.failure = "Die Reise braucht einen Namen oder einen Ort."
-                return
-            }
-            guard store.attempt({ try store.core.putTrip(draft: draft) }) else { return }
-            dismiss()
-            navigator.path.append(.trip(draft.id))
+        guard !draft.title.isBlank || !draft.place.isBlank else {
+            store.failure = "Die Reise braucht einen Namen oder einen Ort."
+            return
         }
+        guard store.attempt({ try store.core.putTrip(draft: draft) }) else { return }
+        dismiss()
+        navigator.path.append(.trip(draft.id))
     }
 }

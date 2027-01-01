@@ -17,18 +17,20 @@ struct TripScreen: View {
                     }
                     Settlement(trip: trip)
                 }
+                .padding(.horizontal, Metrics.edge)
+                .padding(.top, 8)
                 .padding(.bottom, 24)
             }
             .scrollDismissesKeyboard(.interactively)
             .defaultScrollAnchor(Launch.opens("end") ? .bottom : nil)
+            .background(Color.paper.ignoresSafeArea())
             .navigationTitle("Reise")
-            .navigationSubtitle(trip.statusLabel)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if !trip.closed {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Menu("Mehr", systemImage: "ellipsis") {
-                            Button("Löschen", systemImage: "trash", role: .destructive) {
+                        Menu("Mehr", glyph: .more) {
+                            Button("Löschen", glyph: .trash, role: .destructive) {
                                 if store.delete(trip: id) { dismiss() }
                             }
                         }
@@ -36,7 +38,7 @@ struct TripScreen: View {
                 }
             }
         } else {
-            ContentUnavailableView("Diese Reise gibt es nicht mehr.", systemImage: "suitcase")
+            NothingHere(text: "Diese Reise gibt es nicht mehr.", glyph: .suitcase)
         }
     }
 }
@@ -47,20 +49,16 @@ private struct TripNotes: View {
     let trip: TripInfo
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(spacing: 14) {
             if trip.status == .question {
-                QuestionNote(question: trip.question) { text in store.attempt { try store.core.answerTrip(trip: trip.draft.id, text: text) } }
-            } else if !trip.answer.isEmpty {
-                NoteText(text: trip.question, detail: trip.answer)
+                Answer(question: trip.question) { text in store.attempt { try store.core.answerTrip(trip: trip.draft.id, text: text) } }
+            } else {
+                Steps(state: CoinState(trip: trip.status))
+                if !trip.answer.isEmpty { Answered(question: trip.question, answer: trip.answer) }
             }
-            ForEach(trip.hints, id: \.text) { hint in
-                Label(hint.text, systemImage: "exclamationmark.circle").foregroundStyle(.attention)
-            }
+            ForEach(trip.hints, id: \.text) { Hint(text: $0.text, isWarning: true) }
         }
-        .font(.subheadline)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, Metrics.margin)
-        .padding(.bottom, 10)
+        .padding(.top, 16)
     }
 }
 
@@ -73,40 +71,26 @@ private struct Settlement: View {
             SectionHead(text: "Belege")
             ForEach(trip.receipts, id: \.id) { row in
                 NavigationLink(value: Route.receipt(row.id)) {
-                    ReceiptRowView(row: row)
-                        .padding(.vertical, 11)
-                        .contentShape(.rect)
+                    ReceiptRowView(row: row).padding(.vertical, 9)
                 }
-                .buttonStyle(.plain)
-                .overlay(alignment: .bottom) { Hairline() }
-                .padding(.horizontal, Metrics.margin)
+                .buttonStyle(.pressed)
+                .padding(.horizontal, Metrics.margin - Metrics.edge)
             }
             SectionHead(text: "Abrechnung")
-            SumRow(label: "Verpflegung", value: trip.allowance)
-            if !trip.byPerson.isEmpty { SumRow(label: "Selbst bezahlt", value: trip.byPerson) }
-            SumRow(label: "Du bekommst", value: trip.refund, isResult: true)
-            if !trip.byCompany.isEmpty { SumRow(label: "Von der Firma bezahlt", value: trip.byCompany) }
+            VStack(alignment: .leading, spacing: 0) {
+                SumRow(label: "Verpflegung", value: trip.allowance)
+                if !trip.byPerson.isEmpty { SumRow(label: "Selbst bezahlt", value: trip.byPerson) }
+                SumRow(label: "Du bekommst", value: trip.refund, isResult: true)
+                if !trip.byCompany.isEmpty { SumRow(label: "Von der Firma bezahlt", value: trip.byCompany) }
+            }
             if trip.unknown > 0 {
                 Text(trip.unknown == 1 ? "1 Beleg ohne Betrag fehlt darin." : "\(trip.unknown) Belege ohne Betrag fehlen darin.")
-                    .font(.subheadline)
-                    .foregroundStyle(.attention)
-                    .padding(.horizontal, Metrics.margin)
+                    .font(.text(.subheadline))
+                    .foregroundStyle(.actionText)
+                    .padding(.horizontal, Metrics.margin - Metrics.edge)
                     .padding(.top, 10)
             }
         }
-    }
-}
-
-struct SectionHead: View {
-    let text: String
-
-    var body: some View {
-        Text(text)
-            .font(.headline)
-            .padding(.horizontal, Metrics.margin)
-            .padding(.top, 30)
-            .padding(.bottom, 6)
-            .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -118,14 +102,13 @@ private struct SumRow: View {
     var body: some View {
         Beside {
             Text(label)
-                .foregroundStyle(isResult ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+                .fontWeight(isResult ? .semibold : .regular)
+                .foregroundStyle(isResult ? Color.ink : .muted)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Text(value).monospacedDigit()
+            Text(value).font(.figure(.body, weight: isResult ? .semibold : .regular))
         }
-        .fontWeight(isResult ? .semibold : .regular)
-        .padding(.vertical, 13)
-        .overlay(alignment: .bottom) { Hairline() }
-        .padding(.horizontal, Metrics.margin)
+        .padding(.horizontal, Metrics.margin - Metrics.edge)
+        .padding(.vertical, 14)
         .accessibilityElement(children: .combine)
     }
 }

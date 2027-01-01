@@ -7,7 +7,7 @@ Hochgeladen wird nur von Hand. Kein Skript und keine CI macht das.
 ## Einmal einrichten
 
 1. `ios/Config/Local.example.xcconfig` nach `Local.xcconfig` kopieren, Team und eigene Bundle-ID eintragen. Die Datei bleibt lokal.
-2. Xcode öffnen (`cd ios && ./build-core.sh && xcodegen && open Groschen.xcodeproj`), unter „Signing & Capabilities“ prüfen, dass alle drei Targets ein Profil haben. Xcode legt dabei an:
+2. In Xcode unter Einstellungen, Accounts mit dem Apple-Konto des Teams angemeldet sein. `ios/release.sh` lässt Xcode beim ersten Mal anlegen:
    - App-IDs: `<Bundle-ID>`, `<Bundle-ID>.share`, `<Bundle-ID>.widget`
    - App-Gruppe: `group.<Bundle-ID>`. Ohne sie kommt Geteiltes nicht an, und das Widget bleibt leer.
 3. Die App „Groschen: Spesen“ mit der Bundle-ID `app.groschen.ios` gibt es in App Store Connect schon, Hauptsprache Deutsch. Wer für ein eigenes Team baut, legt dort eine mit seiner Bundle-ID an.
@@ -23,7 +23,7 @@ Hochgeladen wird nur von Hand. Kein Skript und keine CI macht das.
 
 | Frage | Antwort |
 |---|---|
-| Verschlüsselung | Nur ausgenommene. `ITSAppUsesNonExemptEncryption` steht auf `NO`, deshalb fragt Apple nicht nach |
+| Verschlüsselung | Fragt Apple bei jedem Build. Die App verschlüsselt die Verbindung zum Server mit üblichen Verfahren (TLS 1.3), aber mit einer eigenen Bibliothek zusätzlich zu der von iOS. Die Antwort ist eine Erklärung gegenüber Apple und gehört zu dem, dem die App gehört. Steht sie fest, kommt sie als `ITSAppUsesNonExemptEncryption` in `ios/project.yml` |
 | Erfasste Daten | Keine. Belege gehen nur an den Server der eigenen Firma |
 | Anmeldung für die Prüfung | Nicht nötig: „Ansehen ohne Server“ zeigt alles mit erfundenen Belegen |
 | Zum Testen | Beleg scannen, Werte ändern, Reise anlegen, aus Mail oder Dateien teilen |
