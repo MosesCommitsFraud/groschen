@@ -251,7 +251,13 @@ impl Desk {
         if self.posed {
             return;
         }
+        let before = self.state.standing;
         self.state = self.client.state();
+        // what had the keyboard is gone with the page it was on
+        if before != self.state.standing {
+            window.focus(if self.state.standing == Standing::Ready { &self.list_focus } else { &self.focus }, cx);
+            self.page = Page::Receipts;
+        }
         self.arrange(cx);
         if self.open.is_some() && self.open_receipt().is_none() {
             self.open = None;

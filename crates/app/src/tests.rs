@@ -259,3 +259,41 @@ async fn a_question_before_removing_is_answered_with_keys(cx: &mut TestAppContex
     a.keys(cx, &["enter"]);
     assert!(a.read(cx, |d| d.dialog.is_none() && d.list.filter_open));
 }
+
+#[gpui_kit::test]
+async fn leaving_a_field_takes_its_value(cx: &mut TestAppContext) {
+    let a = open(cx, false).await;
+    cx.update_window(a.window, |_, w, _| w.activate_window()).unwrap();
+    a.show(cx, "Frühstück");
+    let id = a.open_id(cx);
+    a.keys(cx, &["enter", &main("a"), "=8,1", "tab"]);
+    assert_eq!(a.read(cx, |d| d.state.receipt(&id).unwrap().fields.gross), Some(810));
+}
+
+#[gpui_kit::test]
+async fn a_trip_is_entered_with_keys(cx: &mut TestAppContext) {
+    let a = open(cx, false).await;
+    cx.update_window(a.window, |_, w, cx| {
+        w.activate_window();
+        a.desk.update(cx, |d, cx| d.go(desk::Page::Trips, w, cx))
+    })
+    .unwrap();
+    a.keys(cx, &[]);
+    let n = a.read(cx, |d| d.state.trips.len());
+    cx.update_window(a.window, |_, w, cx| a.desk.update(cx, |d, cx| d.new_trip(w, cx))).unwrap();
+    a.keys(cx, &["=Schulung", "tab"]);
+    let (now, title) = a.read(cx, |d| (d.state.trips.len(), d.state.trips.iter().any(|t| t.title == "Schulung")));
+    assert!(now == n + 1 && title);
+}
+
+#[gpui_kit::test]
+async fn what_is_typed_becomes_a_receipt(cx: &mut TestAppContext) {
+    let a = open(cx, false).await;
+    let n = a.read(cx, |d| d.state.receipts.len());
+    cx.update_window(a.window, |_, w, cx| a.desk.update(cx, |d, cx| d.compose(crate::compose::Purpose::New, false, w, cx))).unwrap();
+    // nothing to send yet
+    a.keys(cx, &[&main("enter")]);
+    assert!(a.read(cx, |d| d.compose.is_some()));
+    a.keys(cx, &["=Parken 4 Euro", &main("enter")]);
+    assert!(a.read(cx, |d| d.compose.is_none() && d.state.receipts.len() == n + 1 && d.open_receipt().unwrap().spoken == "Parken 4 Euro"));
+}
