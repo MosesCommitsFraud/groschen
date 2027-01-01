@@ -70,24 +70,26 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-apple-ios-sim
+          targets: aarch64-apple-ios, aarch64-apple-ios-sim
       - uses: Swatinem/rust-cache@v2
         with:
-          cache-on-failure: true
-      - name: Start the simulator
-        run: |
-          device=$(xcrun simctl list devices available | grep -m1 -oE "iPhone [^(]+\([0-9A-F-]{36}\)" | grep -oE "[0-9A-F-]{36}")
-          echo "device=$device" >> "$GITHUB_ENV"
-          xcrun simctl boot "$device"
+          shared-key: app # the other job builds the same core and saves it
+          save-if: false
       - run: command -v xcodegen || brew install xcodegen
-      - run: ios/build-core.sh sim
+      - run: ios/build-core.sh
       - run: xcodegen
         working-directory: ios
       - name: Build
         working-directory: ios
         run: |
           xcodebuild build-for-testing -quiet -project Groschen.xcodeproj -scheme Bedienung -derivedDataPath build/dd \
-            -destination "id=$device" ARCHS=arm64
+            -destination "generic/platform=iOS Simulator" ARCHS=arm64
+      # not earlier: the first start takes all the cores from whatever is being built
+      - name: Start the simulator
+        run: |
+          device=$(xcrun simctl list devices available | grep -m1 -oE "iPhone [^(]+\([0-9A-F-]{36}\)" | grep -oE "[0-9A-F-]{36}")
+          echo "device=$device" >> "$GITHUB_ENV"
+          xcrun simctl bootstatus "$device" -b
       - name: Walk through the app
         timeout-minutes: 15
         working-directory: ios
