@@ -1,5 +1,11 @@
 # Source of the Xcode project: run `xcodegen` in this folder after adding or removing files.
 name: Groschen
+# iPhone only. At the targets, not for the project: xcodegen gives every target "1,2", which would win.
+targetTemplates:
+  Phone:
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1"
 options:
   bundleIdPrefix: com.example
   deploymentTarget:
@@ -14,7 +20,6 @@ settings:
     SWIFT_VERSION: "6.0"
     SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
     ENABLE_USER_SCRIPT_SANDBOXING: YES
-    TARGETED_DEVICE_FAMILY: "1"
     # The version follows Cargo.toml. The build number goes up by one with every merged state.
     MARKETING_VERSION: "0.1.30"
     CURRENT_PROJECT_VERSION: "7"
@@ -27,6 +32,7 @@ packages:
     path: GroschenScan
 targets:
   Groschen:
+    templates: [Phone]
     type: application
     platform: iOS
     sources:
@@ -71,13 +77,13 @@ targets:
         UIBackgroundModes: [fetch, processing]
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        ITSAppUsesNonExemptEncryption: false
     entitlements:
       path: Groschen/Groschen.entitlements
       properties:
         # the inbox that the share extension fills
         com.apple.security.application-groups: [$(GROSCHEN_APP_GROUP)]
   GroschenShare:
+    templates: [Phone]
     type: app-extension
     platform: iOS
     sources:
@@ -112,6 +118,7 @@ targets:
       properties:
         com.apple.security.application-groups: [$(GROSCHEN_APP_GROUP)]
   GroschenWidget:
+    templates: [Phone]
     type: app-extension
     platform: iOS
     sources:
@@ -138,6 +145,7 @@ targets:
       properties:
         com.apple.security.application-groups: [$(GROSCHEN_APP_GROUP)]
   GroschenTests:
+    templates: [Phone]
     type: bundle.unit-test
     platform: iOS
     sources:
@@ -150,6 +158,7 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
   # goes through the app with a finger, see .github/workflows/iphone-walk.yml
   GroschenUITests:
+    templates: [Phone]
     type: bundle.ui-testing
     platform: iOS
     sources:
