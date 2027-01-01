@@ -8,8 +8,19 @@ recreated Outlook data. The rest needs a person, once each on Windows 10 and 11.
 The app is in German. Its labels are quoted here as they appear on screen.
 
 ## Installing
-- [ ] Start the installer from the browser. SmartScreen warns because it is not signed: “More info”, “Run anyway”.
-- [ ] With the next version, “Aktualisieren” appears at the top; afterwards the app is back with the new version.
+- [ ] Start the installer from the browser. SmartScreen warns because it is not signed: “More info”, “Run anyway”. Then “Groschen Setup” opens, and no second window beside it.
+- [ ] The coins fall smoothly, also during the installation. When the window is dragged, they slide along. At the end the row of coins from the icon stands there.
+- [ ] Switch off “Animation effects” in Windows: the coins are in their place at once.
+- [ ] Enter installs, Esc closes. The window cannot be resized.
+- [ ] “Ändern”: pick another folder, also one with spaces and umlauts. After “Installieren” the app is there, and “Öffnen” starts it.
+- [ ] Pick a folder you may not write to, such as `C:\Program Files`: “Das hat nicht geklappt” gives the reason, “Zurück” leads back to the choices.
+- [ ] Without the tick at “Verknüpfung auf dem Desktop”: nothing on the desktop, Groschen is in the Start menu all the same.
+- [ ] During “Wird installiert” the window cannot be closed, not even with Alt+F4.
+- [ ] Start the installer again while the same version is installed: “Groschen neu installieren”.
+- [ ] Start the installer over an older version: “Groschen aktualisieren” with “Von … auf …”, the folder cannot be changed. Afterwards connection and receipts are still there.
+- [ ] Start the installer while Groschen is running: the window says so on a coloured ground. After closing the app it carries on, or it works on the second try through “Zurück”.
+- [ ] Two screens with different scaling: drag the window to the other one. Type stays sharp, nothing is cut off.
+- [ ] With the next version, “Aktualisieren” appears at the top of the app. Afterwards it is back with the new version, without “Groschen Setup” appearing.
 - [ ] A link `groschen:GR1-…` opens the app with the code.
 
 ## Window

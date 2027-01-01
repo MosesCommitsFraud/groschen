@@ -10,7 +10,7 @@ Hochgeladen wird nur von Hand. Kein Skript und keine CI macht das.
 2. Xcode öffnen (`cd ios && ./build-core.sh && xcodegen && open Groschen.xcodeproj`), unter „Signing & Capabilities“ prüfen, dass alle drei Targets ein Profil haben. Xcode legt dabei an:
    - App-IDs: `<Bundle-ID>`, `<Bundle-ID>.share`, `<Bundle-ID>.widget`
    - App-Gruppe: `group.<Bundle-ID>`. Ohne sie kommt Geteiltes nicht an, und das Widget bleibt leer.
-3. In App Store Connect eine App mit dieser Bundle-ID anlegen, Hauptsprache Deutsch.
+3. Die App „Groschen: Spesen“ mit der Bundle-ID `app.groschen.ios` gibt es in App Store Connect schon, Hauptsprache Deutsch. Wer für ein eigenes Team baut, legt dort eine mit seiner Bundle-ID an.
 
 ## Jede Version
 
@@ -27,6 +27,8 @@ Hochgeladen wird nur von Hand. Kein Skript und keine CI macht das.
 | Erfasste Daten | Keine. Belege gehen nur an den Server der eigenen Firma |
 | Anmeldung für die Prüfung | Nicht nötig: „Ansehen ohne Server“ zeigt alles mit erfundenen Belegen |
 | Zum Testen | Beleg scannen, Werte ändern, Reise anlegen, aus Mail oder Dateien teilen |
+
+Die Texte der Store-Seite, die Hinweise für die Prüfer und Vorschläge für Apples Fragen stehen in [`APPSTORE.de.md`](APPSTORE.de.md).
 
 Interne Tester (bis 100, im Team) brauchen keine Prüfung durch Apple, externe schon.
 

@@ -195,6 +195,8 @@ Der Reihe nach. Jeder endet lauffähig, mit Tests, neuer Version und aktualisier
 - [x] Mac-App: `scripts/mac-app.sh` baut App und Disk-Image für Apple-Chips. Nur für den eigenen Mac signiert, ohne Updates und nicht veröffentlicht
 - [x] Kurzanleitung für Server und Apps
 - [x] TestFlight vorbereitet, aber nicht hochgeladen: [`TESTFLIGHT.de.md`](TESTFLIGHT.de.md)
+- [x] Der Installer öffnet ein eigenes Setup-Fenster, das die App zeichnet: Fallende Münzen sind der Fortschritt, am Ende bilden sie die Münzreihe aus dem Icon. Jeder Merge, der die Desktop-App ändert, veröffentlicht ihre Version als Vorabversion
+- [x] App Store Connect: App angelegt, Store-Seite auf Deutsch und Englisch, Texte in [`APPSTORE.de.md`](APPSTORE.de.md). Nichts hochgeladen oder eingereicht
 
 *Fertig, wenn Installation und Update auf einem frischen Windows durchlaufen.*
 
@@ -248,6 +250,7 @@ Nichts davon hält den Start auf.
 - [x] Das Server-Image auf GitHub ist öffentlich abrufbar.
 - [ ] `docs/WINDOWS-TEST.de.md` auf einem echten Windows-PC durchgehen.
 - [ ] `ios/Config/Local.xcconfig` mit Team und Bundle-ID anlegen, die App mit `ios/install.sh` auf das eigene iPhone bringen und die Liste in `docs/TESTFLIGHT.de.md` durchgehen. TestFlight kommt zuletzt, hochgeladen wird nur von Hand.
+- [ ] App Store Connect: Datenschutz-Angaben, Altersfreigabe und Händlerstatus für die EU bestätigen, Copyright eintragen, Bildschirmfotos dazu, Build hochladen. Vorschläge stehen in [`APPSTORE.de.md`](APPSTORE.de.md).
 - [x] Bedienung der iPhone-App im Simulator auf dem eigenen Mac ausprobieren.
 - [ ] Entscheiden, ob Installer und Mac-App signiert werden sollen. Das kostet jährlich; ohne warnt Windows bei der Installation.
 - [ ] Eine Musterabrechnung mit Reise von einer Steuerfachkraft ansehen lassen, und die Excel-Datei einmal in echtem Excel öffnen.
