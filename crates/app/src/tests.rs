@@ -256,7 +256,16 @@ async fn the_pages_stand_beside_the_panes_where_there_is_room(cx: &mut TestAppCo
     // less room: the pages keep their place, the picture goes above the fields
     let middle = open_sized(cx, true, true, 1100.).await;
     assert_eq!(measure(&middle, cx), (crate::theme::SIDE, desk::Room::Two));
-    // a narrow window has a menu for the pages instead, and every page is still reached
+    // a laptop whose screen is 1280 wide still sees list, picture and fields side by side
+    let laptop = open_sized(cx, true, true, 1280.).await;
+    assert_eq!(measure(&laptop, cx), (crate::theme::SIDE, desk::Room::Three));
+    laptop.keys(cx, &["down"]);
+    let list = cx.update_window(laptop.window, |_, w, cx| laptop.desk.read(cx).list_width(w)).unwrap();
+    assert!(laptop.read(cx, |d| d.open.is_some()) && list < 400., "the list gives way to the picture: {list}");
+    // less still: the pages go into a menu, list and receipt stay side by side
+    let small = open_sized(cx, true, true, 800.).await;
+    assert_eq!(measure(&small, cx), (0., desk::Room::Two));
+    // a narrow window shows one thing at a time, and every page is still reached
     let narrow = open_sized(cx, true, true, 700.).await;
     assert_eq!(measure(&narrow, cx), (0., desk::Room::One));
     cx.update_window(narrow.window, |_, w, cx| narrow.desk.update(cx, |d, cx| d.go(desk::Page::Lists, w, cx))).unwrap();
