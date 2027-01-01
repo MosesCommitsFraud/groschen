@@ -5,13 +5,15 @@ In the folder: output.log as it is written, machine.log with the load every half
 nothing has moved for two minutes. The most important part goes to the console too. After five minutes, or at the end of
 the time, everything is stopped here, the simulator first of all: it can keep these small machines so busy that nothing
 after it gets on, not even the upload. The result is 75 if it was stopped before a test had begun: then the simulator
-never let the tests at the app, and one more try is worth it. A hang in the app itself comes back the second time."""
+never let the tests at the app, and one more try is worth it. The same goes for xcodebuild not finding the simulator that was just
+started: the service it asks did not answer in time. A hang in the app itself comes back the second time."""
 import os, pathlib, re, signal, subprocess, sys, threading, time
 
 folder, minutes, command = pathlib.Path(sys.argv[1]), float(sys.argv[2]), sys.argv[3:]
 folder.mkdir(parents=True, exist_ok=True)
 SHOWN = re.compile(r"error:|Test |Suite |Expectation|recorded|Executed|\*\* |Test Case")
 STARTED = re.compile(r"Test run started|Test Case .* started|Test Suite .* started|[◇✔✘]")
+LOST = re.compile(r"Unable to find a device matching")
 OURS = re.compile(r"/(Groschen|GroschenUITests-Runner)\.app/(Groschen|GroschenUITests-Runner)$")
 
 
@@ -42,7 +44,8 @@ def stop():
     """Nothing that was started may go on. Only on a machine of the CI: elsewhere simulators belong to somebody."""
     try:
         os.killpg(run.pid, signal.SIGKILL)
-    except ProcessLookupError:
+    except (ProcessLookupError, PermissionError):
+        # the second is what macOS says when it has just ended by itself
         pass
     if os.environ.get("CI"):
         # not by way of simctl, which needs a service that may not answer either
@@ -75,7 +78,7 @@ if os.environ.get("CI"):
     ask("sudo", "-n", "renice", "-n", "-20", "-p", str(os.getpid()))
 threading.Thread(target=watch_machine, daemon=True).start()
 start = moved = last = time.monotonic()
-sampled, why, rest, began = False, None, "", False
+sampled, why, rest, began, lost = False, None, "", False, False
 while True:
     code = run.poll()
     new = reading.read()
@@ -88,13 +91,14 @@ while True:
         *lines, rest = (rest + new).split("\n")
         for line in lines:
             began = began or bool(STARTED.search(line))
+            lost = lost or bool(LOST.search(line))
             if SHOWN.search(line):
                 print(line[:400], flush=True)
     if code is not None:
         # the start of a simulator is no use without the simulator
         if code or "bootstatus" not in command:
             stop()
-        sys.exit(code)
+        sys.exit(75 if code and lost and not began else code)
     if now - moved > 300:
         why = "nothing has moved for five minutes"
     elif now - start > minutes * 60:
