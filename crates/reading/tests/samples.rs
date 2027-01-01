@@ -10,6 +10,11 @@ fn doubts(r: &groschen_model::Receipt) -> Vec<(Field, String)> {
     r.doubts().map(|(f, d)| (f, d.to_string())).collect()
 }
 
+/// Nobody but the AI has seen the total: that is always to be compared, and nothing else.
+fn compare() -> Vec<(Field, String)> {
+    vec![(Field::Gross, "Bitte mit dem Beleg vergleichen".into())]
+}
+
 /// The fields that are on the paper.
 fn paper(f: &Fields) -> Fields {
     Fields { trip: String::new(), euro: None, category: String::new(), ..f.clone() }
@@ -29,8 +34,8 @@ async fn samples_come_out_right_with_and_without_text() {
             let ctx = ctx();
             let (r, _) = run(&r, &disk, &ctx, &fake).await.unwrap();
             assert_eq!(paper(&r.fields), truth(name), "{name} {with_text}");
-            assert_eq!(doubts(&r), [], "{name} {with_text}");
             let till = groschen_samples::till_code(name).is_some();
+            assert_eq!(doubts(&r), if with_text || till { vec![] } else { compare() }, "{name} {with_text}");
             assert_eq!(r.marks[&Field::Gross].source == Source::Exact, till, "{name}");
             assert_eq!(r.hints.iter().any(|h| h.kind == HintKind::Confirmed), till, "{name}");
             // one question with text, a second look without
@@ -49,9 +54,10 @@ async fn difficult_ones() {
         let s = if name == "markt" { &MARKET } else { &KIOSK };
         let fake = Fake::new(move |a| if a.task == "lines" { Say::Json(copied(&groschen_samples::text(s))) } else { Say::Json(good(name)) }).await;
         let (mut r, disk) = handed_in(s, false);
+        let doubt = if text.is_empty() { compare() } else { vec![] };
         r.files[0].text = text;
         let (r, _) = run(&r, &disk, &ctx(), &fake).await.unwrap();
-        assert_eq!((paper(&r.fields), doubts(&r)), (truth(name), vec![]), "{name}");
+        assert_eq!((paper(&r.fields), doubts(&r)), (truth(name), doubt), "{name}");
     }
     // the picture says 6,90 and the phone has recognised 8,90: somebody should look
     let fake = Fake::new(|_| Say::Json(good("kiosk"))).await;
@@ -135,7 +141,7 @@ async fn pdfs_with_and_without_text() {
     let page = disk.put("", "image/jpeg", OFFICE.picture);
     f.pages = vec![groschen_model::Page { id: page.id, size: page.size }];
     let (done, _) = run(&receipt(f), &disk, &ctx(), &fake).await.unwrap();
-    assert_eq!((paper(&done.fields), doubts(&done)), (truth("buero"), vec![]));
+    assert_eq!((paper(&done.fields), doubts(&done)), (truth("buero"), compare()));
     // without pictures there is nothing to go by
     let r = receipt(disk.put("scan.pdf", "application/pdf", SCAN));
     assert!(matches!(run(&r, &disk, &ctx(), &fake).await, Err(groschen_reading::Problem::Never(_))));
