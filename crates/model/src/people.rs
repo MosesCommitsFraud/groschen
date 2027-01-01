@@ -63,6 +63,8 @@ impl CostCenter {
 /// Ids of the preset categories. Everything else about them can be changed.
 pub const MEAL: &str = "bewirtung";
 pub const LODGING: &str = "uebernachtung";
+/// Eating on the way, which the allowance for a trip already covers.
+pub const FOOD: &str = "verpflegung";
 
 impl Lists {
     /// What a new server starts with.
@@ -71,7 +73,7 @@ impl Lists {
             ("fahrt", "Fahrt"),
             (LODGING, "Übernachtung"),
             (MEAL, "Bewirtung"),
-            ("verpflegung", "Verpflegung"),
+            (FOOD, "Verpflegung"),
             ("tanken", "Tanken und Laden"),
             ("parken", "Parken und Maut"),
             ("buero", "Büromaterial"),
