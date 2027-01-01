@@ -26,6 +26,7 @@ mod tests;
 mod theme;
 mod trips;
 mod ui;
+mod update;
 
 use futures::StreamExt as _;
 use futures::channel::mpsc::{UnboundedSender, unbounded};

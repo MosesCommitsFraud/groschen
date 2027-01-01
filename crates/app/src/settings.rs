@@ -63,6 +63,22 @@ impl Desk {
         .detach();
     }
 
+    /// Beside the version.
+    fn render_update(&self, cx: &mut Context<Self>) -> Div {
+        use crate::update::Update;
+        let t = cx.look().clone();
+        let d = div().flex().items_center().text_color(t.muted);
+        match &self.update {
+            Update::Looking => d.child(spinner(14., t.muted)),
+            Update::Loading(v) => d.child(format!("Version {v} wird geladen")),
+            Update::Ready(o, _) => d.child(button("update-now", Kind::Quiet, cx).text_color(t.accent).child(format!("Auf {} aktualisieren", o.version)).on_click(cx.listener(|this, _, w, cx| this.install_update(w, cx)))),
+            u if crate::update::is_installed() => d
+                .children(if let Update::Failed(e) = u { Some(e.clone()) } else { None })
+                .child(icon_button("update-look", "arrow-clockwise", "Nach Updates suchen", cx).on_click(cx.listener(|this, _, w, cx| this.look_for_update(w, cx)))),
+            _ => d,
+        }
+    }
+
     pub fn render_settings(&self, cx: &mut Context<Self>) -> Div {
         let t = cx.look().clone();
         let (me, now) = (cx.entity(), self.now());
@@ -99,7 +115,7 @@ impl Desk {
         });
         let unsent = self.state.unsent.len();
         let foot = section().child(
-            div().flex().items_center().child(div().flex_1().text_color(t.muted).child(format!("Groschen {}", env!("CARGO_PKG_VERSION")))).child(button("disconnect", Kind::Plain, cx).child("Gerät trennen").on_click(cx.listener(move |this, _, w, cx| {
+            div().flex().items_center().gap(px(8.)).child(div().text_color(t.muted).child(format!("Groschen {}", env!("CARGO_PKG_VERSION")))).child(self.render_update(cx)).child(div().flex_1()).child(button("disconnect", Kind::Plain, cx).child("Gerät trennen").on_click(cx.listener(move |this, _, w, cx| {
                 let text = match unsent {
                     0 => "Die Belege bleiben auf dem Server und werden nur hier gelöscht.".to_string(),
                     1 => "Eine Änderung ist noch nicht übertragen und geht verloren.".into(),

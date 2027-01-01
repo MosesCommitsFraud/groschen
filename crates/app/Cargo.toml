@@ -28,6 +28,9 @@ dirs = "6"
 futures = "0.3"
 anyhow = "1"
 cpal = "0.18.2"
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "json"] }
+sha2.workspace = true
+tokio = { version = "1", features = ["rt", "time", "net"] }
 qrcode = { version = "0.14", default-features = false }
 
 [dev-dependencies]
