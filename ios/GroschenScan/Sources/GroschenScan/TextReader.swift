@@ -77,15 +77,7 @@ public enum TextReader {
         // numbers and names of shops are no words; correcting them only does harm
         request.usesLanguageCorrection = false
         let size = CGSize(width: image.width, height: image.height)
-        var found = try? await ImageRequestHandler(image).perform(request)
-        if found == nil {
-            // in the background the graphics processor is not to be had
-            for (stage, devices) in request.supportedComputeStageDevices {
-                if let cpu = devices.first(where: { if case .cpu = $0 { true } else { false } }) { request.setComputeDevice(cpu, for: stage) }
-            }
-            found = try? await ImageRequestHandler(image).perform(request)
-        }
-        return found?.compactMap { o in
+        return (try? await ImageRequestHandler(image).perform(request))?.compactMap { o in
             o.topCandidates(1).first.map { Piece(text: $0.string, box: o.boundingBox.toImageCoordinates(size, origin: .upperLeft)) }
         }
     }

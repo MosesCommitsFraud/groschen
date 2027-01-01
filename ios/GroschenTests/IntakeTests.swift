@@ -11,8 +11,18 @@ import UniformTypeIdentifiers
 
 private let samples = URL(filePath: #filePath).appending(path: "../../../crates/samples/files").standardized
 
+/// On the virtual Macs of the CI nothing is recognised, and trying takes minutes.
+private struct RecognitionWhereItWorks: SuiteTrait, TestTrait, TestScoping {
+    var isRecursive: Bool { true }
+
+    func provideScope(for test: Test, testCase: Test.Case?, performing function: @Sendable () async throws -> Void) async throws {
+        if Reading.isPossible { return try await function() }
+        try await Intake.$reader.withValue({ _ in ReadPage() }) { try await function() }
+    }
+}
+
 /// Everything that is shared or picked goes through the inbox into the core.
-@Suite(.serialized) struct IntakeTests {
+@Suite(.serialized, RecognitionWhereItWorks()) struct IntakeTests {
     private let store: Store
     private let folder = URL.temporaryDirectory.appending(path: "Test-\(UUID().uuidString)")
 
