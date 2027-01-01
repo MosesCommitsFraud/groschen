@@ -114,6 +114,23 @@ private let samples = URL(filePath: #filePath).appending(path: "../../../crates/
         #expect(store.core.receipt(id: entry.id)?.files.count == 1 && store.inbox.waiting().isEmpty)
     }
 
+    /// The iPhone cannot look at it, with the app open: better without text than not at all.
+    @Test func withoutRecognitionItIsSentAllTheSame() async throws {
+        let entry = try hand(in: [("beleg.jpg", sample("taxi")), ("scan.pdf", Data(contentsOf: samples.appending(path: "scan.pdf")))])
+        let broken: @Sendable (CGImage) async -> ReadPage = { _ in
+            var page = ReadPage()
+            page.hasFailed = true
+            return page
+        }
+        await Intake.$reader.withValue(broken) { await store.importer.run(store) }
+        #expect(store.core.receipt(id: entry.id)?.files.count == 2 && store.inbox.waiting().isEmpty && store.failure == nil)
+
+        try sample("taxi").write(to: folder.appending(path: "a.jpg"))
+        await #expect(throws: Intake.Later.self) {
+            try await Intake.$reader.withValue(broken) { try await Intake.prepare(.init(name: "a.jpg", path: "a.jpg"), in: folder, mayWait: true) }
+        }
+    }
+
     @Test func whatIsHeldBackIsNotTakenIn() async throws {
         let entry = try hand(in: [("beleg.jpg", sample("taxi"))])
         store.importer.hold([entry])

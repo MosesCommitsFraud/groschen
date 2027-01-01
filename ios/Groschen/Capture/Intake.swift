@@ -21,6 +21,9 @@ nonisolated enum Intake {
     /// Text and codes were not recognised because the app is in the background; once it is open, they are.
     struct Later: Error {}
 
+    /// Another one in tests.
+    @TaskLocal static var reader: @Sendable (CGImage) async -> ReadPage = { await TextReader.read($0) }
+
     /// More pages than that belong to no receipt; the original has them all.
     private static let maxPages = 40
 
@@ -63,7 +66,7 @@ nonisolated enum Intake {
             pages.append(to)
             // what the PDF says itself is exact; only scans have to be read
             let own = page.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            let read = await TextReader.read(image)
+            let read = await reader(image)
             codes.formUnion(read.codes)
             // a scan may carry a line of text of its own, a stamp for example: that is not all there is
             let isScan = own.count <= 20 || own.count * 2 < read.text.count
@@ -94,7 +97,7 @@ nonisolated enum Intake {
         var texts: [String] = [], codes: Set<String> = []
         for url in pages {
             guard let s = CGImageSourceCreateWithURL(url as CFURL, nil), let image = CGImageSourceCreateImageAtIndex(s, 0, nil) else { continue }
-            let read = await TextReader.read(image)
+            let read = await reader(image)
             if read.hasFailed, mayWait { throw Later() }
             texts.append(read.text)
             codes.formUnion(read.codes)

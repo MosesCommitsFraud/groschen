@@ -45,6 +45,7 @@ jobs:
         working-directory: ios/GroschenScan
         run: swift test --scratch-path ../build/scan
       - name: Test in the simulator
+        timeout-minutes: 20
         working-directory: ios
         run: |
           device=$(xcrun simctl list devices available | grep -m1 -oE "iPhone [^(]+\([0-9A-F-]{36}\)" | grep -oE "[0-9A-F-]{36}")
