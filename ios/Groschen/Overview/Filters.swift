@@ -129,7 +129,7 @@ private struct FilterChip<Value: Hashable>: View {
             }
         } label: {
             Text(chosen ?? title)
-                .font(.subheadline.weight(.semibold))
+                .font(.text(.subheadline, .semibold))
                 .foregroundStyle(chosen == nil ? Color.ink : .onAction)
                 .padding(.horizontal, 14)
                 .frame(minHeight: 36)

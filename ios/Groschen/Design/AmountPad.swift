@@ -198,7 +198,7 @@ private struct KeyLabel: View {
             case .erase: Glyph.erase.image.accessibilityLabel("Löschen")
             }
         }
-        .font(.figure(30, relativeTo: .title, weight: .semibold))
+        .font(.figure(30, relativeTo: .title))
         .frame(maxWidth: .infinity, minHeight: height)
         .contentShape(.rect)
     }

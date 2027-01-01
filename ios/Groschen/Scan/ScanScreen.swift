@@ -93,7 +93,7 @@ private struct ScanTopBar: View {
                 scanner.isAutomatic.toggle()
             } label: {
                 Text(scanner.isAutomatic ? "Automatisch" : "Manuell")
-                    .font(.subheadline.weight(.medium))
+                    .font(.text(.subheadline, .medium))
                     .contentTransition(.interpolate)
                     .padding(.horizontal, 16)
                     .frame(height: 44)
@@ -123,7 +123,7 @@ struct GlassIcon: View {
     var body: some View {
         Button(title, glyph: glyph) { action() }
             .labelStyle(.iconOnly)
-            .font(.body.weight(.medium))
+            .font(.text(.body, .medium))
             .foregroundStyle(isOn ? AnyShapeStyle(.onAction) : AnyShapeStyle(.primary))
             .frame(width: size, height: size)
             .contentShape(.circle)
@@ -291,7 +291,7 @@ private struct HintView: View {
         ZStack {
             if let text {
                 Text(text)
-                    .font(.subheadline.weight(.medium))
+                    .font(.text(.subheadline, .medium))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.white)
                     .padding(.horizontal, 18)
@@ -375,7 +375,7 @@ private struct LibraryButton: View {
     var body: some View {
         PhotosPicker(selection: $picked, maxSelectionCount: 20, selectionBehavior: .ordered, matching: .images) {
             Glyph.pictures.image
-                .font(.title3.weight(.medium))
+                .font(.text(.title3, .medium))
                 .frame(width: Metrics.control, height: Metrics.control)
                 .contentShape(.circle)
         }
@@ -419,7 +419,7 @@ private struct PagesButton: View {
             .overlay(alignment: .topTrailing) {
                 if scanner.pages.count > 1 {
                     Text(scanner.pages.count, format: .number)
-                        .font(.caption.weight(.semibold))
+                        .font(.text(.caption, .semibold))
                         .monospacedDigit()
                         .foregroundStyle(.black)
                         .padding(.horizontal, 6)
@@ -444,7 +444,7 @@ struct FinishButton: View {
 
     var body: some View {
         Button(title, action: action)
-            .font(.body.weight(.semibold))
+            .font(.text(.body, .semibold))
             .foregroundStyle(isProminent ? AnyShapeStyle(.onAction) : AnyShapeStyle(.primary))
             .lineLimit(1)
             .fixedSize()

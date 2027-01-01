@@ -28,6 +28,7 @@ struct ShareCard: View {
             }
         }
         .animation(.snappy, value: isShown)
+        .font(.text(.body))
         .onAppear { isShown = true }
     }
 
@@ -79,8 +80,8 @@ private struct SharedFiles: View {
         HStack(spacing: 14) {
             if let first = items.files.first { Thumbnail(url: items.folder.appending(path: first.path)) }
             VStack(alignment: .leading, spacing: 3) {
-                Text(items.files.count == 1 ? "Neuer Beleg" : "Neuer Beleg aus \(items.files.count) Dateien").font(.headline)
-                Text(items.files.map(\.name).joined(separator: ", ")).font(.subheadline).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                Text(items.files.count == 1 ? "Neuer Beleg" : "Neuer Beleg aus \(items.files.count) Dateien").font(.text(.headline, .semibold))
+                Text(items.files.map(\.name).joined(separator: ", ")).font(.text(.subheadline)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             }
         }
     }
@@ -95,7 +96,7 @@ private struct Thumbnail: View {
             if let image {
                 Image(decorative: image, scale: 1).resizable().scaledToFill()
             } else {
-                Glyph.document.image.font(.title2).foregroundStyle(.secondary)
+                Glyph.document.image.font(.text(.title2)).foregroundStyle(.secondary)
             }
         }
         .frame(width: 44, height: 56, alignment: .top)

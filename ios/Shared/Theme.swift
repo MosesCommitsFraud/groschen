@@ -59,26 +59,44 @@ nonisolated enum Metrics {
     static let picture: CGFloat = 8
 }
 
-extension Font {
-    /// Money and titles, with figures that stand still when they change. The one place to put another typeface.
-    static func figure(_ size: CGFloat, relativeTo style: TextStyle = .largeTitle, weight: Weight = .bold) -> Font {
-        .system(size: UIFontMetrics(forTextStyle: style.ui).scaledValue(for: size), weight: weight).monospacedDigit()
+/// Familjen Grotesk. Its figures are all of one width, so they stand still when they change.
+nonisolated extension Font {
+    /// Text that grows with the size set on the phone.
+    static func text(_ style: TextStyle, _ weight: Weight = .regular) -> Font {
+        .custom(face(weight), size: style.size, relativeTo: style)
     }
 
-    /// The same in a line of text.
-    static func figure(_ style: TextStyle, weight: Weight = .semibold) -> Font {
-        .system(style, weight: weight).monospacedDigit()
+    /// Money and titles in a line of text.
+    static func figure(_ style: TextStyle, weight: Weight = .semibold) -> Font { text(style, weight) }
+
+    /// Large money.
+    static func figure(_ size: CGFloat, relativeTo style: TextStyle = .largeTitle) -> Font {
+        .custom(face(.semibold), size: size, relativeTo: style)
+    }
+
+    static func face(_ weight: Weight) -> String {
+        switch weight {
+        case .semibold, .bold: "FamiljenGroteskRoman-SemiBold"
+        case .medium: "FamiljenGroteskRoman-Medium"
+        default: "FamiljenGroteskRoman-Regular"
+        }
     }
 }
 
-private extension Font.TextStyle {
-    var ui: UIFont.TextStyle {
+nonisolated private extension Font.TextStyle {
+    /// As iOS sets them, before they grow.
+    var size: CGFloat {
         switch self {
-        case .largeTitle: .largeTitle
-        case .title: .title1
-        case .title2: .title2
-        case .title3: .title3
-        default: .body
+        case .largeTitle: 34
+        case .title: 28
+        case .title2: 22
+        case .title3: 20
+        case .callout: 16
+        case .subheadline: 15
+        case .footnote: 13
+        case .caption: 12
+        case .caption2: 11
+        default: 17
         }
     }
 }

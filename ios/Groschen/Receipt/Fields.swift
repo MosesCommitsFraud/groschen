@@ -34,7 +34,7 @@ struct ChoiceStep: View {
                         let isOn = item.id == current
                         Button { if isOn || choose(item.id) { dismiss() } } label: {
                             HStack(spacing: 14) {
-                                if let glyph = glyph(item.id) { glyph.image.font(.title3).frame(width: 28) }
+                                if let glyph = glyph(item.id) { glyph.image.font(.text(.title3)).frame(width: 28) }
                                 Text(item.name).fontWeight(.semibold).multilineTextAlignment(.leading)
                                 Spacer(minLength: 0)
                                 if isOn { Glyph.check.image }
@@ -72,7 +72,7 @@ struct CategoryGrid: View {
                             .scaleEffect(isOn ? 1.08 : 1)
                             .animation(.spring(duration: 0.25, bounce: 0.4), value: isOn)
                         Text(item.name)
-                            .font(.footnote.weight(isOn ? .semibold : .medium))
+                            .font(.text(.footnote, isOn ? .semibold : .medium))
                             .foregroundStyle(.ink)
                             .lineLimit(2)
                             .minimumScaleFactor(0.75)

@@ -138,7 +138,7 @@ struct Hint: View {
 
     var body: some View {
         Label(text, glyph: isWarning ? .attention : .done)
-            .font(.subheadline)
+            .font(.text(.subheadline))
             .foregroundStyle(.muted)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Metrics.margin - Metrics.edge)
@@ -154,7 +154,7 @@ struct Answered: View {
             Text(question).foregroundStyle(.muted)
             Text(answer).foregroundStyle(.ink)
         }
-        .font(.subheadline)
+        .font(.text(.subheadline))
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Metrics.margin - Metrics.edge)
         .accessibilityElement(children: .combine)

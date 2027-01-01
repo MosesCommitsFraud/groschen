@@ -22,7 +22,7 @@ struct SettingsScreen: View {
                 SectionHead(text: "Geräte")
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(devices ?? [], id: \.id) { device in DeviceRow(device: device) { remove(device) } }
-                    if let problem { Text(problem).font(.subheadline).foregroundStyle(.muted).padding(.horizontal, Metrics.margin - Metrics.edge).padding(.vertical, 12) }
+                    if let problem { Text(problem).font(.text(.subheadline)).foregroundStyle(.muted).padding(.horizontal, Metrics.margin - Metrics.edge).padding(.vertical, 12) }
                     ActionRow(title: "Weiteres Gerät verbinden", glyph: .plus) { connects = true }
                 }
 
@@ -46,7 +46,7 @@ struct SettingsScreen: View {
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .font(.footnote)
+                .font(.text(.footnote))
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity)
                 .padding(.top, 16)
@@ -119,7 +119,7 @@ private struct DeviceRow: View {
             (device.isPhone ? Glyph.phoneDevice : .desktop).image.frame(width: column).foregroundStyle(.secondary).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(device.name)
-                Text(device.this ? "Dieses Gerät" : "Zuletzt \(formatDay(seconds: device.seen))").font(.subheadline).foregroundStyle(.secondary)
+                Text(device.this ? "Dieses Gerät" : "Zuletzt \(formatDay(seconds: device.seen))").font(.text(.subheadline)).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if !device.this {

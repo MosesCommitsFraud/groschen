@@ -340,7 +340,7 @@ private struct DonePage: View {
                     .padding(.bottom, 28)
                 Text(done.amount).font(.figure(66)).tracking(-2).lineLimit(1).minimumScaleFactor(0.5)
                 Text(done.lacksGuests ? "Eingetragen. Wer dabei war, kannst du später ergänzen." : "Eingetragen")
-                    .font(.title3.weight(.medium))
+                    .font(.text(.title3, .medium))
                     .multilineTextAlignment(.center)
                     .padding(.top, 4)
             }

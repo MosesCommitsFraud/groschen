@@ -28,7 +28,7 @@ struct ToastView: View {
                         .tint(.actionText)
                     }
                 }
-                .font(.subheadline)
+                .font(.text(.subheadline))
                 .padding(.horizontal, 20)
                 .frame(minHeight: 48)
                 .glassEffect(.regular.interactive())

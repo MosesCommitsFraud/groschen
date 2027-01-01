@@ -20,9 +20,9 @@ struct OpenSum: View {
             Text(snapshot.open.isEmpty ? "Groschen" : "\(snapshot.open) offen").privacySensitive()
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 1) {
-                Text(snapshot.open.isEmpty ? "Groschen" : "Noch offen").font(.caption)
-                Text(snapshot.open.isEmpty ? "Beleg scannen" : snapshot.open).font(.title3.weight(.semibold)).monospacedDigit().privacySensitive()
-                if let question { Text(question).font(.caption) }
+                Text(snapshot.open.isEmpty ? "Groschen" : "Noch offen").font(.text(.caption))
+                Text(snapshot.open.isEmpty ? "Beleg scannen" : snapshot.open).font(.text(.title3, .semibold)).monospacedDigit().privacySensitive()
+                if let question { Text(question).font(.text(.caption)) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         default:
@@ -37,7 +37,7 @@ private struct SmallSum: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(snapshot.open.isEmpty ? "Groschen" : "Noch offen").font(.subheadline).foregroundStyle(.muted)
+            Text(snapshot.open.isEmpty ? "Groschen" : "Noch offen").font(.text(.subheadline)).foregroundStyle(.muted)
             if !snapshot.open.isEmpty {
                 Text(snapshot.open)
                     .font(.figure(.title2, weight: .semibold))
@@ -46,7 +46,7 @@ private struct SmallSum: View {
                     .lineLimit(1)
                     .privacySensitive()
             }
-            if let question { Text(question).font(.caption.weight(.medium)).foregroundStyle(Color.actionText) }
+            if let question { Text(question).font(.text(.caption, .medium)).foregroundStyle(Color.actionText) }
             Spacer(minLength: 0)
             HStack(spacing: 10) {
                 QuickButton(label: "Beleg scannen", glyph: .camera, intent: ScanIntent())
@@ -65,7 +65,7 @@ private struct QuickButton<I: AppIntent>: View {
     var body: some View {
         Button(intent: intent) {
             glyph.image
-                .font(.body.weight(.medium))
+                .font(.text(.body, .medium))
                 .foregroundStyle(Color.onAction)
                 .frame(maxWidth: .infinity, minHeight: 42)
                 .background(Color.action, in: .rect(cornerRadius: Metrics.field, style: .continuous))

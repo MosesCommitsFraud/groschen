@@ -59,12 +59,12 @@ private struct TripRowView: View {
             layout {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(trip.title).fontWeight(.semibold).lineLimit(isLarge ? 4 : 2)
-                    Text(trip.period).font(.subheadline).foregroundStyle(.muted)
+                    Text(trip.period).font(.text(.subheadline)).foregroundStyle(.muted)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: isLarge ? .leading : .trailing, spacing: 2) {
                     Text(trip.refund).font(.figure(.body))
-                    if !word.isEmpty { Text(word).font(.subheadline).foregroundStyle(.muted) }
+                    if !word.isEmpty { Text(word).font(.text(.subheadline)).foregroundStyle(.muted) }
                 }
                 .layoutPriority(1)
             }

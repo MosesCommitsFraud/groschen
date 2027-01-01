@@ -85,7 +85,7 @@ private struct Settlement: View {
             }
             if trip.unknown > 0 {
                 Text(trip.unknown == 1 ? "1 Beleg ohne Betrag fehlt darin." : "\(trip.unknown) Belege ohne Betrag fehlen darin.")
-                    .font(.subheadline)
+                    .font(.text(.subheadline))
                     .foregroundStyle(.actionText)
                     .padding(.horizontal, Metrics.margin - Metrics.edge)
                     .padding(.top, 10)

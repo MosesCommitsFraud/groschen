@@ -99,7 +99,7 @@ struct Steps: View {
                         .frame(width: 34, height: 34)
                         .overlay { if isDone { Glyph.check.image.font(.system(size: 16, weight: .bold)).foregroundStyle(.onAction) } }
                     Text(name)
-                        .font(.subheadline.weight(isDone ? .semibold : .regular))
+                        .font(.text(.subheadline, isDone ? .semibold : .regular))
                         .foregroundStyle(isDone ? Color.ink : .muted)
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
@@ -174,7 +174,7 @@ struct TextStep: View {
             VStack(spacing: 14) {
                 TextField(prompt.isEmpty ? title : prompt, text: $draft, axis: .vertical)
                     .accessibilityLabel(title)
-                    .font(.title3.weight(.semibold))
+                    .font(.text(.title3, .semibold))
                     .lineLimit(1...4)
                     .focused($isWriting)
                     .submitLabel(.done)

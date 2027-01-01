@@ -19,10 +19,10 @@ struct DictationBar: View {
                         Button("Noch einmal") { Task { await dictation.stop() } }.buttonStyle(.word)
                     }
                 }
-                .font(.subheadline)
+                .font(.text(.subheadline))
             }
             TextField(prompt, text: $dictation.text, axis: .vertical)
-                .font(.body)
+                .font(.text(.body))
                 .lineLimit(1...8)
                 .focused($typing)
                 .disabled(dictation.phase != .editing)
@@ -31,7 +31,7 @@ struct DictationBar: View {
             HStack(spacing: 14) {
                 Button("Verwerfen", glyph: .close) { dictation.close() }
                     .labelStyle(.iconOnly)
-                    .font(.body.weight(.medium))
+                    .font(.text(.body, .medium))
                     .foregroundStyle(.secondary)
                     .frame(width: 44, height: 44)
                     .contentShape(.circle)
@@ -39,7 +39,7 @@ struct DictationBar: View {
                 if dictation.phase != .editing {
                     LevelBars(levels: dictation.levels, isOn: dictation.phase == .recording)
                     Text(Duration.seconds(dictation.seconds), format: .time(pattern: .minuteSecond))
-                        .font(.footnote.weight(.medium))
+                        .font(.text(.footnote, .medium))
                         .monospacedDigit()
                         .fixedSize()
                         .foregroundStyle(.secondary)
@@ -116,7 +116,7 @@ private struct DictationEnd: View {
             if isEditing { finish() } else { Task { await dictation.stop() } }
         }
         .labelStyle(.iconOnly)
-        .font(.body.weight(.semibold))
+        .font(.text(.body, .semibold))
         .foregroundStyle(.onAction)
         .contentTransition(.symbolEffect(.replace))
         .dynamicTypeSize(...DynamicTypeSize.xxLarge) // the circle does not grow with it

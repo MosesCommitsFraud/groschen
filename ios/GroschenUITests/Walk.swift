@@ -64,11 +64,11 @@ class Walk: XCTestCase {
     /// Scrolls until it can be touched.
     @discardableResult
     func reach(_ e: XCUIElement, file: StaticString = #filePath, line: UInt = #line) -> Bool {
-        for _ in 0..<14 {
-            if isFree(e) { return true }
+        for round in 0..<14 {
+            if isFree(e, scrolled: round > 0) { return true }
             // a sheet may still be on its way
             RunLoop.current.run(until: .now.addingTimeInterval(0.6))
-            if isFree(e) { return true }
+            if isFree(e, scrolled: round > 0) { return true }
             let isAbove = e.exists && e.frame.midY < app.frame.midY
             // above the keyboard, if there is one
             let low = app.keyboards.firstMatch.exists ? 0.5 : 0.7
@@ -79,10 +79,11 @@ class Walk: XCTestCase {
         return false
     }
 
-    /// Can be touched, and does not lie under the bar on top: that one takes the finger, though
-    /// what is below it still counts as hittable.
-    private func isFree(_ e: XCUIElement) -> Bool {
+    /// Can be touched, and was not scrolled under the bar on top: that one takes the finger, though
+    /// what is below it still counts as hittable. Menus and alerts lie above the bar.
+    private func isFree(_ e: XCUIElement, scrolled: Bool) -> Bool {
         guard e.exists, e.isHittable else { return false }
+        guard scrolled else { return true }
         let bar = app.navigationBars.firstMatch
         guard bar.exists, e.frame.midY < bar.frame.maxY else { return true }
         return app.navigationBars.buttons.matching(NSPredicate(format: "label == %@", e.label)).firstMatch.exists

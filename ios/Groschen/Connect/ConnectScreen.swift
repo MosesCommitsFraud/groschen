@@ -135,7 +135,7 @@ private struct JoinSheet: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if code.isCompany {
                         TextField("Vor- und Nachname", text: $name)
-                            .font(.title3.weight(.medium))
+                            .font(.text(.title3, .medium))
                             .textContentType(.name)
                             .submitLabel(.join)
                             .focused($isNaming)
@@ -148,7 +148,7 @@ private struct JoinSheet: View {
                             .padding(.top, 8)
                     }
                     if let problem {
-                        Text(problem).font(.subheadline).foregroundStyle(.actionText).padding(.top, 12)
+                        Text(problem).font(.text(.subheadline)).foregroundStyle(.actionText).padding(.top, 12)
                     }
                     Spacer(minLength: 16)
                     WideButton(title: "Verbinden", isMain: true, isBusy: isBusy, action: begin)
@@ -216,7 +216,7 @@ struct WaitingScreen: View {
                         if store.home.online { ProgressView() }
                         Text(store.home.online ? "Wartet auf Freigabe" : "Keine Verbindung").foregroundStyle(store.home.online ? AnyShapeStyle(.secondary) : AnyShapeStyle(.action))
                     }
-                    .font(.subheadline)
+                    .font(.text(.subheadline))
                     .padding(.top, 14)
                 }
                 Spacer()

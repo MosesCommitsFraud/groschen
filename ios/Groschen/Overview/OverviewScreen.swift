@@ -127,7 +127,7 @@ private struct ImportRow: View {
             ProgressView()
             Text(count == 1 ? "Beleg wird übernommen" : "\(count) Belege werden übernommen").foregroundStyle(.secondary)
         }
-        .font(.subheadline)
+        .font(.text(.subheadline))
         .accessibilityElement(children: .combine)
         .listRowInsets(EdgeInsets(top: 14, leading: Metrics.margin, bottom: 2, trailing: Metrics.margin))
     }
@@ -148,7 +148,7 @@ private struct FailureRow: View {
             Button("Verstanden") { store.core.dismiss(failure: failure.id) }
                 .buttonStyle(.word)
         }
-        .font(.subheadline)
+        .font(.text(.subheadline))
         .padding(14)
         .background(Color.soft, in: .rect(cornerRadius: Metrics.key, style: .continuous))
         .listRowInsets(EdgeInsets(top: 8, leading: Metrics.edge, bottom: 4, trailing: Metrics.edge))
@@ -176,7 +176,7 @@ private struct TodoCard: View {
             Coin(glyph: .category(row.category), state: .needed)
             VStack(alignment: .leading, spacing: 1) {
                 Text(text).fontWeight(.semibold).lineLimit(isLarge ? 6 : 3)
-                if text != row.title { Text(row.title).font(.subheadline).foregroundStyle(.muted).lineLimit(isLarge ? 3 : 1) }
+                if text != row.title { Text(row.title).font(.text(.subheadline)).foregroundStyle(.muted).lineLimit(isLarge ? 3 : 1) }
             }
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -212,7 +212,7 @@ private struct ReceiptRows: View {
     var body: some View {
         Beside {
             Text(name).font(.figure(.title2)).foregroundStyle(.ink).frame(maxWidth: .infinity, alignment: .leading)
-            Text("\(rows.count)").font(.title3).foregroundStyle(.muted).monospacedDigit()
+            Text("\(rows.count)").font(.text(.title3)).foregroundStyle(.muted).monospacedDigit()
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
@@ -250,7 +250,7 @@ struct ReceiptRowView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(row.title).fontWeight(.semibold).lineLimit(isLarge ? 4 : 1)
                     Text([row.day, row.merchant].filter { !$0.isEmpty }.joined(separator: "  "))
-                        .font(.subheadline)
+                        .font(.text(.subheadline))
                         .foregroundStyle(.muted)
                         .lineLimit(isLarge ? 2 : 1)
                 }
@@ -258,9 +258,9 @@ struct ReceiptRowView: View {
                 VStack(alignment: isLarge ? .leading : .trailing, spacing: 2) {
                     if !row.amount.isEmpty { Text(row.euro.isEmpty ? row.amount : row.euro).font(.figure(.body)) }
                     if !word.isEmpty {
-                        Text(word).font(.subheadline).foregroundStyle(.muted)
+                        Text(word).font(.text(.subheadline)).foregroundStyle(.muted)
                     } else if !row.euro.isEmpty {
-                        Text(row.amount).font(.subheadline).foregroundStyle(.muted).monospacedDigit()
+                        Text(row.amount).font(.text(.subheadline)).foregroundStyle(.muted).monospacedDigit()
                     }
                 }
                 .layoutPriority(1)

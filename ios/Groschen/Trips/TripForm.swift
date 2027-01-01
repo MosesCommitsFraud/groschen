@@ -238,17 +238,17 @@ private struct DayLabel: View {
         Beside {
             VStack(alignment: .leading, spacing: 3) {
                 Text(day.label).fontWeight(.semibold)
-                Text([day.class, day.place].filter { !$0.isEmpty }.joined(separator: ", ")).font(.subheadline).foregroundStyle(.secondary)
-                if !provided.isEmpty { Text(provided).font(.subheadline).foregroundStyle(.secondary) }
-                if !day.night.isEmpty { Text("Nacht ohne Beleg \(day.night)").font(.subheadline).foregroundStyle(.secondary) }
-                if !day.note.isEmpty { Text(day.note).font(.subheadline).foregroundStyle(.actionText) }
+                Text([day.class, day.place].filter { !$0.isEmpty }.joined(separator: ", ")).font(.text(.subheadline)).foregroundStyle(.secondary)
+                if !provided.isEmpty { Text(provided).font(.text(.subheadline)).foregroundStyle(.secondary) }
+                if !day.night.isEmpty { Text("Nacht ohne Beleg \(day.night)").font(.text(.subheadline)).foregroundStyle(.secondary) }
+                if !day.note.isEmpty { Text(day.note).font(.text(.subheadline)).foregroundStyle(.actionText) }
             }
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 Text(day.total).font(.figure(.body))
                 if isEditable {
-                    Glyph.choose.image.font(.caption2.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+                    Glyph.choose.image.font(.text(.caption2, .semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
                 }
             }
         }

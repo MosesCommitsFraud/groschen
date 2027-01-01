@@ -152,7 +152,7 @@ private struct HistorySheet: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("\(line.what): \(line.new.isEmpty ? "entfernt" : line.new)")
                     Text([line.who, Date(timeIntervalSince1970: TimeInterval(line.at)).formatted(.dateTime.day().month().hour().minute())].joined(separator: ", "))
-                        .font(.subheadline)
+                        .font(.text(.subheadline))
                         .foregroundStyle(.secondary)
                 }
                 .listRowBackground(Color.clear)

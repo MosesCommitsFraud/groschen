@@ -10,12 +10,15 @@ struct GroschenApp: App {
         _session = State(initialValue: session)
         Background.register(session)
         UNUserNotificationCenter.current().delegate = Questions.shared
+        // the bars are not SwiftUI's
+        if let font = UIFont(name: Font.face(.semibold), size: 17) { UINavigationBar.appearance().titleTextAttributes = [.font: font] }
     }
 
     var body: some Scene {
         WindowGroup {
             StartView()
                 .environment(session)
+                .font(.text(.body))
                 .onOpenURL { if $0.scheme == "groschen" { session.link = $0.absoluteString } }
         }
     }

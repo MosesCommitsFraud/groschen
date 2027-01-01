@@ -44,7 +44,7 @@ struct TaxEditor: View {
                                 } label: {
                                     HStack(spacing: 6) {
                                         Text(Self.label(line.rate)).fontWeight(.semibold)
-                                        Glyph.choose.image.font(.footnote).foregroundStyle(.muted).accessibilityHidden(true)
+                                        Glyph.choose.image.font(.text(.footnote)).foregroundStyle(.muted).accessibilityHidden(true)
                                     }
                                     .frame(minHeight: 44)
                                 }
@@ -60,7 +60,7 @@ struct TaxEditor: View {
                                 .accessibilityValue(line.gross)
                             }
                             if let entry = entry(line) {
-                                Text("Netto \(entry.net), Steuer \(entry.tax)").font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+                                Text("Netto \(entry.net), Steuer \(entry.tax)").font(.text(.subheadline)).foregroundStyle(.secondary).monospacedDigit()
                             }
                         }
                         .padding(.horizontal, 14)
