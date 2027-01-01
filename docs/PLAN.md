@@ -228,7 +228,7 @@ TestFlight and App Store, paid services, changes to other projects, rewriting th
 ### Checking
 
 - Windows is built and tested through GitHub Actions. Every pull request to the desktop app stores screenshots, which are looked at before merging.
-- iPhone: The CI builds the app and runs its tests in the simulator. Operating it with a finger runs on your own Mac: `ios/walk.py "iPhone 18 Pro" <folder>`, dark with `--dark`. Run it after every change to the interface and look at the pictures. On GitHub's machines (`iphone-bedienung.yml`) it never got through, they are too small for it.
+- iPhone: The CI builds the app and runs its tests in the simulator. Operating it with a finger runs on your own Mac: `ios/walk.py "iPhone 18 Pro" <folder>`, dark with `--dark`. Run it after every change to the interface and look at the pictures. On GitHub's machines (`iphone-walk.yml`) it never got through, they are too small for it.
 - `crates/whole` checks the whole path: capture a receipt without a network, read, check, export, reimburse.
 - What the CI cannot show (Windows Hello, dragging from Outlook, microphone) goes as a short list into `docs/WINDOWS-TEST.md` and `docs/WINDOWS-TEST.de.md`.
 - Testing uses generated receipts and a mock AI. The machine used for development cannot reach the real AI, and it is not supposed to: only the server has access to the AI. It gets that access in the settings of the plugin, the devices are paired with the code from the admin page. So a real AI is only tested after installation; the tool `groschen_status` says whether it answers.
