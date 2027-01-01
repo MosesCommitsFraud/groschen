@@ -84,7 +84,7 @@ struct FilterBar: View {
     @Environment(Store.self) private var store
     @Bindable var filters: Filters
 
-    private static let states: [(Status, String)] = [(.open, "Offen"), (.question, "Rückfrage"), (.checked, "Geprüft"), (.refunded, "Erstattet")]
+    private static let states: [(Status, String)] = [(.open, "Offen"), (.question, "Rückfrage"), (.checked, "Geprüft"), (.refunded, "Erstattet"), (.rejected, "Abgelehnt")]
 
     var body: some View {
         let choices = store.choices

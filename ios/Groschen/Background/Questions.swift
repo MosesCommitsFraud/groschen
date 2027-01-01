@@ -2,10 +2,11 @@ import GroschenCore
 import UIKit
 import UserNotifications
 
-/// Says when an admin has a question. The iPhone itself notices it; nothing goes through a push service.
+/// Says when an admin has a question or has decided something. The iPhone itself notices it; nothing goes through a push service.
 final class Questions: NSObject, UNUserNotificationCenterDelegate {
     static let shared = Questions()
     private static let key = "toldQuestions"
+    private static let newsKey = "toldNews"
     /// A page that a notification leads to, until the app shows it.
     var open: ((Route) -> Void)? {
         didSet {
@@ -22,6 +23,8 @@ final class Questions: NSObject, UNUserNotificationCenterDelegate {
         let key: String
         let title: String
         let text: String
+        /// Instead of title and text while the app is locked: says nothing about what it was.
+        var short = "Rückfrage"
         /// Asked again in other words, it is a new question.
         var mark: String { "\(key) \(text)" }
     }
@@ -35,7 +38,12 @@ final class Questions: NSObject, UNUserNotificationCenterDelegate {
     static func route(_ key: String) -> Route? {
         let parts = key.split(separator: "/").map(String.init)
         guard parts.count == 2 else { return nil }
-        return parts[0] == "reise" ? .trip(parts[1]) : .receipt(parts[1])
+        switch parts[0] {
+        case "beleg": return .receipt(parts[1])
+        case "reise": return .trip(parts[1])
+        // several at once: the app opens where it was
+        default: return nil
+        }
     }
 
     /// Asked for when it makes sense: as soon as the first receipt is on its way to somebody who may have a question.
@@ -48,19 +56,30 @@ final class Questions: NSObject, UNUserNotificationCenterDelegate {
     /// Each question once, and not while the person is looking at the app.
     func tell(_ store: Store) {
         guard !store.home.demo else { return }
-        let receipts = store.home.questions.compactMap { id in store.receipt(id).map { Question(key: "beleg/\(id)", title: $0.title, text: $0.question) } }
-        let trips = store.trips.filter { $0.status == .question }.compactMap { row in store.trip(row.id).map { Question(key: "reise/\(row.id)", title: row.title, text: $0.question) } }
+        let receipts = store.home.questions.compactMap { id in store.receipt(id).map { Question(key: "beleg/\(id)", title: "Rückfrage zu \($0.title)", text: $0.question) } }
+        let trips = store.trips.filter { $0.status == .question }.compactMap { row in store.trip(row.id).map { Question(key: "reise/\(row.id)", title: "Rückfrage zu \(row.title)", text: $0.question) } }
         let all = receipts + trips
         let told = Set(UserDefaults.standard.stringArray(forKey: Self.key) ?? [])
-        let (new, over) = Self.compare(all, told: told)
+        var (new, over) = Self.compare(all, told: told)
         if !new.isEmpty || !over.isEmpty { UserDefaults.standard.set(all.map(\.mark), forKey: Self.key) }
+        if store.home.standing != .ready {
+            UserDefaults.standard.removeObject(forKey: Self.newsKey)
+        } else if let news = store.home.news?.map({ Question(key: $0.key, title: $0.title, text: $0.text, short: $0.short) }) {
+            // what was decided before this iPhone was connected is old news
+            if let told = UserDefaults.standard.stringArray(forKey: Self.newsKey) {
+                let change = Self.compare(news, told: Set(told))
+                new += change.new
+                over += change.over
+            }
+            UserDefaults.standard.set(news.map(\.mark), forKey: Self.newsKey)
+        }
         let center = UNUserNotificationCenter.current()
         center.setBadgeCount(all.count)
         center.removeDeliveredNotifications(withIdentifiers: over)
         guard UIApplication.shared.applicationState != .active else { return }
         for question in new {
             let content = UNMutableNotificationContent()
-            content.title = UserDefaults.standard.bool(forKey: AppLock.key) ? "Rückfrage" : "Rückfrage zu \(question.title)"
+            content.title = UserDefaults.standard.bool(forKey: AppLock.key) ? question.short : question.title
             content.body = UserDefaults.standard.bool(forKey: AppLock.key) ? "" : question.text
             content.sound = .default
             center.add(UNNotificationRequest(identifier: question.key, content: content, trigger: nil))

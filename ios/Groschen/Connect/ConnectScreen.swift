@@ -143,7 +143,7 @@ private struct JoinSheet: View {
                             .padding(16)
                             .background(Color.tile, in: .rect(cornerRadius: Metrics.field, style: .continuous))
                     } else {
-                        Text("Danach siehst du hier dieselben Ausgaben wie auf deinem anderen Gerät.")
+                        Text("Danach siehst du hier deine Ausgaben.")
                             .foregroundStyle(.secondary)
                             .padding(.top, 8)
                     }
@@ -212,6 +212,14 @@ struct WaitingScreen: View {
                 Text(isBlocked ? "Dein Zugang ist gesperrt. Frag deinen Admin." : "Dein Admin muss dich noch freigeben. Danach geht es hier von selbst weiter.")
                     .foregroundStyle(.secondary)
                 if !isBlocked {
+                    if !store.home.checkNumber.isEmpty {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(store.home.checkNumber).font(.figure(40)).monospacedDigit()
+                            Text("An dieser Nummer erkennt der Admin dein iPhone.").foregroundStyle(.secondary)
+                        }
+                        .padding(.top, 20)
+                        .accessibilityElement(children: .combine)
+                    }
                     HStack(spacing: 10) {
                         if store.home.online { ProgressView() }
                         Text(store.home.online ? "Wartet auf Freigabe" : "Keine Verbindung").foregroundStyle(store.home.online ? AnyShapeStyle(.secondary) : AnyShapeStyle(.action))

@@ -79,10 +79,12 @@ struct HeadAmount: View {
 /// How far something has come: entered, checked, refunded.
 struct Steps: View {
     let state: CoinState
+    /// The day of the payout, once there was one.
+    var paid = ""
 
     private var count: Int {
         switch state {
-        case .reading: 0
+        case .reading, .rejected: 0
         case .open, .needed: 1
         case .checked: 2
         case .refunded: 3
@@ -103,6 +105,9 @@ struct Steps: View {
                         .foregroundStyle(isDone ? Color.ink : .muted)
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
+                        .overlay(alignment: .bottom) {
+                            if i == 2, !paid.isEmpty { Text(paid).font(.text(.footnote)).foregroundStyle(.muted).fixedSize().offset(y: 18) }
+                        }
                 }
                 .frame(maxWidth: .infinity)
                 .background {
@@ -118,7 +123,8 @@ struct Steps: View {
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Stand")
-        .accessibilityValue(state.word)
+        .accessibilityValue(paid.isEmpty ? state.word : "\(state.word) am \(paid)")
+        .padding(.bottom, paid.isEmpty ? 0 : 18)
     }
 }
 

@@ -2,7 +2,7 @@
 
 [English](PLAN.md)
 
-Stand: 01.01.2027. Alle Meilensteine sind gebaut, Server und Windows-Installer veröffentlicht. Getestet ist alles nur mit erfundenen Belegen und nachgebauter KI, auf keinem echten iPhone und keinem Windows-PC mit Bildschirm. Was dafür noch fehlt, steht unter [Offen](#offen). Dieses Dokument gilt für alles, was gebaut wird, und wird bei jeder Änderung nachgezogen. Kurzfassung der Arbeitsregeln: [`CLAUDE.md`](../CLAUDE.md).
+Stand: 02.01.2027. Alle Meilensteine sind gebaut, Server und Windows-Installer veröffentlicht. Getestet ist alles nur mit erfundenen Belegen und nachgebauter KI, auf keinem echten iPhone und keinem Windows-PC mit Bildschirm. Was dafür noch fehlt, steht unter [Offen](#offen). Dieses Dokument gilt für alles, was gebaut wird, und wird bei jeder Änderung nachgezogen. Kurzfassung der Arbeitsregeln: [`CLAUDE.md`](../CLAUDE.md).
 
 ## Ziel
 
@@ -33,17 +33,19 @@ Foto machen oder Datei teilen, fertig. Die KI auf dem eigenen Server liest aus, 
 
 Der Schlüssel eines Geräts liegt im Schlüsselspeicher des Systems.
 
-1. Neue Person gibt Firmencode und Namen ein.
-2. Ein Admin bestätigt sie einmal, in der Desktop-App oder auf der Verwaltungsseite. Vorher sieht und sendet das Gerät nichts.
+1. **Einladung**, der Normalfall: Ein Admin gibt in der Desktop-App einen Namen ein und bekommt einen Code nur für diese Person, als QR-Code und als Text. Er gilt einmal und sieben Tage lang. Wer ihn benutzt, ist sofort dabei. Ein neuer Code für dieselbe Person macht den alten wertlos.
+2. **Firmencode**, für viele auf einmal: Wer ihn hat, gibt seinen Namen ein und wartet, bis ein Admin ihn hereinlässt. Vorher sieht und sendet das Gerät nichts. Beide Bildschirme zeigen dieselben sechs Ziffern, berechnet aus den Schlüsseln von Server und Gerät: Stimmen sie überein, ist es dieses Gerät und niemand Fremdes mit geliehenem Namen.
 3. Weitere eigene Geräte koppelt die Person mit einem QR-Code von einem bestätigten Gerät.
-4. Gerät verloren: Admin sperrt es und ordnet das neue derselben Person zu.
+4. Gerät verloren: Admin sperrt es und lädt dieselbe Person neu ein. Wird eine Person gesperrt, enden auch ihre offenen Codes.
+
+Beide Codes sind zufällig und lang, und sie nennen den Server und seinen Schlüssel. Ohne Code kommt niemand bis zur Anmeldung, deshalb braucht es weder E-Mail-Adresse noch Passwort.
 
 | | Mitarbeiter | Admin |
 |---|---|---|
 | Eigene Belege erfassen, ansehen, ändern | ja, ändern bis „geprüft“ | ja |
 | Belege anderer ansehen und herunterladen | nein | ja, nur in der Desktop-App |
-| Prüfen, Rückfrage, Erstatten, Zusammenstellen | nein | ja |
-| Personen bestätigen, Geräte sperren | nein | ja |
+| Prüfen, Rückfrage, Ablehnen, Auszahlen, Zusammenstellen | nein | ja |
+| Personen einladen und bestätigen, Geräte sperren | nein | ja |
 
 Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte vergibt nur die Verwaltungsseite. Der Admin-Bereich fragt zusätzlich nach Windows Hello oder Touch ID, sofern eingerichtet.
 
@@ -51,7 +53,9 @@ Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte ver
 
 **Felder:** was, wer, Anlass, Händler, Datum, Brutto, Netto und Steuer je Satz, Währung, Zahlart, Kategorie, Reise, Kunde oder Projekt, Kostenstelle. Die KI schlägt alles vor, alles ist änderbar. Kategorien und Kostenstellen kommen aus Listen, die der Admin pflegt. Die Kostenstelle ist pro Person vorbelegt.
 
-**Status:** `wird gelesen → offen → geprüft → erstattet`, dazu `Rückfrage` mit Text.
+**Status:** `wird gelesen → offen → geprüft → erstattet`, dazu `Rückfrage` und `abgelehnt`, jeweils mit Text.
+
+**Auszahlen:** Groschen bewegt kein Geld. Der Admin zahlt wie immer und sagt es in Groschen. Eine Auszahlung gehört zu einer Person und enthält geprüfte Belege und Reisen; jeder Beleg und jede Reise merkt sich Auszahlung, Zeit und Betrag. Was mit einer Firmenkarte bezahlt wurde, ist nie dabei. Zurücknehmen lässt sich eine Auszahlung nur als Ganzes. **Ablehnen** braucht einen Grund, und die Person sieht ihn. Abgelehntes zählt in keiner Summe und steht in keiner Zusammenstellung.
 
 - **Bilder:** Das Handy erkennt den Text zusätzlich selbst und schickt ihn mit. So funktioniert es auch mit Modellen, die keine Bilder lesen.
 - **PDFs:** Zuerst der enthaltene Text. Vorschaubilder erzeugt das Gerät, damit der Server klein bleibt.
@@ -70,11 +74,12 @@ Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte ver
 - **Eintragen** wie in einer Bezahl-App: großer Betrag und Ziffern auf voller Farbe. „Weiter“ fragt, wofür und wann, danach kommt die Bestätigung mit der Münze. Von hier geht es auch zu Scannen, Diktat, Datei und Reisen.
 - **Belege:** oben, was noch offen ist, dann eine Karte für alles, was auf die Person wartet, darunter der Rest nach Monat. Suche und Filter erscheinen erst über die Lupe.
 - **Beleg:** Münze, Titel und Betrag in der Mitte. Darunter entweder die eine Sache, die zu tun ist, oder der Stand (eingetragen, geprüft, erstattet). Jeder Wert ist eine Zeile, ein Tipp öffnet den Schritt dafür.
+- **Mitteilungen:** eine Rückfrage, eine Auszahlung („84,20 € ausgezahlt“) und eine Ablehnung mit ihrem Grund. Das iPhone merkt es selbst, es gibt keinen Push-Dienst. Was entschieden wurde, bevor es verbunden war, wird nicht noch einmal gemeldet.
 - **Teilen-Erweiterung:** Bilder, PDFs und XML aus Mail, Dateien und anderen Apps landen direkt in Groschen.
 
 ### Desktop
 
-- Links eine Leiste, die zu den Belegen führt: nach dem, was zu tun ist (Du bist dran, Zu prüfen, Zu erstatten, Erstattet), nach Reise und, für Admins, nach Person. Die Überschriften „Reisen“ und „Personen“ öffnen deren Seiten, Listen und Meine/Alle stehen im Menü unter dem Firmennamen, unten die Einstellungen. Im schmalen Fenster wird daraus ein Menü in der Titelleiste.
+- Links eine Leiste, die zu den Belegen führt: nach dem, was zu tun ist (Du bist dran, Zu prüfen, Auszahlen, Erledigt), nach Reise und, für Admins, nach Person. Die Überschriften „Reisen“ und „Personen“ öffnen deren Seiten, Listen und Meine/Alle stehen im Menü unter dem Firmennamen, unten die Einstellungen. Im schmalen Fenster wird daraus ein Menü in der Titelleiste.
 - Die Belege sind eine Tabelle, sortierbar über die Spaltenköpfe. Ein Beleg öffnet sich als Blatt von rechts mit Bild und Feldern nebeneinander, die Liste bleibt dahinter. Mit der Tastatur bedienbar.
 - „Neuer Beleg“ fragt, woher er kommt: Datei, von Hand oder Diktat.
 - Dateien hineinziehen, auch Anhänge aus Outlook.
@@ -84,7 +89,9 @@ Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte ver
 ### Admin
 
 - Derselbe Aufbau mit allen Personen, kein eigenes Programm.
-- Beleg ansehen, prüfen, rückfragen, Original herunterladen.
+- Beleg ansehen, prüfen, rückfragen, ablehnen, Original herunterladen.
+- **„Auszahlen“:** links alle, die etwas bekommen, mit ihrer Summe, darunter die bisherigen Auszahlungen. Rechts, was darin steckt, jeder Posten lässt sich weglassen, und ein Knopf: „Ausgezahlt“. Ein Hinweis bietet an, es rückgängig zu machen. Was noch ungeprüft ist, steht darunter.
+- **Seite einer Person:** was offen ist, was dieses Jahr ausgezahlt wurde und was auf die Prüfung wartet, die letzten Auszahlungen, Geräte und Zugang.
 - Zusammenstellung auf einen Blick: wer, was, wofür, wie viel. Als PDF mit Summen und Belegen, als ZIP der Originale und als Excel.
 
 ### Gestaltung
@@ -99,7 +106,7 @@ Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte ver
 - Desktop: ruhiges Arbeitsfenster. Leiste und Kopf liegen auf dem Fenstergrund, der Inhalt in einer Fläche mit feinem Rand. Tabellenzeilen mit Haarlinien und dem Zeichen der Kategorie davor, der Stand als kleine Marke in Großbuchstaben. Felder stehen als Zeilen in Karten (Name links, Wert rechts), ein leerer Wert heißt „Leer“, was fehlt oder unsicher ist, hat eine bernsteinfarbene Zeile. Die Hauptaktion steht rechts.
 - Bewegung nur, wo sie etwas erklärt: Das Blatt gleitet herein, die Auswahl in der Leiste wandert mit. Wer im System weniger Bewegung eingestellt hat, sieht keine.
 - iPhone: Der Grund ist neutral, dazu **eine** kräftige Farbe: Minze `#35d98f`, für das Eintragen, den Hauptknopf und alles, was auf die Person wartet. Darauf steht nur Dunkles (`#101213`), nie Weiß. Als Textfarbe auf Weiß `#007e3b`. Schrift ist Familjen Grotesk (OFL), die Dateien liegen für alle Apps in `crates/app/assets/fonts/`. Farben und Schrift stehen nur in `ios/Shared/Theme.swift`.
-- iPhone: Vor jedem Beleg steht eine **Münze** mit der Kategorie. Nur der Rand: wird gelesen. Hell: offen. Minze: du bist dran. Dunkel mit einer zweiten dahinter: geprüft. Drei: erstattet. Das Wort steht daneben, außer bei „Offen“. Eine Sache pro Bildschirm.
+- iPhone: Vor jedem Beleg steht eine **Münze** mit der Kategorie. Nur der Rand: wird gelesen. Hell: offen. Minze: du bist dran. Dunkel mit einer zweiten dahinter: geprüft. Drei: erstattet. Mit einem Kreuz: abgelehnt. Das Wort steht daneben, außer bei „Offen“. Eine Sache pro Bildschirm.
 - iPhone: Glas nur für Bedienelemente, Überschriften ohne Blase, Filter ohne Symbole, kein Logo über der Liste.
 - Diktat schreibt live ins Feld und lässt es danach offen.
 - Nichts, was nach Baukasten oder KI-generiert aussieht: keine Zierverläufe, kein Glanz, keine Illustrationen.
@@ -203,6 +210,23 @@ Der Reihe nach. Jeder endet lauffähig, mit Tests, neuer Version und aktualisier
 - [x] App Store Connect: App angelegt, Store-Seite auf Deutsch und Englisch, Texte in [`APPSTORE.de.md`](APPSTORE.de.md). Nichts hochgeladen oder eingereicht
 
 *Fertig, wenn Installation und Update auf einem frischen Windows durchlaufen.*
+
+### 8. Auszahlen und Einladen
+
+- [x] Je Person auszahlen, zurücknehmen, mit Grund ablehnen
+- [x] Dem iPhone sagen, was ausgezahlt und was abgelehnt wurde
+- [x] Persönliche Einladung, sechs Ziffern zum Vergleichen beim Firmencode
+- [x] Eine Seite je Person mit Geld, Auszahlungen und Geräten
+
+*Fertig, wenn ein Monat vom Beleg bis zur Auszahlung in `crates/whole` durchläuft und nur Admins auszahlen und einladen können.*
+
+### 9. Monatsabschluss
+
+- [ ] Prüfen am Stück: großer Beleg, Eingabetaste für „Geprüft“, dann der nächste, Auffälliges zuerst
+- [ ] Einen Monat abschließen: was noch fehlt, dann PDF und Excel mit einem Klick
+- [ ] Kalender und eigene Kategorien am Desktop wie auf dem iPhone
+
+*Fertig, wenn ein Admin einen Monat allein mit der Tastatur schafft.*
 
 ## Arbeitsweise
 

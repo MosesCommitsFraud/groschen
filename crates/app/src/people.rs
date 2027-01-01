@@ -192,7 +192,7 @@ impl Desk {
         cx.spawn_in(window, async move |this, cx| {
             let code = client.company_code().await;
             this.update_in(cx, |this, w, cx| match code {
-                Ok(c) => this.show_code("Teamcode", "Mit Groschen scannen oder den Code schicken. Wer dazukommt, wartet hier auf die Freigabe.", c, None, w, cx),
+                Ok(c) => this.show_code("Firmencode", "Mit Groschen scannen oder den Code schicken. Wer dazukommt, wartet hier auf die Freigabe.", c, None, w, cx),
                 Err(e) => this.say(e.to_string(), cx),
             })
             .ok();

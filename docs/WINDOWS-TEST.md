@@ -43,6 +43,12 @@ The app is in German. Its labels are quoted here as they appear on screen.
 - [ ] Ctrl+D: Windows asks for the microphone, the level moves, text appears while speaking.
 - [ ] Block the microphone in the Windows settings: the message says what to do.
 
+## People and payouts (admin)
+- [ ] “Personen”, “Einladen”: enter a name, scan the code with an iPhone. It is in at once, without anybody letting it in. The same code does not work a second time.
+- [ ] Sign in on another device with the company code: the six digits under “Personen” are the same as on its screen.
+- [ ] “Auszahlen”: pay one person, then “Rückgängig”. Pay again: the person's iPhone notifies them once the app has been in the background for a while.
+- [ ] Reject a receipt with a reason: the iPhone notifies and shows the reason.
+
 ## All receipts (admin)
 - [ ] “Alle” asks for Windows Hello. Cancelling leaves “Meine” in place.
 - [ ] Without Windows Hello set up, it carries on without asking.

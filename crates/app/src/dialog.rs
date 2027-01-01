@@ -201,7 +201,7 @@ impl Desk {
                     .child(div().text_color(t.muted).child("Der Code gilt nur für diese Person, einmal und sieben Tage lang. Sie ist damit sofort dabei."))
                     .child(
                         foot()
-                            .child(button("team-code", Kind::Quiet, cx).ml(px(-12.)).child("Teamcode zeigen").tip("Für mehrere auf einmal. Wer ihn benutzt, wartet auf die Freigabe.").on_click(cx.listener(|this, _, w, cx| {
+                            .child(button("team-code", Kind::Quiet, cx).ml(px(-12.)).child("Firmencode zeigen").tip("Für mehrere auf einmal. Wer ihn benutzt, wartet auf die Freigabe.").on_click(cx.listener(|this, _, w, cx| {
                                 this.close_dialog(w, cx);
                                 this.show_team_code(w, cx);
                             })))

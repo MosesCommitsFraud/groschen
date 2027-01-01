@@ -45,7 +45,16 @@ docker compose exec server /usr/local/bin/groschen-server check
 2. Den Code in der Desktop-App eingeben, am iPhone scannen oder aus der Zwischenablage einfügen, dazu den eigenen Namen.
 3. Die Person bestätigen und ihr Admin-Rechte geben: auf der Verwaltungsseite, oder mit `groschen-server accept <Name>` und `groschen-server admin <Name>`.
 
-Alle weiteren Personen kann ein Admin auch in der Desktop-App unter „Personen“ aufnehmen. Admin-Rechte vergibt nur der Server.
+Admin-Rechte vergibt nur der Server.
+
+### Alle weiteren
+
+Ein Admin nimmt sie in der Desktop-App unter „Personen“, „Einladen“ auf:
+
+- **Mit Namen.** Groschen zeigt einen Code nur für diese Person, zum Scannen oder Verschicken. Er gilt einmal und sieben Tage lang, und wer ihn benutzt, ist sofort dabei. Verschick ihn wie einen Schlüssel: Er lässt hinein, wer ihn hat.
+- **Mit dem Firmencode** („Firmencode zeigen“), für viele auf einmal. Jeder gibt seinen Namen selbst ein und erscheint unter „Personen“. Vergleich die sechs Ziffern dort mit denen auf dem Bildschirm der Person, bevor du sie hereinlässt.
+
+Ist der Firmencode in falsche Hände geraten, erneuere ihn auf der Verwaltungsseite. Allein damit kommt niemand hinein.
 
 ### Sicherung
 
@@ -104,9 +113,15 @@ Der Plus-Knopf bietet Foto, Datei und Diktat. Aus Mail, Dateien und anderen Apps
 
 In den Einstellungen des ersten Geräts ein weiteres hinzufügen und den QR-Code dort scannen oder den Code einfügen. Er gilt zehn Minuten und braucht keine Bestätigung.
 
+## Auszahlen
+
+Groschen bewegt kein Geld. Sobald „Alle“ eingeschaltet ist, zeigt die Desktop-App einem Admin unter „Auszahlen“, wer für alles Geprüfte wie viel bekommt. Überweis das Geld wie immer und drück dann „Ausgezahlt“. Was warten soll, lässt sich vorher weglassen. Die Person sieht es in der App, und ihr iPhone meldet es. Ein Versehen lässt sich in der Auszahlung zurücknehmen.
+
+Was nicht erstattet wird, bekommt „Ablehnen“ und einen Grund, den die Person sieht.
+
 ## Gerät verloren
 
-Ein Admin entfernt es unter „Personen“, oder man selbst in den Einstellungen eines anderen eigenen Geräts. Meldet sich die Person mit einem neuen Gerät über den Firmencode an, ordnet der Admin es der vorhandenen Person zu („Ist schon dabei“).
+Ein Admin entfernt es unter „Personen“, oder man selbst in den Einstellungen eines anderen eigenen Geräts. Für das neue Gerät öffnet der Admin die Person und wählt „Neuer Code“: Damit gehört es sofort derselben Person. Meldet sie sich stattdessen über den Firmencode an, ordnet der Admin es der vorhandenen Person zu („Ist schon dabei“).
 
 ## Wer sieht was
 
