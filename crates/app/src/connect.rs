@@ -13,6 +13,8 @@ pub struct Connect {
     pub name: Entity<InputState>,
     busy: bool,
     problem: Option<String>,
+    /// What the admin sees as well, while one waits.
+    number: String,
     _subs: Vec<Subscription>,
 }
 
@@ -32,7 +34,7 @@ impl Connect {
                 })
             })
             .into();
-        Self { code, name, busy: false, problem: None, _subs: subs }
+        Self { code, name, busy: false, problem: None, number: String::new(), _subs: subs }
     }
 }
 
@@ -60,6 +62,14 @@ impl Desk {
         }
         self.connect.code.update(cx, |i, cx| i.set_value(link.to_string(), window, cx));
         cx.notify();
+    }
+
+    /// The key it comes from is not read again for every frame.
+    pub fn note_number(&mut self) {
+        let waits = self.state.standing == Standing::Waiting;
+        if waits == self.connect.number.is_empty() {
+            self.connect.number = if waits { self.client.check_number() } else { String::new() };
+        }
     }
 
     fn join(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -112,6 +122,7 @@ impl Desk {
                 column()
                     .child(div().title().child("Warten auf Freigabe"))
                     .child(div().text_color(t.muted).child(if self.state.company.is_empty() { "Ein Admin muss dich noch bestätigen.".to_string() } else { format!("Ein Admin von {} muss dich noch bestätigen.", self.state.company) }))
+                    .when(!c.number.is_empty(), |d| d.child(div().flex().flex_col().gap(px(2.)).px(px(14.)).py(px(12.)).rounded(px(8.)).border_1().border_color(t.line).bg(t.card).child(div().figure().digits().child(c.number.clone())).child(div().text_color(t.muted).child("An dieser Nummer erkennt der Admin dein Gerät."))))
                     .child(div().flex().child(button("other-code", Kind::Plain, cx).child("Anderer Code").on_click(cx.listener(|this, _, w, cx| this.other_code(w, cx))))),
             ),
             Standing::Blocked => page.child(column().child(div().title().child("Zugang gesperrt")).child(div().text_color(t.muted).child("Ein Admin hat diesen Zugang gesperrt.")).child(div().flex().child(button("other-code", Kind::Plain, cx).child("Anderer Code").on_click(cx.listener(|this, _, w, cx| this.other_code(w, cx)))))),

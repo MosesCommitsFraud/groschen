@@ -13,6 +13,8 @@ const ANNA: &str = "0000000000000000000000ANNA";
 const BEN: &str = "00000000000000000000000BEN";
 const CEM: &str = "00000000000000000000000CEM";
 const PAYOUT: &str = "0000000000000000000000PAY0";
+/// The device that waits to be let in.
+pub const WAITING: &str = "a";
 const TRIP: &str = "000000000000000000000TR1P0";
 
 fn server() -> Address {
@@ -92,7 +94,7 @@ pub fn inner(admin: bool, ai: bool) -> Inner {
         (&samples::TRAIN, ANNA, Status::Checked, "fahrt", true, "Messe"),
         (&samples::OFFICE, ANNA, Status::Refunded, "buero", false, ""),
         (&samples::SWISS, BEN, Status::Open, "verpflegung", false, "Kundenbesuch"),
-        (&samples::PARKING, CEM, Status::Open, "parken", false, "Messebesuch"),
+        (&samples::PARKING, CEM, Status::Checked, "parken", false, "Messebesuch"),
     ]
     .into_iter()
     .enumerate()

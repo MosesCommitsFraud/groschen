@@ -14,7 +14,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use groschen_client::{Client, Standing, State};
 use groschen_model::people::Access;
-use groschen_model::{Action, Receipt, Status, overview};
+use groschen_model::{Action, Receipt, Status, overview, payout};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -88,6 +88,7 @@ pub enum Page {
     #[default]
     Receipts,
     Trips,
+    Payouts,
     People,
     Lists,
     Settings,
@@ -98,6 +99,7 @@ impl Page {
         match self {
             Page::Receipts => "Belege",
             Page::Trips => "Reisen",
+            Page::Payouts => "Auszahlen",
             Page::People => "Personen",
             Page::Lists => "Listen",
             Page::Settings => "Einstellungen",
@@ -124,6 +126,7 @@ pub struct Desk {
     pub form: Form,
     pub page: Page,
     pub trips: crate::trips::TripForm,
+    pub payouts: crate::payouts::Payouts,
     pub people: crate::people::People,
     pub lists: crate::lists::ListsPage,
     pub settings: crate::settings::Settings,
@@ -204,6 +207,7 @@ impl Desk {
             form: Form::new(window, cx),
             page: Page::default(),
             trips: crate::trips::TripForm::new(window, cx),
+            payouts: Default::default(),
             people: crate::people::People::new(window, cx),
             lists: Default::default(),
             settings: Default::default(),
@@ -226,6 +230,7 @@ impl Desk {
             posed: false,
             _subs: subs,
         };
+        this.note_number();
         this.arrange(cx);
         window.focus(&this.list_focus, cx);
         this.look_for_people(window, cx);
@@ -256,6 +261,7 @@ impl Desk {
         }
         let before = self.state.standing;
         self.state = self.client.state();
+        self.note_number();
         // what had the keyboard is gone with the page it was on
         if before != self.state.standing {
             window.focus(if self.state.standing == Standing::Ready { &self.list_focus } else { &self.focus }, cx);
@@ -269,6 +275,9 @@ impl Desk {
         self.fill_trip(window, cx);
         if self.page == Page::Lists {
             self.fill_lists(false, window, cx);
+        }
+        if self.page == Page::Payouts {
+            self.choose_payout_if_gone(window);
         }
         if !self.people.is_loaded() {
             self.look_for_people(window, cx);
@@ -308,6 +317,8 @@ impl Desk {
     fn pages(&self) -> Vec<Page> {
         let mut p = vec![Page::Receipts, Page::Trips];
         if self.state.me.admin {
+            // who sees only their own receipts would pay only themselves
+            p.extend(self.state.all.then_some(Page::Payouts));
             p.extend([Page::People, Page::Lists]);
         }
         p
@@ -379,6 +390,7 @@ impl Desk {
             Page::People => self.load_people(window, cx),
             Page::Lists => self.fill_lists(true, window, cx),
             Page::Settings => self.load_devices(cx),
+            Page::Payouts => self.choose_payout_if_gone(window),
             _ => {}
         }
         if page == Page::Trips && self.open_trip().is_none() && !self.is_narrow(window) {
@@ -587,6 +599,8 @@ impl Desk {
                 window.focus(&self.focus, cx);
             } else if one && self.page == Page::Trips && self.trips.open.is_some() {
                 self.show_trip(None, window, cx);
+            } else if one && self.page == Page::Payouts && self.payouts.open.is_some() {
+                self.choose_payout(None, cx);
             } else if one && self.page == Page::People && self.leave_person(window, cx) {
                 cx.notify();
             } else {
@@ -642,13 +656,15 @@ impl Desk {
     pub fn take_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(undo) = self.toast.as_mut().and_then(|t| t.undo.take()) else { return };
         self.toast = None;
-        let first = undo.first().map(|a| a.target().to_string());
+        let first = undo.first().filter(|a| !a.is_payout()).map(|a| a.target().to_string());
         for a in undo {
             self.act(a, cx);
         }
         if let Some(f) = first {
             self.open(Some(f.clone()), window, cx);
             self.reveal(&f);
+        } else {
+            self.refresh(window, cx);
         }
     }
 
@@ -759,14 +775,16 @@ impl Desk {
 
         let counts = self.place_counts();
         for (i, place) in Place::STATES.into_iter().enumerate() {
-            let on = listed && self.list.place == place;
+            // whoever pays wants to see people and sums here instead of single receipts
+            let pays = place == Place::Refund && admin && self.state.all;
+            let on = if pays { self.page == Page::Payouts } else { listed && self.list.place == place };
             if on {
                 chosen = Some(y);
             }
             let hot = place == Place::Turn && counts[i] > 0;
             let color = if hot { t.warn } else if on { t.accent } else { t.muted };
-            let (name, sign) = (self.place_name(&place), sign(icon(place.icon()).size(px(18.)).text_color(color).into_any_element()));
-            rows.push(line(format!("place-{i}").into(), on, cx).child(sign).child(label(name)).when(counts[i] > 0 || i == 0, |d| d.child(number(counts[i], if hot { t.warn } else { t.muted }))).on_click(cx.listener(move |this, _, w, cx| this.go_place(place.clone(), w, cx))).into_any_element());
+            let (name, sign) = (if pays { Page::Payouts.name().into() } else { self.place_name(&place) }, sign(icon(place.icon()).size(px(18.)).text_color(color).into_any_element()));
+            rows.push(line(format!("place-{i}").into(), on, cx).child(sign).child(label(name)).when(counts[i] > 0 || i == 0, |d| d.child(number(counts[i], if hot { t.warn } else { t.muted }))).on_click(cx.listener(move |this, _, w, cx| if pays { this.go(Page::Payouts, w, cx) } else { this.go_place(place.clone(), w, cx) })).into_any_element());
             y += ENTRY;
         }
         // the heading leads to the page with all of them
@@ -961,11 +979,22 @@ impl Desk {
                 }
             }))
         };
+        let id = r.id.clone();
+        let reject = button("reject", Kind::Quiet, cx).ml(px(-12.)).child("Ablehnen").on_click(cx.listener(move |this, _, w, cx| this.compose(Purpose::Reject(vec![id.clone()]), false, w, cx)));
         Some(match r.status {
-            Status::Checked => d.child(set("reopen", Kind::Plain, "Wieder öffnen", Status::Open, cx)).child(set("refund", Kind::Primary, "Erstattet", Status::Refunded, cx)),
-            Status::Refunded => d.child(set("reopen", Kind::Plain, "Wieder öffnen", Status::Open, cx)),
+            Status::Checked => {
+                let id = r.id.clone();
+                d.child(set("reopen", Kind::Plain, "Wieder öffnen", Status::Open, cx)).when(payout::is_due(r), |d| d.child(button("refund", Kind::Primary, cx).child("Ausgezahlt").on_click(cx.listener(move |this, _, w, cx| this.pay_these(std::slice::from_ref(&id), w, cx)))))
+            }
+            Status::Refunded if r.paid.is_some() => {
+                let id = r.paid.as_ref().map(|p| p.payout.clone()).unwrap_or_default();
+                d.child(button("unpay", Kind::Plain, cx).child("Auszahlung zurücknehmen").on_click(cx.listener(move |this, _, w, cx| this.unpay(id.clone(), w, cx))))
+            }
+            Status::Refunded | Status::Rejected => d.child(set("reopen", Kind::Plain, "Wieder öffnen", Status::Open, cx)),
             Status::Reading => return None,
             s => d
+                .child(reject)
+                .child(div().flex_1())
                 .when(s == Status::Open, |d| {
                     let id = r.id.clone();
                     d.child(button("ask", Kind::Plain, cx).child("Rückfrage").on_click(cx.listener(move |this, _, w, cx| this.compose(Purpose::Question(vec![id.clone()]), false, w, cx))))
@@ -1194,6 +1223,7 @@ impl Render for Desk {
                     _ if !ready => self.render_connect(window, cx),
                     Page::Receipts => self.receipts(window, cx),
                     Page::Trips => self.render_trips(window, cx),
+                    Page::Payouts => self.render_payouts(window, cx),
                     Page::People => self.render_people(window, cx),
                     Page::Lists => self.render_lists(window, cx),
                     Page::Settings => self.render_settings(cx),

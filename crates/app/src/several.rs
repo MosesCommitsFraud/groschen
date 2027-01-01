@@ -7,20 +7,16 @@ use crate::theme::{BAR, EDGE, Look as _, Type as _};
 use crate::ui::*;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use groschen_model::{Action, Change, Receipt, Status, format, overview};
+use groschen_model::{Action, Change, Receipt, format, overview, payout};
 
 impl Desk {
     fn picked(&self) -> Vec<&Receipt> {
         self.state.receipts.iter().filter(|r| self.list.picked.contains(&r.id)).collect()
     }
 
-    fn set_status(&mut self, to: Status, from: fn(Status) -> bool, done: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let ids: Vec<String> = self.picked().into_iter().filter(|r| from(r.status)).map(|r| r.id.clone()).collect();
-        let n = ids.into_iter().filter(|id| self.act(Action::SetStatus { receipt: id.clone(), status: to, text: String::new() }, cx)).count();
-        if n > 0 {
-            self.say(if n == 1 { format!("1 Beleg {done}") } else { format!("{n} Belege {done}") }, cx);
-        }
-        self.refresh(window, cx);
+    fn pay_picked(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let ids: Vec<String> = self.picked().into_iter().map(|r| r.id.clone()).collect();
+        self.pay_these(&ids, window, cx);
     }
 
     /// Everything that is still empty or different; with a way back to what each of them had.
@@ -81,8 +77,8 @@ impl Desk {
         let all = self.picked();
         let edit = all.iter().any(|r| self.may_edit(r));
         let mut c = vec![];
-        if self.state.me.admin && all.iter().any(|r| r.status == Status::Checked) {
-            c.push(Choice::new("refund", "Erstattet").icon("check-circle"));
+        if self.state.me.admin && all.iter().any(|r| payout::is_due(r)) {
+            c.push(Choice::new("refund", "Ausgezahlt").icon("hand-coins"));
         }
         c.push(Choice::new("export", "Zusammenstellen").icon("export"));
         if edit {
@@ -90,6 +86,9 @@ impl Desk {
             c.push(Choice::new("category", "Kategorie").icon("tag"));
             c.push(Choice::new("cost", "Kostenstelle").icon("hash"));
             c.push(Choice::new("project", "Kunde oder Projekt").icon("folder-simple"));
+        }
+        if self.state.me.admin && all.iter().any(|r| !r.status.is_closed()) {
+            c.push(Choice::new("reject", "Ablehnen").icon("x").line());
         }
         if all.iter().any(|r| !r.status.is_closed()) {
             c.push(Choice::new("delete", "Löschen").icon("trash").detail("Entf").danger().line());
@@ -100,7 +99,11 @@ impl Desk {
             "",
             false,
             |this, v, w, cx| match v {
-                "refund" => this.set_status(Status::Refunded, |s| s == Status::Checked, "erstattet", w, cx),
+                "refund" => this.pay_picked(w, cx),
+                "reject" => {
+                    let ids = this.picked().into_iter().filter(|r| !r.status.is_closed()).map(|r| r.id.clone()).collect();
+                    this.compose(Purpose::Reject(ids), false, w, cx)
+                }
                 "export" => this.export_list(w, cx),
                 "trip" => this.ask_assign("trip", w, cx),
                 "category" => this.ask_assign("category", w, cx),
@@ -123,7 +126,7 @@ impl Desk {
         }
         let t = cx.look().clone();
         let all = self.picked();
-        let (open, checked) = (all.iter().any(|r| !r.status.is_closed()), all.iter().any(|r| r.status == Status::Checked));
+        let (open, checked) = (all.iter().any(|r| !r.status.is_closed()), all.iter().any(|r| payout::is_due(r)));
         let admin = self.state.me.admin;
         let refund = admin && !open && checked;
         let sum = overview::sum(all.iter().copied());
@@ -151,7 +154,7 @@ impl Desk {
                     .child(button("several-check", Kind::Primary, cx).child("Geprüft").on_click(cx.listener(|this, _, w, cx| this.check(w, cx))))
                 })
                 .when(!admin || refund, |d| d.child(button("several-export", Kind::Plain, cx).child("Zusammenstellen").on_click(cx.listener(|this, _, w, cx| this.export_list(w, cx)))))
-                .when(refund, |d| d.child(button("several-refund", Kind::Primary, cx).child("Erstattet").on_click(cx.listener(|this, _, w, cx| this.set_status(Status::Refunded, |s| s == Status::Checked, "erstattet", w, cx))))),
+                .when(refund, |d| d.child(button("several-refund", Kind::Primary, cx).child("Ausgezahlt").on_click(cx.listener(|this, _, w, cx| this.pay_picked(w, cx))))),
         )
     }
 }

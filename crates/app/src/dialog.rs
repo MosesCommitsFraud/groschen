@@ -4,11 +4,14 @@ use crate::compose::{Leave, Purpose};
 use crate::desk::Desk;
 use crate::theme::{BAR, EDGE, Look as _, TITLE_BAR, Type as _, glide};
 use crate::ui::*;
+use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use qrcode::{Color, EcLevel, QrCode};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
+
+const DAY: u64 = 24 * 3600;
 
 type Run = Rc<dyn Fn(&mut Desk, &mut Window, &mut Context<Desk>)>;
 
@@ -18,10 +21,19 @@ pub struct Dialog {
     back: Option<FocusHandle>,
 }
 
+#[cfg(test)]
+impl Dialog {
+    pub fn is_code(&self) -> bool {
+        matches!(self.what, What::Code { .. })
+    }
+}
+
 enum What {
     /// Where a new receipt comes from.
     Add,
     Confirm { title: String, text: String, yes: &'static str, run: Run },
+    /// Who is to come, by name.
+    Invite { name: Entity<InputState>, _sub: Subscription },
     Code { title: String, text: &'static str, code: String, until: Option<Instant> },
 }
 
@@ -63,6 +75,17 @@ impl Desk {
         .detach();
     }
 
+    /// An invitation for one person; the code for everybody is one click further.
+    pub fn open_invite(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let name = cx.new(|cx| InputState::new(window, cx).placeholder("Vor- und Nachname"));
+        let sub = cx.subscribe_in(&name, window, |this, _, e: &InputEvent, w, cx| match e {
+            InputEvent::PressEnter { .. } => this.accept_dialog(w, cx),
+            _ => cx.notify(),
+        });
+        self.show_dialog(What::Invite { name: name.clone(), _sub: sub }, window, cx);
+        name.update(cx, |i, cx| i.focus(window, cx));
+    }
+
     pub fn open_add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.dialog.is_none() {
             self.show_dialog(What::Add, window, cx);
@@ -93,6 +116,14 @@ impl Desk {
             Some(What::Add) => {
                 self.close_dialog(window, cx);
                 return self.choose_files(window, cx);
+            }
+            Some(What::Invite { name, .. }) => {
+                let name = name.read(cx).value().trim().to_string();
+                if !name.is_empty() {
+                    self.close_dialog(window, cx);
+                    self.invite(None, name, window, cx);
+                }
+                return;
             }
             _ => None,
         };
@@ -161,6 +192,24 @@ impl Desk {
                         .child(div().flex_1())
                         .child(button("by-file", Kind::Primary, cx).child("Datei wählen").on_click(cx.listener(|this, _, w, cx| this.accept_dialog(w, cx)))),
                 ),
+            What::Invite { name, .. } => {
+                let on = name.read(cx).focus_handle(cx).is_focused(window);
+                let none = name.read(cx).value().trim().is_empty();
+                body(400.)
+                    .child(div().title().child("Person einladen"))
+                    .child(box_shell("invite-name", on, cx).h(px(34.)).child(div().flex_1().min_w_0().child(input(name).appearance(false).px_0().body().aria_label("Name"))))
+                    .child(div().text_color(t.muted).child("Der Code gilt nur für diese Person, einmal und sieben Tage lang. Sie ist damit sofort dabei."))
+                    .child(
+                        foot()
+                            .child(button("team-code", Kind::Quiet, cx).ml(px(-12.)).child("Teamcode zeigen").tip("Für mehrere auf einmal. Wer ihn benutzt, wartet auf die Freigabe.").on_click(cx.listener(|this, _, w, cx| {
+                                this.close_dialog(w, cx);
+                                this.show_team_code(w, cx);
+                            })))
+                            .child(div().flex_1())
+                            .child(button("dialog-no", Kind::Quiet, cx).child("Abbrechen").on_click(cx.listener(|this, _, w, cx| this.close_dialog(w, cx))))
+                            .child(disabled(button("dialog-yes", Kind::Primary, cx), none).child("Code erstellen").on_click(cx.listener(|this, _, w, cx| this.accept_dialog(w, cx)))),
+                    )
+            }
             What::Confirm { title, text, yes, .. } => body(400.).child(div().title().child(title.clone())).child(div().text_color(t.muted).child(text.clone())).child(
                 foot()
                     .child(button("dialog-no", Kind::Quiet, cx).child("Abbrechen").on_click(cx.listener(|this, _, w, cx| this.close_dialog(w, cx))))
@@ -176,7 +225,11 @@ impl Desk {
                     .child(div().flex().justify_center().py(px(4.)).when(over, |d| d.opacity(0.15)).child(qr(code, 240.)))
                     .child(
                         foot()
-                            .child(div().flex_1().text_color(if over { t.warn } else { t.muted }).digits().children(left.map(|s| if over { "Abgelaufen".to_string() } else { format!("Noch {}:{:02}", s / 60, s % 60) })))
+                            .child(div().flex_1().text_color(if over { t.warn } else { t.muted }).digits().children(left.map(|s| match s {
+                                0 => "Abgelaufen".to_string(),
+                                s if s >= DAY => format!("{} Tage gültig", s.div_ceil(DAY)),
+                                s => format!("Noch {}:{:02}", s / 60, s % 60),
+                            })))
                             .when(!over, |d| {
                                 d.child(button("dialog-copy", Kind::Plain, cx).child(icon("copy")).child("Kopieren").on_click(cx.listener(move |this, _, _, cx| {
                                     cx.write_to_clipboard(ClipboardItem::new_string(copy.clone()));

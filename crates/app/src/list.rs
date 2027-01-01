@@ -9,7 +9,7 @@ use gpui_kit::component::{VirtualListScrollHandle, v_virtual_list};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use groschen_model::overview::{self, Filter, GroupBy, Sum};
-use groschen_model::{HintKind, Receipt, Status, format};
+use groschen_model::{HintKind, Receipt, Status, format, payout};
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::rc::Rc;
@@ -29,13 +29,14 @@ pub enum Place {
     /// Nobody has looked at them yet.
     Check,
     Refund,
-    Refunded,
+    /// Paid, rejected, or paid by the company in the first place.
+    Done,
     Trip(String),
     Person(String),
 }
 
 impl Place {
-    pub const STATES: [Place; 5] = [Place::All, Place::Turn, Place::Check, Place::Refund, Place::Refunded];
+    pub const STATES: [Place; 5] = [Place::All, Place::Turn, Place::Check, Place::Refund, Place::Done];
 
     pub fn icon(&self) -> &'static str {
         match self {
@@ -43,14 +44,14 @@ impl Place {
             Place::Turn => "warning-circle",
             Place::Check => "hourglass-medium",
             Place::Refund => "hand-coins",
-            Place::Refunded => "check-circle",
+            Place::Done => "check-circle",
             Place::Trip(_) => "suitcase-rolling",
             Place::Person(_) => "user",
         }
     }
 }
 
-/// Every receipt that is neither checked nor refunded is either somebody's turn or waits to be checked.
+/// Every receipt that is still open is either somebody's turn or waits to be checked.
 fn is_turn(r: &Receipt, me: &str) -> bool {
     match r.status {
         Status::Question => r.person == me,
@@ -186,8 +187,8 @@ impl Desk {
                 Place::All => true,
                 Place::Turn => is_turn(r, me),
                 Place::Check => !r.status.is_closed() && !is_turn(r, me),
-                Place::Refund => r.status == Status::Checked,
-                Place::Refunded => r.status == Status::Refunded,
+                Place::Refund => payout::is_due(r),
+                Place::Done => r.status.is_closed() && !payout::is_due(r),
                 Place::Trip(t) => r.fields.trip == *t,
                 Place::Person(p) => r.person == *p,
             }) && l.filter.fits(r, &s.lists, s.person_name(&r.person))
@@ -267,7 +268,7 @@ impl Desk {
             Place::Turn => "Du bist dran".into(),
             Place::Check => "Zu prüfen".into(),
             Place::Refund => "Zu erstatten".into(),
-            Place::Refunded => "Erstattet".into(),
+            Place::Done => "Erledigt".into(),
             Place::Trip(t) => self.state.trip(t).map(|t| if t.title.is_empty() { "Reise".into() } else { t.title.clone() }).unwrap_or_default(),
             Place::Person(p) => self.state.person_name(p).into(),
         }
@@ -280,8 +281,8 @@ impl Desk {
             n[0] += 1;
             n[match r.status {
                 _ if is_turn(r, &self.state.me.id) => 1,
-                Status::Checked => 3,
-                Status::Refunded => 4,
+                _ if payout::is_due(r) => 3,
+                s if s.is_closed() => 4,
                 _ => 2,
             }] += 1;
         }
@@ -360,14 +361,14 @@ impl Desk {
     /// Where a receipt stands, in a word.
     pub fn mark(&self, r: &Receipt) -> (Tone, &'static str) {
         if self.state.failures.iter().any(|f| f.target == r.id) {
-            return (Tone::Bad, "Abgelehnt");
+            return (Tone::Bad, "Fehler");
         }
         match r.status {
             Status::Reading if !r.reading.problem.is_empty() => return (Tone::Warn, "Wartet"),
             Status::Reading => return (Tone::Plain, "Wird gelesen"),
             Status::Question => return (Tone::Warn, "Rückfrage"),
             Status::Checked => return (Tone::Plain, "Geprüft"),
-            Status::Refunded => return (Tone::Good, "Ausgezahlt"),
+            Status::Refunded => return (Tone::Good, "Erstattet"),
             Status::Rejected => return (Tone::Bad, "Abgelehnt"),
             Status::Open => {}
         }

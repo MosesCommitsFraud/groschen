@@ -10,7 +10,7 @@ use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use groschen_client::link::proto::LogEntry;
-use groschen_model::{Action, Change, Field, HintKind, Payment, Receipt, Status, Tax, format};
+use groschen_model::{Action, Change, Field, HintKind, Paid, Payment, Receipt, Status, Tax, format};
 use std::collections::BTreeMap;
 
 pub const LABEL: f32 = 124.;
@@ -152,7 +152,7 @@ impl Form {
 impl Desk {
     pub fn may_edit(&self, r: &Receipt) -> bool {
         match r.status {
-            Status::Refunded => false,
+            Status::Refunded | Status::Rejected => false,
             Status::Checked => self.state.me.admin,
             _ => true,
         }
@@ -667,6 +667,7 @@ impl Desk {
                     .px(px(EDGE))
                     .pt(px(16.))
                     .child(amount)
+                    .children(ruling(&r.reason, r.paid.as_ref(), cx))
                     .when(r.status == Status::Question || !r.question.is_empty(), |d| {
                         let waits = r.status == Status::Question;
                         d.child(
@@ -773,6 +774,15 @@ impl Desk {
 
 pub fn group(name: &'static str, rows: Vec<Div>, cx: &App) -> Div {
     div().flex().flex_col().gap(px(8.)).px(px(EDGE)).pt(px(20.)).child(div().strong().child(name)).child(card(rows, cx))
+}
+
+/// What became of a receipt or trip: why it was rejected, or when it was paid.
+pub fn ruling(reason: &str, paid: Option<&Paid>, cx: &App) -> Option<Div> {
+    let t = cx.look();
+    if let Some(p) = paid {
+        return Some(div().flex().items_center().gap(px(8.)).text_color(t.muted).child(icon("check-circle").text_color(t.accent)).child(format!("{} am {} ausgezahlt", format::money(p.cents, "EUR"), format::date(crate::payouts::day_of(p.at)))));
+    }
+    (!reason.is_empty()).then(|| div().flex().flex_col().gap(px(2.)).px(px(14.)).py(px(12.)).rounded(px(8.)).border_1().border_color(alpha(t.danger, 0.3)).bg(alpha(t.danger, 0.06)).child(div().small().text_color(t.danger).child("Abgelehnt")).child(reason.to_string()))
 }
 
 /// A value that cannot be changed: without the field around it, in the same place.

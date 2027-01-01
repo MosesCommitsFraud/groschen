@@ -23,6 +23,9 @@ pub enum Purpose {
     Add(String),
     Question(Vec<String>),
     TripQuestion(String),
+    /// Why these receipts are not refunded.
+    Reject(Vec<String>),
+    RejectTrip(String),
 }
 
 pub struct Compose {
@@ -57,6 +60,7 @@ impl Desk {
             Purpose::New => "Taxi vom Bahnhof zum Kunden, 23,50 bar",
             Purpose::Add(_) => "Essen mit zwei Kunden, auf Kostenstelle Vertrieb",
             Purpose::Question(_) | Purpose::TripQuestion(_) => "Was fehlt oder ist unklar?",
+            Purpose::Reject(_) | Purpose::RejectTrip(_) => "Warum wird das nicht erstattet?",
         };
         let text = cx.new(|cx| TextareaState::new(window, cx).auto_grow(4, 12).placeholder(hint));
         let sub = cx.subscribe(&text, |_, _, e: &InputEvent, cx| {
@@ -238,16 +242,18 @@ impl Desk {
                     self.refresh(window, cx);
                 }
             }
-            Purpose::TripQuestion(trip) => {
-                if self.act(Action::SetTripStatus { trip, status: Status::Question, text }, cx) {
+            Purpose::TripQuestion(trip) | Purpose::RejectTrip(trip) => {
+                let status = if matches!(c.purpose, Purpose::RejectTrip(_)) { Status::Rejected } else { Status::Question };
+                if self.act(Action::SetTripStatus { trip, status, text }, cx) {
                     self.leave_compose(window, cx);
                     self.refresh(window, cx);
                 }
             }
-            Purpose::Question(ids) => {
+            Purpose::Question(ids) | Purpose::Reject(ids) => {
+                let status = if matches!(c.purpose, Purpose::Reject(_)) { Status::Rejected } else { Status::Question };
                 let mut sent = true;
                 for receipt in ids {
-                    sent &= self.act(Action::SetStatus { receipt, status: Status::Question, text: text.clone() }, cx);
+                    sent &= self.act(Action::SetStatus { receipt, status, text: text.clone() }, cx);
                 }
                 if sent {
                     self.leave_compose(window, cx);
@@ -265,6 +271,8 @@ impl Desk {
             Purpose::Add(_) => ("Ergänzen".to_string(), "Ergänzen"),
             Purpose::Question(ids) if ids.len() > 1 => (format!("Rückfrage zu {} Belegen", ids.len()), "Fragen"),
             Purpose::Question(_) | Purpose::TripQuestion(_) => ("Rückfrage".to_string(), "Fragen"),
+            Purpose::Reject(ids) if ids.len() > 1 => (format!("{} Belege ablehnen", ids.len()), "Ablehnen"),
+            Purpose::Reject(_) | Purpose::RejectTrip(_) => ("Ablehnen".to_string(), "Ablehnen"),
         };
         let live = c.recorder.is_some();
         let ready = live || !(c.busy || c.opening || c.text.read(cx).value().trim().is_empty());

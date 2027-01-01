@@ -2,6 +2,7 @@
 
 use crate::desk::{self, Desk};
 use crate::list::{Column, Place};
+use crate::payouts::Chosen;
 use crate::prefs::Prefs;
 use crate::theme::{Choice, Tokens, install};
 use gpui_kit::test::TestWindowExt as _;
@@ -468,4 +469,55 @@ async fn what_is_typed_while_a_receipt_is_read_stays(cx: &mut TestAppContext) {
     a.keys(cx, &["=ee", "tab"]);
     let r = a.read(cx, |d| d.client.state().receipt(&id).unwrap().clone());
     assert_eq!((r.fields.gross, r.fields.what.as_str(), r.marks[&Field::What].source), (Some(420), "Kaffee", Source::Person));
+}
+
+#[gpui_kit::test]
+async fn paying_somebody_can_be_taken_back(cx: &mut TestAppContext) {
+    let a = open(cx, true).await;
+    cx.update_window(a.window, |_, w, cx| a.desk.update(cx, |d, cx| d.go(desk::Page::Payouts, w, cx))).unwrap();
+    a.keys(cx, &[]);
+    let (due, paid) = a.read(cx, |d| (d.dues(), d.paid().len()));
+    let first = due[0].payout.clone();
+    assert!(due.len() > 1 && a.read(cx, |d| d.payouts.open == Some(Chosen::Due(first.person.clone()))));
+    let ids: Vec<String> = first.receipts.iter().chain(&first.trips).map(|(i, _)| i.clone()).collect();
+    cx.update_window(a.window, |_, w, cx| a.desk.update(cx, |d, cx| d.pay_these(&ids, w, cx))).unwrap();
+    a.keys(cx, &[]);
+    // the next one is open, and the payout says what was in it
+    let (left, now) = a.read(cx, |d| (d.dues(), d.paid()));
+    assert_eq!((left.len(), now.len()), (due.len() - 1, paid + 1));
+    assert!(now.iter().any(|p| (&p.person, p.total(), p.count()) == (&first.person, first.total(), first.count())));
+    assert!(a.read(cx, |d| d.payouts.open == Some(Chosen::Due(left[0].payout.person.clone()))));
+    a.keys(cx, &[&main("z")]);
+    assert_eq!(a.read(cx, |d| (d.dues(), d.paid().len())), (due, paid));
+    // what was paid a while ago is asked about first
+    let old = a.read(cx, |d| d.paid()[0].clone());
+    cx.update_window(a.window, |_, w, cx| a.desk.update(cx, |d, cx| d.unpay(old.id.clone(), w, cx))).unwrap();
+    assert_eq!(a.read(cx, |d| d.paid().len()), paid);
+    a.keys(cx, &["enter"]);
+    assert_eq!(a.read(cx, |d| d.paid().len()), paid - 1);
+}
+
+#[gpui_kit::test]
+async fn rejecting_asks_for_the_reason(cx: &mut TestAppContext) {
+    let a = open(cx, true).await;
+    a.show(cx, "Frühstück");
+    let id = a.open_id(cx);
+    cx.update_window(a.window, |_, w, cx| a.desk.update(cx, |d, cx| d.compose(crate::compose::Purpose::Reject(vec![id.clone()]), false, w, cx))).unwrap();
+    a.keys(cx, &[&main("enter")]);
+    assert!(a.read(cx, |d| d.compose.is_some()), "not without one");
+    a.keys(cx, &["=Privat", &main("enter")]);
+    let r = a.read(cx, |d| d.state.receipt(&id).unwrap().clone());
+    assert!(a.read(cx, |d| d.compose.is_none() && !d.may_edit(&r)));
+    assert_eq!((r.status, r.reason.as_str()), (Status::Rejected, "Privat"));
+}
+
+#[gpui_kit::test]
+async fn somebody_is_invited_by_name(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let a = open(cx, true).await;
+    cx.update_window(a.window, |_, w, cx| a.desk.update(cx, |d, cx| d.open_invite(w, cx))).unwrap();
+    a.keys(cx, &["enter"]);
+    assert!(a.read(cx, |d| d.dialog.as_ref().is_some_and(|d| !d.is_code())), "nobody without a name");
+    a.keys(cx, &["=Dora Neu", "enter"]);
+    assert!(a.read(cx, |d| d.dialog.as_ref().is_some_and(|d| d.is_code())));
 }

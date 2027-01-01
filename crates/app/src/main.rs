@@ -12,6 +12,7 @@ mod fields;
 mod list;
 mod lists;
 mod original;
+mod payouts;
 mod people;
 mod picture;
 mod platform;

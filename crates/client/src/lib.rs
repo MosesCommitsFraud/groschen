@@ -457,6 +457,9 @@ impl Client {
 
     /// What the admin who lets this device in should see next to it, see [`net::check_number`].
     pub fn check_number(&self) -> String {
+        if self.demo {
+            return self.check_number_of(demo::WAITING);
+        }
         let Some(server) = lock(&self.inner).server.as_ref().map(|s| s.id.clone()) else { return String::new() };
         self.secret().map(|k| net::check_number(&server, &net::device_id(&k))).unwrap_or_default()
     }

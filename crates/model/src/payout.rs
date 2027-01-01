@@ -55,6 +55,11 @@ fn worth(r: &Receipt) -> Option<Cents> {
     r.euro().filter(|_| r.fields.payment.is_refunded())
 }
 
+/// Checked, and the person gets something for it.
+pub fn is_due(r: &Receipt) -> bool {
+    r.status == Status::Checked && worth(r).is_some()
+}
+
 /// Everybody who gets something or has something waiting, by id. `trips` has to be all trips of these people: a day
 /// that belongs to two of them is paid once.
 pub fn due<'a>(receipts: impl IntoIterator<Item = &'a Receipt>, trips: &[&Trip], rates: &[Rate]) -> BTreeMap<String, Due> {

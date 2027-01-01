@@ -57,6 +57,7 @@ impl Preview {
         if let Some(s) = other {
             (d.state, d.posed) = (Arc::new(s), true);
             d.open = None;
+            d.note_number();
             d.arrange(cx);
         }
         match self.view.as_str() {
@@ -69,6 +70,30 @@ impl Preview {
             "compose" => d.compose(crate::compose::Purpose::New, true, window, cx),
             "trip" => d.go(crate::desk::Page::Trips, window, cx),
             "people" => d.go(crate::desk::Page::People, window, cx),
+            "payouts" => d.go(crate::desk::Page::Payouts, window, cx),
+            "paid" => {
+                if let Some(p) = d.paid().first().map(|p| p.id.clone()) {
+                    d.go_to_payout(crate::payouts::Chosen::Paid(p), window, cx);
+                }
+            }
+            "person" => {
+                d.people.choose(d.state.me.id.clone());
+                d.go(crate::desk::Page::People, window, cx);
+            }
+            "invite" => d.open_invite(window, cx),
+            "invited" => d.invite(None, "Emma Muster".into(), window, cx),
+            "reject" => {
+                d.open(d.state.receipts.iter().find(|r| r.status == groschen_model::Status::Open).map(|r| r.id.clone()), window, cx);
+                if let Some(id) = d.open.clone() {
+                    d.compose(crate::compose::Purpose::Reject(vec![id]), false, window, cx);
+                }
+            }
+            "rejected" => {
+                if let Some(receipt) = d.state.receipts.iter().find(|r| r.status == groschen_model::Status::Open).map(|r| r.id.clone()) {
+                    d.act(groschen_model::Action::SetStatus { receipt: receipt.clone(), status: groschen_model::Status::Rejected, text: "Das Frühstück war im Hotelpreis enthalten.".into() }, cx);
+                    d.open(Some(receipt), window, cx);
+                }
+            }
             "lists" => d.go(crate::desk::Page::Lists, window, cx),
             "settings" => d.go(crate::desk::Page::Settings, window, cx),
             "export" => d.export_list(window, cx),
