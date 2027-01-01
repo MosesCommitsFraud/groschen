@@ -189,7 +189,7 @@ impl Desk {
         let n = |n: usize, one: &str, many: &str| if n == 1 { format!("1 {one}") } else { format!("{n} {many}") };
         let input = |id: &'static str, label: &'static str, s: &Entity<InputState>, cx: &App| {
             let on = s.read(cx).focus_handle(cx).is_focused(window);
-            labelled(label, field_shell(id, on, false, cx).child(div().flex_1().min_w_0().child(input(s).appearance(false).px_0().body().aria_label(label))), cx)
+            labelled(label, box_shell(id, on, cx).child(div().flex_1().min_w_0().child(input(s).appearance(false).px_0().body().aria_label(label))), cx)
         };
         let foot = || div().flex().items_center().justify_end().gap(px(8.)).pt(px(8.));
         let quit = |text: &'static str, cx: &mut Context<Self>| button("export-leave", Kind::Quiet, cx).child(text).on_click(cx.listener(|this, _, w, cx| this.leave_export(w, cx)));

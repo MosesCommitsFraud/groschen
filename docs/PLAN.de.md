@@ -72,6 +72,7 @@ Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte ver
 
 ### Desktop
 
+- Links eine Leiste mit den Seiten (Belege, Reisen, für Admins Personen und Listen), darin „Neuer Beleg“, Diktat, Meine/Alle und unten die Einstellungen. Im schmalen Fenster wird daraus ein Menü in der Titelleiste.
 - Liste, Belegbild und Felder nebeneinander. Mit der Tastatur bedienbar.
 - Dateien hineinziehen, auch Anhänge aus Outlook.
 - Summen nach Zeitraum, Kategorie, Reise, Projekt und Kostenstelle.
@@ -90,6 +91,7 @@ Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte ver
 - **Phosphor-Icons, nie Lucide.** Keine Funkel-Symbole für KI.
 - Beträge mit Tabellenziffern, rechtsbündig.
 - Änderbare Werte sehen antippbar aus. Knöpfe stehen in einer Flucht.
+- Desktop: wie aus einem Guss, Vorbild sind Werkzeuge wie Linear und Figma. Neutrale Grautöne statt getönter Flächen, das Grün der Münze nur für die eine wichtige Aktion, die Auswahl und Zustände. Felder stehen als ruhige Zeilen da (Name links, Wert rechts) und zeigen Grund, Pfeil und Kalender erst unter dem Zeiger oder mit der Tastatur; ein leerer Wert heißt „Leer“. Kästen haben nur Felder ohne Namen daneben: Suche, Filter, Dialoge. Listenzeilen ohne Trennlinien, die gewählte Zeile als abgerundete Fläche. Eine Höhe für alle Knöpfe und Felder, eine für alle Leisten.
 - iPhone: Glas nur für Bedienelemente, Überschriften ohne Blase, Filter ohne Symbole, kein Logo über der Liste.
 - Diktat schreibt live ins Feld und lässt es danach offen.
 - Nichts, was nach Baukasten oder KI-generiert aussieht: keine Zierverläufe, kein Glanz, keine Illustrationen.
@@ -248,5 +250,6 @@ Nichts davon hält den Start auf.
 - [ ] Eine Musterabrechnung mit Reise von einer Steuerfachkraft ansehen lassen, und die Excel-Datei einmal in echtem Excel öffnen.
 - [ ] Plugin auf der eigenen Plattform installieren und die Verwaltungsseite einmal öffnen. Getestet ist sie bisher nur in einer nachgebauten Umgebung.
 - [ ] Ziel für die nächtliche Sicherung auf der Verwaltungsseite eintragen. Bis dahin wird nichts gesichert.
+- [ ] Entscheiden, ob die Desktop-App eine eigene Schrift mitbringen soll (etwa Inter, frei lizenziert). Zurzeit nimmt sie die des Systems, unter Windows Segoe UI Variable.
 - [ ] Entscheiden, ob die deutschen Commit-Texte auf `main` nachträglich ins Englische umgeschrieben werden. Das schreibt die Historie um, ändert alle Commit-IDs und braucht einen erzwungenen Push; offene Branches müssten danach umgezogen werden.
 - [ ] Entscheiden, ob Sicherungen verschlüsselt werden sollen. Zurzeit liegen sie lesbar am Ziel, samt dem Schlüssel des Servers. Verschlüsselt bräuchte es ein Kennwort, ohne das sich nichts zurückspielen lässt.

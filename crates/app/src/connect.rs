@@ -120,7 +120,7 @@ impl Desk {
                 let company = Client::look_at_code(&c.code.read(cx).value()).is_some_and(|i| i.company);
                 let field = |id: &'static str, label: &'static str, i: &Entity<InputState>| {
                     let on = i.read(cx).focus_handle(cx).is_focused(window);
-                    div().flex().flex_col().gap(px(5.)).child(div().text_color(t.muted).child(label)).child(field_shell(id, on, false, cx).h(px(36.)).child(div().flex_1().min_w_0().child(input(i).appearance(false).px_0().body().aria_label(label))))
+                    div().flex().flex_col().gap(px(5.)).child(div().text_color(t.muted).child(label)).child(box_shell(id, on, cx).h(px(34.)).child(div().flex_1().min_w_0().child(input(i).appearance(false).px_0().body().aria_label(label))))
                 };
                 page.child(
                     column()

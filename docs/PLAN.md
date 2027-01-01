@@ -72,6 +72,7 @@ The server checks on **every** request who a receipt belongs to. Only the admin 
 
 ### Desktop
 
+- On the left a bar with the pages (receipts, trips, for admins people and lists), holding “Neuer Beleg” (new receipt), dictation, mine/all and the settings at the bottom. In a narrow window it turns into a menu in the title bar.
 - List, receipt image and fields side by side. Usable with the keyboard.
 - Drag files in, including attachments from Outlook.
 - Sums by period, category, trip, project and cost center.
@@ -90,6 +91,7 @@ The server checks on **every** request who a receipt belongs to. Only the admin 
 - **Phosphor icons, never Lucide.** No sparkle symbols for AI.
 - Amounts with tabular figures, right-aligned.
 - Values that can be changed look tappable. Buttons line up.
+- Desktop: all of a piece, modeled on tools like Linear and Figma. Neutral grays instead of tinted surfaces, the green of the coin only for the one important action, the selection and states. Fields are calm rows (name on the left, value on the right) and show background, arrow and calendar only under the pointer or with the keyboard; an empty value reads “Leer”. Only fields without a name beside them have boxes: search, filters, dialogs. List rows without dividers, the selected row as a rounded surface. One height for all buttons and fields, one for all bars.
 - iPhone: glass only for controls, headings without a bubble, filters without symbols, no logo above the list.
 - Dictation writes live into the field and leaves it open afterwards.
 - Nothing that looks like a template or AI-generated: no decorative gradients, no gloss, no illustrations.
@@ -248,5 +250,6 @@ None of this holds up the start.
 - [ ] Have a tax professional look at a sample statement with a trip, and open the Excel file once in real Excel.
 - [ ] Install the plugin on your own platform and open the admin page once. So far it has only been tested in a mock environment.
 - [ ] Enter a target for the nightly backup on the admin page. Until then nothing is backed up.
+- [ ] Decide whether the desktop app should ship a typeface of its own (such as Inter, freely licensed). At the moment it uses the system one, Segoe UI Variable on Windows.
 - [ ] Decide whether the German commit messages on `main` are rewritten in English after the fact. That rewrites history, changes every commit ID and needs a forced push; open branches would have to be moved afterwards.
 - [ ] Decide whether backups should be encrypted. At the moment they are readable at the target, including the server's key. Encrypted, they would need a password without which nothing can be restored.
