@@ -16,7 +16,7 @@ settings:
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     TARGETED_DEVICE_FAMILY: "1"
     # The version follows Cargo.toml. The build number goes up by one with every merged state.
-    MARKETING_VERSION: "0.1.3"
+    MARKETING_VERSION: "0.1.4"
     CURRENT_PROJECT_VERSION: "1"
 packages:
   # the Rust core. The scheme below builds it; run ios/build-core.sh once before opening the project for the first time
