@@ -1,0 +1,28 @@
+[package]
+name = "groschen-export"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# A selection of receipts and trips as PDF, as ZIP of the originals and as Excel.
+[dependencies]
+groschen-model.workspace = true
+chrono.workspace = true
+thiserror.workspace = true
+# these two because 500 photos take minutes otherwise
+fast_image_resize = { version = "6", features = ["image"] }
+flate2 = "1"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+jpeg-encoder = { version = "0.7", features = ["simd"] }
+# the version the text extraction uses, so that there is only one
+lopdf = { version = "0.42", default-features = false }
+roxmltree = "0.21"
+rust_xlsxwriter = { version = "0.109", features = ["chrono"] }
+rustybuzz = "0.20"
+subsetter = "0.2"
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+
+[dev-dependencies]
+groschen-samples.workspace = true
+calamine = "0.41"
+hayro = "0.10"
