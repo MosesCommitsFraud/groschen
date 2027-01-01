@@ -1654,6 +1654,7 @@ dependencies = [
  "chrono",
  "groschen-model",
  "image",
+ "lopdf",
  "qrcode",
  "resvg",
 ]
