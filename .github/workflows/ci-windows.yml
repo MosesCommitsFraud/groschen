@@ -37,7 +37,7 @@ jobs:
             files=$(git diff --name-only HEAD^1 HEAD)
             # every pull request changes our own version in there, which means nothing
             packages() { git show "$1:Cargo.lock" | awk '/^name = /{n=$3} /^version = /{if (n !~ /^"groschen/) print n, $3}' | sort; }
-            if ! grep -qE '^(crates/(app|client|export|intake|link|model|samples)/|assets/|scripts/screenshots|\.github/workflows/ci-windows)' <<< "$files" \
+            if ! grep -qE '^(crates/(app|client|export|intake|link|model|samples)/|assets/|scripts/(screenshots|shot)|\.github/workflows/ci-windows)' <<< "$files" \
               && [ -z "$(comm -13 <(packages HEAD^1) <(packages HEAD))" ]; then app=false; fi
           fi
           echo "app=$app" | tee -a "$GITHUB_OUTPUT"

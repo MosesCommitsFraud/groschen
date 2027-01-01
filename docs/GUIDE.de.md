@@ -59,7 +59,13 @@ Zurückspielen: siehe [Beschreibung des Plugins](../plugins/groschen/README.de.m
 
 1. `Groschen-Setup-….exe` von der [Seite mit den Versionen](https://github.com/MosesCommitsFraud/groschen/releases) laden und starten.
 2. Der Installer ist nicht signiert. Windows warnt deshalb: „Weitere Informationen“, dann „Trotzdem ausführen“.
-3. Firmencode und Namen eingeben. Sobald ein Admin bestätigt hat, geht es von selbst weiter.
+3. Es öffnet sich das Fenster „Groschen Setup“. Es zeigt den Ordner, in den installiert wird, „Ändern“ wählt einen anderen. Wer keine Verknüpfung auf dem Desktop will, nimmt den Haken heraus. Dann „Installieren“.
+4. Am Ende „Öffnen“.
+5. Firmencode und Namen eingeben. Sobald ein Admin bestätigt hat, geht es von selbst weiter.
+
+Installiert wird nur für das eigene Windows-Konto, Adminrechte braucht es nicht. Ist schon eine ältere Version da, steht im Fenster „Aktualisieren“, und der Ordner bleibt derselbe. Neue Versionen lädt die App sonst selbst und zeigt oben „Aktualisieren“.
+
+Entfernen lässt sich Groschen in den Windows-Einstellungen unter den installierten Apps. Dabei fragt es, ob auch die Belege auf dem Computer gelöscht werden sollen. Auf dem Server bleiben sie.
 
 Belege kommen so hinein: Dateien oder Outlook-Anhänge ins Fenster ziehen, mit Strg+V einfügen, über „Neuer Beleg“ (Strg+N) auswählen oder diktieren.
 
@@ -89,6 +95,8 @@ brew install xcodegen
 Auf einem echten iPhone ist dieser Weg noch nicht ausprobiert. Mit einem kostenlosen Apple-Konto läuft eine App sieben Tage, dann `ios/install.sh` noch einmal, und beim ersten Start muss auf dem iPhone dem Entwickler vertraut werden (Einstellungen, Allgemein, VPN & Geräteverwaltung). Ob ein kostenloses Konto alles anlegen darf, was die App braucht (eine gemeinsame Gruppe für App, Teilen und Widget), ist nicht geprüft. Eine Bundle-ID, die ein Team einmal angemeldet hat, ist für jedes andere vergeben: für TestFlight später dasselbe Team nehmen oder eine andere ID.
 
 TestFlight kommt danach: [`TESTFLIGHT.de.md`](TESTFLIGHT.de.md).
+
+Erste Schritte und was zu tun ist, wenn nichts ankommt, stehen in der [Hilfe](HELP.de.md).
 
 Der Plus-Knopf bietet Foto, Datei und Diktat. Aus Mail, Dateien und anderen Apps kommen Belege über „Teilen“ nach Groschen, auch ohne Netz.
 

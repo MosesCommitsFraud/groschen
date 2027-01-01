@@ -7,10 +7,10 @@ Uploading is done by hand only. No script and no CI does it.
 ## Set up once
 
 1. Copy `ios/Config/Local.example.xcconfig` to `Local.xcconfig` and enter your team and your own bundle ID. The file stays local.
-2. Open Xcode (`cd ios && ./build-core.sh && xcodegen && open Groschen.xcodeproj`) and check under “Signing & Capabilities” that all three targets have a profile. Xcode creates along the way:
+2. Be signed in to Xcode with the team's Apple account (Settings, Accounts). The first time, `ios/release.sh` lets Xcode create:
    - App IDs: `<bundle ID>`, `<bundle ID>.share`, `<bundle ID>.widget`
    - App group: `group.<bundle ID>`. Without it, shared items do not arrive and the widget stays empty.
-3. Create an app with this bundle ID in App Store Connect, primary language German.
+3. The app “Groschen: Spesen” with the bundle ID `app.groschen.ios` already exists in App Store Connect, primary language German. If you build for a team of your own, create one with your bundle ID.
 
 ## Every version
 
@@ -23,10 +23,12 @@ Uploading is done by hand only. No script and no CI does it.
 
 | Question | Answer |
 |---|---|
-| Encryption | Exempt only. `ITSAppUsesNonExemptEncryption` is `NO`, so Apple does not ask |
+| Encryption | Apple asks with every build. The app encrypts the connection to the server with standard methods (TLS 1.3), but with its own library in addition to the one in iOS. The answer is a declaration to Apple and belongs to the owner of the app. Once it is settled, it goes into `ios/project.yml` as `ITSAppUsesNonExemptEncryption` |
 | Data collected | None. Receipts only go to the company's own server |
 | Sign-in for review | Not needed: “Ansehen ohne Server” shows everything with made-up receipts |
 | For testing | Scan a receipt, change values, create a trip, share from Mail or Files |
+
+The texts of the store page, the notes for the reviewers and suggestions for Apple's questions are in [`APPSTORE.md`](APPSTORE.md).
 
 Internal testers (up to 100, within the team) need no review by Apple, external ones do.
 

@@ -61,7 +61,13 @@ Restoring: see the [plugin's description](../plugins/groschen/README.md#restorin
 
 1. Download `Groschen-Setup-….exe` from the [releases page](https://github.com/MosesCommitsFraud/groschen/releases) and run it.
 2. The installer is not signed, so Windows warns: “More info”, then “Run anyway”.
-3. Enter the company code and your name. As soon as an admin has confirmed you, it carries on by itself.
+3. The window “Groschen Setup” opens. It shows the folder it installs into; “Ändern” picks another one. If you do not want a shortcut on the desktop, clear the tick. Then “Installieren”.
+4. At the end, “Öffnen”.
+5. Enter the company code and your name. As soon as an admin has confirmed you, it carries on by itself.
+
+It is installed for your own Windows account only and needs no admin rights. If an older version is there, the window says “Aktualisieren” and the folder stays the same. Otherwise the app downloads new versions itself and shows “Aktualisieren” at the top.
+
+Groschen can be removed in the Windows settings under the installed apps. It asks whether to delete the receipts on the computer as well. They stay on the server.
 
 This is how receipts get in: drag files or Outlook attachments into the window, paste with Ctrl+V, pick them with “Neuer Beleg” (Ctrl+N), or dictate.
 
@@ -91,6 +97,8 @@ brew install xcodegen
 This path has not been tried on a real iPhone yet. With a free Apple account an app runs for seven days, then run `ios/install.sh` again, and on the first start the developer has to be trusted on the iPhone (Settings, General, VPN & Device Management). Whether a free account may create everything the app needs (a shared group for app, share extension and widget) has not been checked. A bundle ID that one team has registered is taken for every other team: use the same team for TestFlight later, or a different ID.
 
 TestFlight comes after that: [`TESTFLIGHT.md`](TESTFLIGHT.md).
+
+First steps, and what to do when nothing arrives, are in the [help](HELP.md).
 
 The plus button offers photo, file and dictation. From Mail, Files and other apps, receipts reach Groschen through “Share”, even without a connection.
 

@@ -195,6 +195,8 @@ In order. Each one ends runnable, with tests, a new version and an updated plan.
 - [x] Mac app: `scripts/mac-app.sh` builds the app and a disk image for Apple silicon. Signed for your own Mac only, without updates and not published
 - [x] Short guide for server and apps
 - [x] TestFlight prepared but not uploaded: [`TESTFLIGHT.md`](TESTFLIGHT.md)
+- [x] The installer opens a setup window of its own, drawn by the app: falling coins are the progress, at the end they form the row of the icon. Every merge that changes the desktop app publishes its version as a pre-release
+- [x] App Store Connect: app created, store page in German and English, texts in [`APPSTORE.md`](APPSTORE.md). Nothing uploaded or submitted
 
 *Done when installation and update run through on a fresh Windows.*
 
@@ -248,6 +250,7 @@ None of this holds up the start.
 - [x] The server image on GitHub is publicly available.
 - [ ] Go through `docs/WINDOWS-TEST.md` on a real Windows PC.
 - [ ] Create `ios/Config/Local.xcconfig` with team and bundle ID, put the app on your own iPhone with `ios/install.sh` and go through the list in `docs/TESTFLIGHT.md`. TestFlight comes last, uploading is done by hand only.
+- [ ] App Store Connect: confirm privacy answers, age rating and EU trader status, enter the copyright, add screenshots, upload a build. Suggestions are in [`APPSTORE.md`](APPSTORE.md).
 - [x] Try operating the iPhone app in the simulator on your own Mac.
 - [ ] Decide whether installer and Mac app should be signed. That costs money every year; without it Windows warns during installation.
 - [ ] Have a tax professional look at a sample statement with a trip, and open the Excel file once in real Excel.
