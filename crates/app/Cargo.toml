@@ -16,7 +16,7 @@ driver = ["gpui-kit/driver"]
 groschen-client.workspace = true
 groschen-model.workspace = true
 # without the kit's own icons
-gpui-kit = { version = "1.0.0", default-features = false, features = ["gpui-pre", "component", "x11", "web-threads"] }
+gpui-kit = { version = "=1.0.0", default-features = false, features = ["gpui-pre", "component", "x11", "web-threads"] }
 chrono.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -27,7 +27,7 @@ futures = "0.3"
 anyhow = "1"
 
 [dev-dependencies]
-gpui-kit = { version = "1.0.0", default-features = false, features = ["gpui-pre", "component", "x11", "web-threads", "test-support"] }
+gpui-kit = { version = "=1.0.0", default-features = false, features = ["gpui-pre", "component", "x11", "web-threads", "test-support"] }
 resvg = { version = "0.49", default-features = false }
 
 [target.'cfg(windows)'.dependencies]
