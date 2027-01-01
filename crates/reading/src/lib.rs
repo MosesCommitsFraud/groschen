@@ -1,12 +1,30 @@
 //! From "a receipt with files has arrived" to "these are its values, and these are doubtful".
 
 pub mod rates;
+mod ask;
+mod check;
+mod hints;
+mod pdf;
+mod picture;
+mod read;
+mod spoken;
+mod text;
+mod till;
+mod xml;
+
+#[cfg(test)]
+extern crate self as groschen_reading;
+#[cfg(test)]
+#[path = "../tests/common/mod.rs"]
+mod common;
+#[cfg(test)]
+mod wrong;
 
 use chrono::NaiveDate;
 use groschen_link::ai::AiServer;
 use groschen_model::rules::Found;
 use groschen_model::{Lists, Receipt, Trip};
-pub use rates::Rates;
+pub use rates::{Rates, fetch_rates};
 
 /// Where the originals and the pictures of their pages are.
 pub trait Files: Send + Sync {
@@ -38,7 +56,7 @@ pub enum Problem {
     Never(String),
 }
 
-/// Reads a receipt.
-pub async fn read(_receipt: &Receipt, _files: &dyn Files, _ctx: &Context, _ai: Option<&AiServer>) -> Result<Found, Problem> {
-    Err(Problem::Later("Das Auslesen ist noch nicht eingebaut.".into()))
+/// Reads a receipt. At most three questions to the AI, one after the other.
+pub async fn read(receipt: &Receipt, files: &dyn Files, ctx: &Context, ai: Option<&AiServer>) -> Result<Found, Problem> {
+    read::read(receipt, files, ctx, ai).await
 }

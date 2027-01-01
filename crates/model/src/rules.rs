@@ -4,7 +4,7 @@ use crate::action::{Action, NewReceipt};
 use crate::format;
 use crate::id::{is_file_id, is_id};
 use crate::people::Lists;
-use crate::receipt::{Change, Field, FileRef, Hint, Mark, Receipt, Source, Status, Tax};
+use crate::receipt::{Change, Field, FileRef, Hint, HintKind, Mark, Receipt, Source, Status, Tax};
 use crate::trip::Trip;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -177,7 +177,25 @@ fn edit(r: &mut Receipt, changes: &[Change], actor: Actor, lists: &Lists, log: &
             put(r, Change::Taxes(vec![t]), Mark { doubt: String::new(), ..mark }, lists, log);
         }
     }
+    // what was missing may be there now, or the other way round
+    if r.reading.done.is_some() && [Field::Guests, Field::Occasion, Field::Category].iter().any(|f| given.contains(f)) {
+        r.hints.retain(|h| h.kind != HintKind::Missing);
+        r.hints.extend(missing(r));
+    }
     Ok(())
+}
+
+/// What the tax office wants to know about a business meal and is not filled in.
+pub fn missing(r: &Receipt) -> Option<Hint> {
+    let f = &r.fields;
+    let text = match (f.guests.is_empty(), f.occasion.is_empty()) {
+        _ if f.category != crate::people::MEAL => return None,
+        (true, true) => "Für eine Bewirtung fehlen Teilnehmer und Anlass.",
+        (true, false) => "Für eine Bewirtung fehlen die Teilnehmer.",
+        (false, true) => "Für eine Bewirtung fehlt der Anlass.",
+        (false, false) => return None,
+    };
+    Some(Hint { kind: HintKind::Missing, text: text.into() })
 }
 
 fn status(s: Status) -> String {
