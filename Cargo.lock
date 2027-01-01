@@ -1502,6 +1502,7 @@ dependencies = [
  "groschen-reading",
  "groschen-samples",
  "iroh",
+ "png",
  "qrcode",
  "reqwest",
  "rusqlite",
