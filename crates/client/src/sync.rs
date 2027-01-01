@@ -2,8 +2,8 @@
 
 use crate::disk::put_json;
 use crate::{Client, ClientError, DEVICE_KEY, Failure, Inner, broken, lock, now, runtime};
-use groschen_link::proto::{Changes, ErrorCode, Event, MAX_OPS, PIECE, files_of, pieces};
-use groschen_link::{Link, LinkError, Ticket};
+use groschen_link::proto::{Changes, ErrorCode, Event, MAX_OPS, Me, PIECE, files_of, pieces};
+use groschen_link::{Link, LinkError, Ticket, net};
 use groschen_model::{Access, Op, Outcome, file_id};
 use rusqlite::params;
 use std::collections::BTreeSet;
@@ -15,8 +15,9 @@ use std::time::Duration;
 
 /// How long to wait after a failure, doubling up to the second.
 const RETRY: (Duration, Duration) = (Duration::from_secs(3), Duration::from_secs(300));
-/// How often a waiting device asks whether it has been let in.
+/// How often a waiting device asks whether it has been let in, and a blocked one.
 const KNOCK: Duration = Duration::from_secs(5);
+const KNOCK_BLOCKED: Duration = Duration::from_secs(300);
 
 pub fn start(c: &Arc<Client>) {
     let weak = Arc::downgrade(c);
@@ -27,6 +28,9 @@ async fn run(weak: Weak<Client>) {
     let mut wait = RETRY.0;
     loop {
         let Some(c) = weak.upgrade() else { return };
+        if c.closed.load(Ordering::Relaxed) {
+            return;
+        }
         if lock(&c.inner).server.is_none() {
             c.wake.notified().await;
             continue;
@@ -42,7 +46,8 @@ async fn run(weak: Weak<Client>) {
         if !c.active.load(Ordering::Relaxed) {
             c.wake.notified().await;
         } else if access != Some(Access::Active) {
-            tokio::select! { _ = tokio::time::sleep(KNOCK) => {}, _ = c.wake.notified() => {} }
+            let pause = if access == Some(Access::Blocked) { KNOCK_BLOCKED } else { KNOCK };
+            tokio::select! { _ = tokio::time::sleep(pause) => {}, _ = c.wake.notified() => {} }
         } else {
             tokio::select! { _ = news(&c) => {}, _ = c.wake.notified() => {} }
         }
@@ -109,9 +114,8 @@ pub async fn leave(c: &Arc<Client>) -> Result<(), ClientError> {
         && let Ok(l) = link(c).await
     {
         // without a connection an admin can remove the device later; what is here goes anyway
-        let me = async { l.devices().await.ok()?.into_iter().find(|d| d.this) };
-        if let Ok(Some(d)) = tokio::time::timeout(Duration::from_secs(10), me).await {
-            l.remove_device(&d.id).await.ok();
+        if let Ok(k) = c.secret() {
+            tokio::time::timeout(Duration::from_secs(10), l.remove_device(&net::device_id(&k))).await.ok();
         }
         l.close().await;
     }
@@ -125,9 +129,15 @@ pub async fn leave(c: &Arc<Client>) -> Result<(), ClientError> {
 
 pub async fn round(c: &Arc<Client>) -> Result<(), ClientError> {
     let _one = c.round.lock().await;
+    let access = || lock(&c.inner).me.person.as_ref().map(|p| p.access);
+    let before = access();
     lock(&c.inner).syncing = true;
     c.redraw();
     let result = exchange(c).await;
+    if before != access() {
+        // somebody else asked for this round: the loop that listens for news waits for something else
+        c.wake.notify_one();
+    }
     {
         let mut i = lock(&c.inner);
         i.syncing = false;
@@ -172,18 +182,50 @@ async fn exchange(c: &Arc<Client>) -> Result<(), LinkOr> {
     let waiting = lock(&c.inner).me.person.as_ref().is_none_or(|p| p.access != Access::Active);
     if waiting {
         let me = l.hello().await?;
-        let active = me.person.as_ref().is_some_and(|p| p.access == Access::Active);
         if me.person.is_none() {
             return Err(LinkOr::Link(LinkError::Refused { code: ErrorCode::NotPaired, text: "Dieses Gerät ist nicht mehr verbunden.".into() }));
         }
+        let active = me.person.as_ref().is_some_and(|p| p.access == Access::Active);
         lock(&c.disk).set_json("me", &me).map_err(broken)?;
         lock(&c.inner).me = me;
         if !active {
             return Ok(());
         }
     }
-    send(c, &l).await?;
-    fetch_changes(c, &l).await
+    let result = async {
+        send(c, &l).await?;
+        fetch_changes(c, &l).await
+    }
+    .await;
+    match &result {
+        Err(LinkOr::Link(e)) if e.code() == Some(ErrorCode::NotLetIn) => {
+            // blocked since the last time: what was here is no longer theirs to see, what was not sent stays
+            let me = l.hello().await?;
+            forget(c, &me).map_err(broken)?;
+            Ok(())
+        }
+        _ => result,
+    }
+}
+
+/// Keeps only what this device has made itself and not sent yet.
+fn forget(c: &Client, me: &Me) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let mut i = lock(&c.inner);
+    let old = files(&i);
+    lock(&c.disk).write(|tx| {
+        tx.execute_batch("DELETE FROM receipts; DELETE FROM trips; DELETE FROM meta WHERE k IN ('upto','epoch','people');")?;
+        put_json(tx, "me", me)
+    })?;
+    (i.receipts, i.trips, i.people) = Default::default();
+    (i.upto, i.epoch, i.me) = (0, String::new(), me.clone());
+    lock(&c.disk).remove(old.difference(&files(&i)));
+    Ok(())
+}
+
+/// Every file the receipts and unsent actions on this device speak of.
+fn files(i: &Inner) -> BTreeSet<String> {
+    let receipts = i.receipts.values().flat_map(|r| files_of(&r.files));
+    receipts.chain(i.ops.iter().flat_map(|(o, _)| files_of(o.action.files()))).map(|(f, _)| f).collect()
 }
 
 /// Everything this device has done and the server does not have, in order.
@@ -255,11 +297,20 @@ fn fail(c: &Client, op: &Op, text: &str) -> Result<(), ClientError> {
 /// Sends the pieces the server does not have yet.
 async fn upload(c: &Client, l: &Link, files: Vec<(String, u64)>) -> Result<(), LinkOr> {
     for (id, missing) in l.missing(files.clone()).await? {
+        if missing.is_empty() {
+            continue;
+        }
         let size = files.iter().find(|(f, _)| *f == id).map_or(0, |(_, s)| *s);
         let path = lock(&c.disk).file(&id).ok_or_else(|| ClientError::Message("Die Datei ist auf diesem Gerät nicht mehr vorhanden.".into()))?;
         for piece in missing {
             let data = read_piece(&path, piece).map_err(broken)?;
-            l.put_piece(&id, size, piece, data).await?;
+            match l.put_piece(&id, size, piece, data).await {
+                // damaged on the way: again in the next round. Damaged here: never
+                Err(e) if e.code() == Some(ErrorCode::Invalid) && std::fs::read(&path).map_or(true, |d| file_id(&d) != id) => {
+                    return Err(ClientError::Message("Die Datei ist auf diesem Gerät beschädigt.".into()).into());
+                }
+                r => r?,
+            }
         }
     }
     Ok(())
@@ -279,7 +330,15 @@ async fn fetch_changes(c: &Arc<Client>, l: &Link) -> Result<(), LinkOr> {
             let i = lock(&c.inner);
             (i.upto, i.epoch.clone(), i.all)
         };
-        let changes = l.pull(upto, &epoch, all).await?;
+        let changes = match l.pull(upto, &epoch, all).await {
+            // no admin any more: back to one's own, which also forgets those of the others
+            Err(e) if all && e.code() == Some(ErrorCode::NotAllowed) => {
+                lock(&c.inner).all = false;
+                lock(&c.disk).set_json("all", &false).map_err(broken)?;
+                continue;
+            }
+            r => r?,
+        };
         let more = changes.more;
         store(c, changes).map_err(broken)?;
         c.redraw();
@@ -294,6 +353,7 @@ async fn fetch_changes(c: &Arc<Client>, l: &Link) -> Result<(), LinkOr> {
 
 fn store(c: &Client, n: Changes) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let mut i = lock(&c.inner);
+    let before = files(&i);
     lock(&c.disk).write(|tx| {
         if n.reset {
             tx.execute_batch("DELETE FROM receipts; DELETE FROM trips;")?;
@@ -324,7 +384,8 @@ fn store(c: &Client, n: Changes) -> Result<(), Box<dyn std::error::Error + Send 
     }
     i.receipts.extend(n.receipts.into_iter().map(|r| (r.id.clone(), r)));
     i.trips.extend(n.trips.into_iter().map(|t| (t.id.clone(), t)));
-    i.people.extend(n.people.into_iter().map(|p| (p.id.clone(), p)));
+    // always all there are: who was turned away is not among them
+    i.people = n.people.into_iter().map(|p| (p.id.clone(), p)).collect();
     lock(&c.disk).set_json("people", &i.people)?;
     if !n.more {
         i.ops.retain(|(_, sent)| !sent);
@@ -335,6 +396,12 @@ fn store(c: &Client, n: Changes) -> Result<(), Box<dyn std::error::Error + Send 
     }
     if let Some(r) = n.rates {
         i.rates = r;
+    }
+    // pictures of receipts that are no longer here. After a new beginning only once all of it is there
+    i.orphans.extend(before);
+    if !n.more {
+        let old = std::mem::take(&mut i.orphans);
+        lock(&c.disk).remove(old.difference(&files(&i)));
     }
     Ok(())
 }
