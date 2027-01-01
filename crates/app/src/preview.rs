@@ -1,0 +1,89 @@
+//! The app with made-up receipts, for screenshots and for trying it out without a server.
+//!
+//! `GROSCHEN_DEMO=person|admin` turns it on; then `GROSCHEN_THEME=light|dark`, `GROSCHEN_SIZE=1360x860` and
+//! `GROSCHEN_VIEW` choose what is to be seen.
+
+use crate::desk::Desk;
+use crate::theme::Choice;
+use gpui_kit::*;
+use groschen_client::{Standing, State};
+use groschen_intake::Incoming;
+use std::sync::Arc;
+
+/// Made up.
+const INVOICE: &str = include_str!("../assets/beispiel-rechnung.xml");
+
+#[derive(Clone, Debug, Default)]
+pub struct Preview {
+    /// Whether as an admin.
+    pub demo: Option<bool>,
+    pub theme: Option<Choice>,
+    pub size: Option<(f32, f32)>,
+    pub view: String,
+}
+
+impl Preview {
+    pub fn from_env() -> Self {
+        let get = |n: &str| std::env::var(n).unwrap_or_default();
+        Self {
+            demo: match get("GROSCHEN_DEMO").as_str() {
+                "person" => Some(false),
+                "admin" => Some(true),
+                _ => None,
+            },
+            theme: match get("GROSCHEN_THEME").as_str() {
+                "light" => Some(Choice::Light),
+                "dark" => Some(Choice::Dark),
+                _ => None,
+            },
+            size: get("GROSCHEN_SIZE").split_once('x').and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?))),
+            view: get("GROSCHEN_VIEW"),
+        }
+    }
+
+    pub fn apply(&self, d: &mut Desk, window: &mut Window, cx: &mut Context<Desk>) {
+        if self.demo.is_none() {
+            return;
+        }
+        let standing = |s| Some(State { standing: s, company: "Muster GmbH".into(), ..Default::default() });
+        let other = match self.view.as_str() {
+            "connect" => standing(Standing::New),
+            "waiting" => standing(Standing::Waiting),
+            "blocked" => standing(Standing::Blocked),
+            "empty" => Some(State { receipts: vec![], trips: vec![], ..(*d.state).clone() }),
+            _ => None,
+        };
+        if let Some(s) = other {
+            (d.state, d.posed) = (Arc::new(s), true);
+            d.open = None;
+            d.arrange(cx);
+        }
+        match self.view.as_str() {
+            "list" => d.open(None, window, cx),
+            "filter" => d.list.filter_open = true,
+            "compose" => d.compose(crate::compose::Purpose::New, true, window, cx),
+            "trip" => d.go(crate::desk::Page::Trips, window, cx),
+            "people" => d.go(crate::desk::Page::People, window, cx),
+            "lists" => d.go(crate::desk::Page::Lists, window, cx),
+            "settings" => d.go(crate::desk::Page::Settings, window, cx),
+            "export" => d.export_list(window, cx),
+            "several" => {
+                d.list.picked = d.listed().into_iter().skip(1).take(4).collect();
+                cx.notify();
+            }
+            "drop" => (d.hover, d.posed) = (Some(crate::add::Hover { receipt: d.open.clone() }), true),
+            "invoice" => d.take_in(vec![Incoming::Data { name: "Rechnung 2027-118.xml".into(), data: INVOICE.into() }], None, window, cx),
+            "question" | "foreign" | "doubt" => {
+                let want = self.view.clone();
+                let found = d.state.receipts.iter().find(|r| match want.as_str() {
+                    "question" => !r.question.is_empty(),
+                    "foreign" => r.is_foreign(),
+                    _ => r.doubts().next().is_some(),
+                });
+                let id = found.map(|r| r.id.clone());
+                d.open(id, window, cx);
+            }
+            _ => {}
+        }
+    }
+}
