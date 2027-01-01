@@ -4311,6 +4311,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "groschen-whole"
+version = "0.1.14"
+dependencies = [
+ "chrono",
+ "groschen-client",
+ "groschen-export",
+ "groschen-link",
+ "groschen-model",
+ "groschen-reading",
+ "groschen-samples",
+ "groschen-server",
+ "iroh",
+ "serde_json",
+ "tokio",
+ "zip",
+]
+
+[[package]]
 name = "guillotiere"
 version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
