@@ -1,0 +1,26 @@
+[package]
+name = "groschen-mobile"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# What the iPhone app calls: `ios/build-core.sh` makes an XCFramework and the Swift side of it.
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[[bin]]
+name = "uniffi-bindgen-swift"
+path = "src/bindgen.rs"
+required-features = ["bindgen"]
+
+[features]
+bindgen = ["uniffi/cli"]
+
+[dependencies]
+groschen-client.workspace = true
+chrono.workspace = true
+thiserror.workspace = true
+uniffi = { version = "0.33", default-features = false, features = ["macro-scaffolding"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt", "macros"] }
