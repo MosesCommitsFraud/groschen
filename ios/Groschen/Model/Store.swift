@@ -45,11 +45,11 @@ final class Store {
         return Store(core: try Core.open(folder: folder.path(percentEncoded: false), device: deviceName, observer: changes, secrets: Keychain()), changes: changes, inbox: .shared)
     }
 
-    /// Made-up receipts, gone with the next start.
+    /// Made-up receipts, gone with the next start. Launch argument `-noAI YES`: as if the server had no AI.
     static func demo() throws -> Store {
         let changes = Changes()
         let folder = URL.temporaryDirectory.appending(path: "Vorschau")
-        return Store(core: try Core.demo(folder: folder.path(percentEncoded: false), observer: changes, secrets: NoSecrets()), changes: changes, inbox: Inbox(folder: .temporaryDirectory.appending(path: "Vorschau-Eingang")))
+        return Store(core: try Core.demo(folder: folder.path(percentEncoded: false), ai: !UserDefaults.standard.bool(forKey: "noAI"), observer: changes, secrets: NoSecrets()), changes: changes, inbox: Inbox(folder: .temporaryDirectory.appending(path: "Vorschau-Eingang")))
     }
 
     private func refresh() {

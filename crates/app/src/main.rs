@@ -86,7 +86,7 @@ fn main() {
         observer: Arc::new(Bell(bell)),
     };
     let client = match preview.demo {
-        Some(admin) => Client::demo(config, admin),
+        Some(admin) => Client::demo(config, admin, preview.view != "fill"),
         None => Client::open(config),
     };
     let (urls, mut opened_urls) = unbounded::<String>();

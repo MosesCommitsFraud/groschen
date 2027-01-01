@@ -162,6 +162,71 @@ final class PreviewTests: Walk {
         isOneLine("Gasthaus Zur Linde")
     }
 
+    /// A server without an AI: the picture is there, and somebody enters what it says.
+    func testFill() {
+        startPreview(["-noAI", "YES", "-samples", "taxi"])
+        XCTAssert(row("Neuer Beleg").waitForExistence(timeout: 5))
+        snap("liste")
+        XCTAssert(row("Neuer Beleg").label.contains("Ausfüllen"))
+
+        // a new one opens by itself
+        tap(app.buttons["Neue Ausgabe"])
+        tap(app.buttons["Foto"])
+        tap(app.buttons["Aufnehmen"])
+        XCTAssert(app.buttons.matching(NSPredicate(format: "label ENDSWITH 'ansehen'")).firstMatch.waitForExistence(timeout: 30))
+        tap(app.buttons["Fertig"])
+        let amount = field("Betrag")
+        XCTAssert(amount.waitForExistence(timeout: 40))
+        XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        XCTAssert(thing("Seite des Belegs").isHittable, "the picture is hidden")
+        snap("betrag")
+        app.typeText("23,50")
+        tap(app.buttons["Weiter"])
+        app.typeText("Taxi zum Kunden")
+        snap("was")
+        app.typeText("\n")
+        wait("the keyboard is gone") { !self.app.keyboards.firstMatch.exists }
+        snap("ohne-tastatur")
+        audit("Ausfüllen")
+        XCTAssertFalse(app.buttons["Nächster Beleg"].exists, "the date is missing")
+        tap(app.buttons["Heute"])
+        snap("fertig")
+
+        // then the one that was there before
+        tap(app.buttons["Nächster Beleg"])
+        XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertNotEqual(value(field("Betrag")), "23,50 €")
+        snap("naechster")
+        app.typeText("4")
+        tap(app.buttons["Weiter"])
+        app.typeText("Parken\n")
+        tap(app.buttons["Heute"])
+        tap(app.buttons["Fertig"])
+        XCTAssert(app.navigationBars["Ausgaben"].waitForExistence(timeout: 10))
+        XCTAssert(row("Taxi zum Kunden").exists)
+        XCTAssertFalse(thing(with: "Ausfüllen").exists)
+        snap("alles-ausgefuellt")
+    }
+
+    /// The same in the largest type: picture and amount have to fit above the keyboard.
+    func testFillLargest() {
+        startPreview(["-noAI", "YES"], largest: true)
+        tap(row("Neuer Beleg"))
+        XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        XCTAssert(field("Betrag").isHittable, "the amount is hidden")
+        snap("betrag")
+        app.typeText("4")
+        tap(app.buttons["Weiter"])
+        app.typeText("Parken\n")
+        snap("was")
+        // half a page moves by less than a whole one
+        for _ in 0..<8 where !app.buttons["Heute"].isHittable { drag(0.85, 0.72) }
+        snap("datum")
+        tap(app.buttons["Heute"])
+        XCTAssert(app.buttons["Fertig"].waitForExistence(timeout: 5))
+        snap("fertig")
+    }
+
     func testPicture() {
         startPreview()
         tap(row("2 Übernachtungen"))

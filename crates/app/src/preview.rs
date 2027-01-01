@@ -1,7 +1,7 @@
 //! The app with made-up receipts, for screenshots and for trying it out without a server.
 //!
 //! `GROSCHEN_DEMO=person|admin` turns it on; then `GROSCHEN_THEME=light|dark`, `GROSCHEN_SIZE=1360x860` and
-//! `GROSCHEN_VIEW` choose what is to be seen.
+//! `GROSCHEN_VIEW` choose what is to be seen. With the view `fill` the server has no AI.
 
 use crate::desk::Desk;
 use crate::theme::Choice;
@@ -71,6 +71,11 @@ impl Preview {
             "several" => {
                 d.list.picked = d.listed().into_iter().skip(1).take(4).collect();
                 cx.notify();
+            }
+            "fill" => {
+                let id = d.state.receipts.iter().find(|r| r.is_to_fill()).map(|r| r.id.clone());
+                d.open(id, window, cx);
+                d.start_filling(window, cx);
             }
             "drop" => (d.hover, d.posed) = (Some(crate::add::Hover { receipt: d.open.clone() }), true),
             "invoice" => d.take_in(vec![Incoming::Data { name: "Rechnung 2027-118.xml".into(), data: INVOICE.into() }], None, window, cx),

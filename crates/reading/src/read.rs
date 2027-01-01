@@ -245,13 +245,15 @@ async fn settle(ai: &impl Ai, start: Instant, r: &Reply, a: Answer, receipt: &Re
 }
 
 pub async fn read(receipt: &Receipt, files: &dyn Files, ctx: &Context, ai: Option<&impl Ai>) -> Result<Found, Problem> {
-    let no_ai = || Problem::Later("Es ist keine KI eingerichtet.".into());
     let start = Instant::now();
     if receipt.files.is_empty() {
         if receipt.spoken.trim().is_empty() {
             return Err(Problem::Never("Es gibt nichts zu lesen.".into()));
         }
-        let ai = ai.ok_or_else(no_ai)?;
+        let Some(ai) = ai else {
+            let j = check::dictated(&by_ear(receipt, ctx), receipt, ctx);
+            return Ok(found(receipt, ctx, j, String::new(), &About::default()));
+        };
         let r = ask(ai, ask::dictated(receipt, ctx)).await.map_err(problem)?;
         let a = ask::answer(&r.data, receipt, ctx);
         let (_, j) = settle(ai, start, &r, a, receipt, ctx, |a| check::dictated(a, receipt, ctx)).await;
@@ -282,7 +284,8 @@ pub async fn read(receipt: &Receipt, files: &dyn Files, ctx: &Context, ai: Optio
     let ai = match ai {
         Some(ai) => ai,
         None if !m.tills.is_empty() => return Ok(by_code()),
-        None => return Err(no_ai()),
+        // a person fills it in and has the picture beside it; only what the files say by themselves is left to say
+        None => return Ok(Found { hints: hints(receipt, &About { text: &m.paper.text, ..Default::default() }, ctx), ..Default::default() }),
     };
     let r = match first(ai, receipt, ctx, &m).await {
         Ok(r) => r,
@@ -311,6 +314,14 @@ pub async fn read(receipt: &Receipt, files: &dyn Files, ctx: &Context, ai: Optio
     }
     let about = About { text: &m.paper.text, recipient: &a.recipient, tax_number: &a.tax_number, confirmed: j.confirmed };
     Ok(found(receipt, ctx, j, r.model, &about))
+}
+
+/// What can be heard without an AI: the words as they were said, and the amount if there was just one.
+fn by_ear(receipt: &Receipt, ctx: &Context) -> Answer {
+    let said = crate::spoken::listen(&receipt.spoken, ask::created(receipt, ctx));
+    let what = receipt.spoken.split_whitespace().collect::<Vec<_>>().join(" ");
+    let what = if what.chars().count() > 80 { what.chars().take(79).chain(['…']).collect() } else { what };
+    Answer { what, gross: if let [one] = said.amounts[..] { Some(one) } else { None }, ..Default::default() }
 }
 
 fn found(receipt: &Receipt, ctx: &Context, j: Judged, model: String, about: &About) -> Found {

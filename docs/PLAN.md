@@ -55,7 +55,8 @@ Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte ver
 - **PDFs:** Zuerst der enthaltene Text. Vorschaubilder erzeugt das Gerät, damit der Server klein bleibt.
 - **E-Rechnungen** (ZUGFeRD, XRechnung): XML direkt lesen, ohne KI.
 - **Gegenprüfung:** Hat nur die KI den Betrag gesehen, also ohne erkannten Text und Kassencode, ist er immer markiert. Dazu Summen, Steuersätze, Datum, doppelte Belege und der TSE-QR-Code deutscher Kassenbons. Unsichere Werte sind markiert, nie still geraten.
-- **KI nicht erreichbar:** Der Beleg bleibt gespeichert und wird später gelesen. Von Hand ausfüllen geht immer.
+- **KI nicht erreichbar:** Der Beleg bleibt gespeichert und wird später gelesen. Von Hand ausfüllen geht immer; mit Betrag, Datum und Bezeichnung gilt er als offen, und was eingetragen ist, überschreibt die KI nie.
+- **Gar keine KI eingerichtet:** Groschen funktioniert trotzdem. Ein neuer Beleg ist sofort offen und trägt „Ausfüllen“, bis Betrag und Datum da sind. Das Original bleibt am Beleg und steht beim Eintragen neben oder über den Feldern, mit dem Betrag als erstem Feld. Danach geht es zum nächsten unausgefüllten Beleg. E-Rechnungen und Kassencodes werden weiter ausgelesen, doppelte Belege weiter erkannt. Nirgends steht „Wird gelesen“ oder „Neu lesen“.
 - **Diktat:** füllt Felder oder legt einen Beleg ohne Foto an.
 - **Protokoll:** Jede Änderung mit Person, Zeit und altem Wert.
 

@@ -386,6 +386,17 @@ impl Receipt {
         self.marks.iter().filter(|(_, m)| !m.doubt.is_empty()).map(|(f, m)| (*f, m.doubt.as_str()))
     }
 
+    /// The amount or the day is missing, and nobody is still finding it out: somebody has to fill it in.
+    pub fn is_to_fill(&self) -> bool {
+        self.deleted.is_none() && matches!(self.status, Status::Open | Status::Question) && (self.fields.gross.is_none() || self.fields.date.is_none())
+    }
+
+    /// Whether a person has entered what an expense cannot do without.
+    pub fn is_filled_by_hand(&self) -> bool {
+        let by_hand = |f| !self.get(f).is_empty() && self.marks.get(&f).is_some_and(|m| m.source == Source::Person);
+        by_hand(Field::Gross) && by_hand(Field::Date) && (by_hand(Field::What) || by_hand(Field::Merchant))
+    }
+
     /// Whether an admin should look twice: doubtful values or something odd about the whole.
     pub fn needs_attention(&self) -> bool {
         self.doubts().next().is_some() || self.hints.iter().any(|h| h.kind.is_warning())

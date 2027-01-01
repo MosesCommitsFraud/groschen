@@ -55,6 +55,7 @@ $views = @(
     @("ablegen", "person", "light", "1440x900", "drop"),
     @("diktat", "person", "dark", "1200x800", "compose"),
     @("e-rechnung", "person", "light", "1440x900", "invoice"),
+    @("ausfuellen", "person", "light", "1440x900", "fill"),
     @("auswahl", "admin", "light", "1440x900", "several"),
     @("zusammenstellen", "admin", "dark", "1440x900", "export"),
     @("personen", "admin", "light", "1200x800", "people"),

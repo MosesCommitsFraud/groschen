@@ -354,7 +354,7 @@ function server() {
     h('section', null, h('div', { class: 'rows first' },
       fact('Firma', d.company || h('span', { class: 'warn' }, 'Noch kein Name'), '', toggle('company')), state.open === 'company' && company(),
       fact('Zustand', s ? RUNS[s.running] : 'Wird geprüft …', `Version ${d.version}`),
-      fact('KI', model(s?.ai, 'Nicht eingerichtet: AI_BASE_URL fehlt'), d.queued > 0 && `${count(d.queued, 'Beleg wird', 'Belege werden')} noch gelesen`),
+      fact('KI', model(s?.ai, 'Nicht eingerichtet, Belege werden von Hand ausgefüllt (AI_BASE_URL)'), d.queued > 0 && `${count(d.queued, 'Beleg wird', 'Belege werden')} noch gelesen`),
       fact('Diktat', model(s?.dictation, 'Nicht eingerichtet: DICTATION_BASE_URL fehlt')),
       fact('Speicher', bytes(d.storage.files + d.storage.database), `${count(d.storage.count, 'Datei', 'Dateien')}, Datenbank ${bytes(d.storage.database)}`))),
     section('Sicherung', h('div', null, b ? h('div', { class: 'rows' },

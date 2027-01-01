@@ -226,6 +226,10 @@ pub fn apply(action: &Action, old: Option<&Receipt>, actor: Actor, at: i64, list
         Action::Edit { changes, .. } => {
             changeable(&r)?;
             edit(&mut r, changes, actor, lists, &mut log)?;
+            // nobody has to wait for an AI then; if it does answer, it adds what is still empty
+            if r.status == Status::Reading && r.is_filled_by_hand() {
+                r.status = Status::Open;
+            }
         }
         Action::Say { text, .. } => {
             changeable(&r)?;
@@ -496,6 +500,19 @@ mod tests {
         ] {
             assert_eq!(act(a, &r, &other, false).unwrap_err().0, "Diesen Beleg gibt es nicht.");
         }
+    }
+
+    /// The AI does not answer, and the person does not wait for it.
+    #[test]
+    fn filled_in_by_hand_it_is_no_longer_being_read() {
+        let (r, p) = fresh();
+        let edit = |r: &Receipt, c: Vec<Change>| act(Action::Edit { receipt: r.id.clone(), changes: c }, r, &p, false).unwrap().0;
+        let r = edit(&r, vec![Change::Gross(Some(420)), Change::What("Kaffee".into())]);
+        assert_eq!((r.status, r.is_to_fill()), (Status::Reading, false), "the day is missing, and it is still being read");
+        let r = edit(&r, vec![Change::Date(chrono::NaiveDate::from_ymd_opt(2027, 1, 14))]);
+        assert_eq!((r.status, r.is_to_fill()), (Status::Open, false));
+        // somebody takes the amount away again
+        assert!(edit(&r, vec![Change::Gross(None)]).is_to_fill());
     }
 
     #[test]

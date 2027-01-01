@@ -25,7 +25,7 @@ impl Drop for Folder {
 
 fn open() -> (Folder, Arc<Core>) {
     let dir = std::env::temp_dir().join(format!("groschen-mobile-{}", groschen_client::model::new_id()));
-    let core = Core::demo(dir.join("demo").to_string_lossy().into(), Arc::new(Nobody), Arc::new(Nobody)).unwrap();
+    let core = Core::demo(dir.join("demo").to_string_lossy().into(), true, Arc::new(Nobody), Arc::new(Nobody)).unwrap();
     (Folder(dir), core)
 }
 

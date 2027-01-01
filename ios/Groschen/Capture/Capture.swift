@@ -32,7 +32,7 @@ struct CaptureHost: ViewModifier {
     func body(content: Content) -> some View {
         content
             .fullScreenCover(isPresented: $capture.scans) {
-                ScanScreen(receipt: capture.receipt) { _ in store.takeIn() }.calmMotion()
+                ScanScreen(receipt: capture.receipt) { takeIn($0) }.calmMotion()
             }
             .fileImporter(isPresented: $capture.picks, allowedContentTypes: [.pdf, .image, .xml], allowsMultipleSelection: true) { result in
                 store.attempt { try handIn(result.get()) }
@@ -54,7 +54,18 @@ struct CaptureHost: ViewModifier {
             entry.files.append(.init(name: url.lastPathComponent, path: path))
         }
         try store.inbox.hand(in: place, entry)
-        store.takeIn()
+        takeIn(entry.id)
+    }
+
+    /// Without an AI a new receipt opens by itself: somebody has to enter what it says.
+    private func takeIn(_ id: String) {
+        guard capture.receipt == nil, !store.home.ai else { return store.takeIn() }
+        let before = navigator.path
+        Task {
+            await store.importer.run(store)
+            // whoever has gone on to another page meanwhile stays there
+            if navigator.path == before, store.receipt(id)?.toFill == true { navigator.path = [.receipt(id)] }
+        }
     }
 }
 

@@ -33,11 +33,15 @@ impl Drop for App1 {
 }
 
 async fn open(cx: &mut TestAppContext, admin: bool) -> App1 {
+    open_with(cx, admin, true).await
+}
+
+async fn open_with(cx: &mut TestAppContext, admin: bool, ai: bool) -> App1 {
     static N: AtomicU32 = AtomicU32::new(0);
     let dir = std::env::temp_dir().join(format!("groschen-ui-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
     let (bell, changed) = futures::channel::mpsc::unbounded();
     let config = Config { dir: dir.clone(), device: NewDevice { name: "Test".into(), kind: DeviceKind::Computer }, secrets: crate::platform::keys::store(&dir, true), observer: Arc::new(Bell(bell)) };
-    let client = Client::demo(config, admin).unwrap();
+    let client = Client::demo(config, admin, ai).unwrap();
     let opened = cx.update(|cx| {
         gpui_kit::init(cx);
         install(Tokens::of(Choice::Light, WindowAppearance::Light), cx);
@@ -308,6 +312,26 @@ async fn another_code_does_not_silently_delete_what_was_not_sent(cx: &mut TestAp
     assert!(a.read(cx, |d| d.dialog.is_some()));
     a.keys(cx, &["escape"]);
     assert!(a.read(cx, |d| d.dialog.is_none() && d.state.unsent.len() == 1));
+}
+
+/// A server without an AI: one types what the picture beside it says, receipt after receipt.
+#[gpui_kit::test]
+async fn without_an_ai_receipts_are_filled_in_one_after_the_other(cx: &mut TestAppContext) {
+    let a = open_with(cx, false, false).await;
+    cx.update_window(a.window, |_, w, _| w.activate_window()).unwrap();
+    let old = a.read(cx, |d| d.state.receipts.iter().find(|r| r.is_to_fill()).unwrap().id.clone());
+    assert!(a.read(cx, |d| d.state.receipts.iter().all(|r| r.status != Status::Reading)), "nobody is coming");
+    let new = a.read(cx, |d| d.client.add(vec![groschen_client::NewFile { name: "taxi.jpg".into(), data: groschen_samples::TAXI.picture.to_vec(), ..Default::default() }], "", vec![]).unwrap());
+    cx.update_window(a.window, |_, w, cx| a.desk.update(cx, |d, cx| {
+        d.show_new(new.clone(), w, cx);
+        d.start_filling(w, cx);
+    }))
+    .unwrap();
+    assert_eq!(a.read(cx, |d| d.next_to_fill()), Some(old));
+    a.keys(cx, &["=23,50", "tab", "tab", "=Taxi", "tab"]);
+    cx.update_window(a.window, |_, _, cx| a.desk.update(cx, |d, cx| d.change(Change::Date(chrono::NaiveDate::from_ymd_opt(2027, 1, 14)), cx))).unwrap();
+    let r = a.read(cx, |d| d.client.state().receipt(&new).unwrap().clone());
+    assert_eq!((r.fields.gross, r.fields.what.as_str(), r.files.len(), r.is_to_fill()), (Some(2350), "Taxi", 1, false));
 }
 
 /// The result of reading arrives while somebody is at it.

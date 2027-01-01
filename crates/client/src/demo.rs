@@ -30,7 +30,7 @@ fn person(id: &str, name: &str, admin: bool, cost_center: &str) -> Person {
     Person { id: id.into(), name: name.into(), access: Access::Active, admin, cost_center: cost_center.into(), created: at(4, 9), rev: 1 }
 }
 
-pub fn inner(admin: bool) -> Inner {
+pub fn inner(admin: bool, ai: bool) -> Inner {
     let lists = Lists {
         cost_centers: [("k1", "1000", "Vertrieb"), ("k2", "2000", "Entwicklung")].map(|(id, number, name)| CostCenter { id: id.into(), number: number.into(), name: name.into(), retired: false }).into(),
         projects: ["Messe Musterstadt", "Nordwerk"].map(|n| Item { id: n.into(), name: n.into(), retired: false }).into(),
@@ -39,7 +39,7 @@ pub fn inner(admin: bool) -> Inner {
     let anna = person(ANNA, "Anna Beispiel", admin, "k1");
     let mut i = Inner {
         server: Some(server()),
-        me: Me { person: Some(anna.clone()), company: "Musterfirma".into(), ai: true, dictation: true, version: env!("CARGO_PKG_VERSION").into() },
+        me: Me { person: Some(anna.clone()), company: "Musterfirma".into(), ai, dictation: ai, version: env!("CARGO_PKG_VERSION").into() },
         online: true,
         lists,
         rates: groschen_model::rates::preset(),
@@ -205,7 +205,7 @@ mod tests {
     #[test]
     fn the_preview_can_be_used() {
         let dir = std::env::temp_dir().join(format!("groschen-demo-{}", groschen_model::new_id()));
-        let c = Client::demo(Config { dir: dir.clone(), device: NewDevice { name: "PC".into(), kind: DeviceKind::Computer }, secrets: Arc::new(Nobody), observer: Arc::new(Nobody) }, true).unwrap();
+        let c = Client::demo(Config { dir: dir.clone(), device: NewDevice { name: "PC".into(), kind: DeviceKind::Computer }, secrets: Arc::new(Nobody), observer: Arc::new(Nobody) }, true, true).unwrap();
         let s = c.state();
         assert!(s.receipts.len() == 10 && s.people.len() == 3 && s.all);
         for p in &s.people {

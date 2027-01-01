@@ -8,6 +8,8 @@ struct InlineText: View {
     let prompt: String
     let isEditable: Bool
     var alignment = TextAlignment.leading
+    /// Turns true when it is to be filled in now.
+    var isNext = false
     /// Returns whether it was accepted.
     let save: (String) -> Bool
     @State private var draft = ""
@@ -37,6 +39,7 @@ struct InlineText: View {
                 isEditing = false
             }
             .onChange(of: value, initial: true) { _, now in if !isEditing { draft = now } }
+            .onChange(of: isNext, initial: true) { _, now in if now { isEditing = true } }
             .onChange(of: isEditing) { _, now in if !now { commit() } }
             .onDisappear(perform: commit)
     }
@@ -54,6 +57,10 @@ struct InlineAmount: View {
     var prompt = "Betrag"
     let isEditable: Bool
     var alignment = TextAlignment.leading
+    /// Turns true when it is to be filled in now.
+    var isNext = false
+    /// Leads to the next field; nil = there is none.
+    var goOn: (() -> Void)?
     let save: (String) -> Bool
     @State private var draft = ""
     @FocusState private var isEditing: Bool
@@ -67,6 +74,7 @@ struct InlineAmount: View {
             .disabled(!isEditable)
             .fixedSize(horizontal: alignment == .leading, vertical: false)
             .onChange(of: text, initial: true) { _, now in if !isEditing { draft = now } }
+            .onChange(of: isNext, initial: true) { _, now in if now { isEditing = true } }
             .onChange(of: isEditing) { _, now in
                 if now { draft = raw } else { commit() }
             }
@@ -77,7 +85,11 @@ struct InlineAmount: View {
                     ToolbarItemGroup(placement: .keyboard) {
                         Spacer()
                         // not in the size of the amount, which it would take over
-                        Button("Fertig") { isEditing = false }.font(.body.weight(.semibold))
+                        Button(goOn == nil ? "Fertig" : "Weiter") {
+                            isEditing = false
+                            goOn?()
+                        }
+                        .font(.body.weight(.semibold))
                     }
                 }
             }
@@ -334,6 +346,7 @@ struct AmountRow: View {
 /// The date opens a calendar below itself.
 struct DateRow: View {
     @Environment(Store.self) private var store
+    @Environment(\.dynamicTypeSize) private var size
     let receipt: ReceiptInfo
     let field: FieldInfo
     @State private var isOpen = Launch.opens("date")
@@ -345,14 +358,21 @@ struct DateRow: View {
             isOpen = false
             store.attempt { try store.core.edit(receipt: receipt.id, values: [FieldText(field: .date, text: new.isoDay)]) }
         }
+        let sides = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 20))
         VStack(spacing: 0) {
             FieldRow(receipt: receipt, field: field) {
-                Tappable(isEnabled: !receipt.closed) { isOpen.toggle() } label: {
-                    Text(field.text.isEmpty ? (receipt.closed ? "–" : "Ergänzen") : field.text)
-                        .foregroundStyle(field.text.isEmpty ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.foreground))
+                sides {
+                    if field.text.isEmpty, !receipt.closed {
+                        // mostly right, and the calendar takes no tap on the day it already stands on
+                        Button("Heute") { day.wrappedValue = .now }.buttonStyle(.word)
+                    }
+                    Tappable(isEnabled: !receipt.closed) { isOpen.toggle() } label: {
+                        Text(field.text.isEmpty ? (receipt.closed ? "–" : "Anderer Tag") : field.text)
+                            .foregroundStyle(field.text.isEmpty ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.foreground))
+                    }
+                    .accessibilityLabel(field.label)
+                    .accessibilityValue(field.text)
                 }
-                .accessibilityLabel(field.label)
-                .accessibilityValue(field.text)
             }
             if isOpen {
                 DatePicker(field.label, selection: day, in: ...max(Date.now.addingTimeInterval(86_400), day.wrappedValue), displayedComponents: .date)

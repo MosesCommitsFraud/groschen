@@ -8,20 +8,33 @@ struct ReceiptScreen: View {
     let id: String
     @State private var shown: ShownPage?
     @State private var showsHistory = Launch.opens("history")
+    /// Whether it is being filled in from the picture; decided when it is opened, so nothing jumps with the last value.
+    @State private var fills: Bool?
+    @State private var isTyping = false
     @Namespace private var pages
 
     var body: some View {
         if let receipt = store.receipt(id) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    PagesStrip(files: receipt.files, namespace: pages) { shown = $0 }
-                    ReceiptHead(receipt: receipt)
-                    ReceiptNotes(receipt: receipt)
-                    ReceiptForm(receipt: receipt)
+            let fills = fills ?? receipt.isForHand, pictures = receipt.files.flatMap(\.pictures)
+            VStack(spacing: 0) {
+                // half of what the keyboard leaves
+                if fills, !pictures.isEmpty { PagesPane(pages: pictures).frame(maxHeight: .infinity) }
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        if !fills { PagesStrip(files: receipt.files, namespace: pages) { shown = $0 } }
+                        ReceiptHead(receipt: receipt, fills: fills)
+                        ReceiptNotes(receipt: receipt)
+                        ReceiptForm(receipt: receipt)
+                    }
+                    .padding(.bottom, 24)
                 }
-                .padding(.bottom, 24)
+                .scrollDismissesKeyboard(.interactively)
+                .defaultScrollAnchor(Launch.opens("end") ? .bottom : nil)
+                .frame(maxHeight: .infinity)
             }
-            .scrollDismissesKeyboard(.interactively)
+            .onAppear { self.fills = self.fills ?? receipt.isForHand }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in isTyping = true }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in isTyping = false }
             .navigationTitle("Beleg")
             .navigationSubtitle(receipt.statusLabel)
             .navigationBarTitleDisplayMode(.inline)
@@ -41,7 +54,7 @@ struct ReceiptScreen: View {
                         ShareOriginals(files: receipt.files)
                         Button("Verlauf", systemImage: "clock") { showsHistory = true }
                         if !receipt.closed {
-                            if receipt.status != .reading && !(receipt.files.isEmpty && receipt.spoken.isEmpty) {
+                            if store.home.ai && receipt.status != .reading && !(receipt.files.isEmpty && receipt.spoken.isEmpty) {
                                 Button("Neu lesen", systemImage: "arrow.clockwise") { store.attempt { try store.core.readAgain(receipt: id) } }
                             }
                             Divider()
@@ -53,14 +66,17 @@ struct ReceiptScreen: View {
                 }
             }
             .safeAreaBar(edge: .bottom) {
-                if capture.dictation.isActive { DictationBar(dictation: capture.dictation) }
+                if capture.dictation.isActive {
+                    DictationBar(dictation: capture.dictation)
+                } else if fills, !isTyping, !receipt.lacksValues {
+                    FillNext(id: id)
+                }
             }
             .fullScreenCover(item: $shown) { page in
                 PageViewer(pages: receipt.files.flatMap(\.pictures), start: page.id)
                     .navigationTransition(.zoom(sourceID: page.id, in: pages))
             }
             .onAppear { if Launch.opens("pages") { shown = receipt.files.flatMap(\.pictures).first.map(ShownPage.init) } }
-            .defaultScrollAnchor(Launch.opens("end") ? .bottom : nil)
             .sheet(isPresented: $showsHistory) { HistorySheet(id: id) }
         } else {
             ContentUnavailableView("Diesen Beleg gibt es nicht mehr.", systemImage: "doc")
@@ -71,6 +87,28 @@ struct ReceiptScreen: View {
 struct ShownPage: Identifiable {
     /// The file of the picture.
     let id: String
+}
+
+/// Filled in: on to the next one, or back to the list after the last.
+private struct FillNext: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(Store.self) private var store
+    @Environment(Navigator.self) private var navigator
+    let id: String
+
+    var body: some View {
+        let next = store.home.toFill.first { $0 != id }
+        Button {
+            guard let next else { return dismiss() }
+            navigator.path = navigator.path.dropLast() + [.receipt(next)]
+        } label: {
+            Text(next == nil ? "Fertig" : "Nächster Beleg").fontWeight(.semibold).frame(maxWidth: .infinity).padding(.vertical, 6)
+        }
+        .buttonStyle(.glassProminent)
+        .foregroundStyle(.onAccent)
+        .padding(.horizontal, Metrics.margin)
+        .padding(.vertical, 8)
+    }
 }
 
 /// The pictures side by side. A till receipt is narrow, so several can be seen at once.
@@ -109,18 +147,21 @@ private struct PagesStrip: View {
 private struct ReceiptHead: View {
     @Environment(Store.self) private var store
     let receipt: ReceiptInfo
+    /// The amount first, as it is what one looks for on the picture, then what it was.
+    let fills: Bool
+    @State private var next: Field?
 
     var body: some View {
         let what = receipt.field(.what), gross = receipt.field(.gross)
         VStack(alignment: .leading, spacing: 6) {
-            InlineText(value: what.raw, prompt: receipt.status == .reading ? "Wird gelesen" : "Was war es?", isEditable: !receipt.closed) { text in
+            InlineText(value: what.raw, prompt: receipt.status == .reading ? "Wird gelesen" : "Was war es?", isEditable: !receipt.closed, isNext: next == .what) { text in
                 store.attempt { try store.core.edit(receipt: receipt.id, values: [FieldText(field: .what, text: text)]) }
             }
             .accessibilityLabel(what.label)
             .font(.title3.weight(.medium))
             .foregroundStyle(receipt.closed ? AnyShapeStyle(.primary) : AnyShapeStyle(.tint))
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                InlineAmount(text: gross.text, raw: gross.raw, isEditable: !receipt.closed) { text in
+                InlineAmount(text: gross.text, raw: gross.raw, isEditable: !receipt.closed, isNext: next == .gross, goOn: fills && what.raw.isEmpty ? { next = .what } : nil) { text in
                     store.attempt { try store.core.edit(receipt: receipt.id, values: [FieldText(field: .gross, text: text)]) }
                 }
                 .accessibilityLabel(gross.label)
@@ -134,8 +175,13 @@ private struct ReceiptHead: View {
             Doubt(receipt: receipt, field: what)
         }
         .padding(.horizontal, Metrics.margin)
-        .padding(.top, 22)
+        .padding(.top, fills ? 16 : 22)
         .padding(.bottom, 16)
+        .task {
+            // a keyboard that comes while the page is still moving in makes the scroll views lay each other out for ever
+            guard receipt.toFill, gross.raw.isEmpty, (try? await Task.sleep(for: .milliseconds(650))) != nil, next == nil else { return }
+            next = .gross
+        }
     }
 }
 
@@ -289,6 +335,10 @@ private struct HistorySheet: View {
 }
 
 extension ReceiptInfo {
+    var lacksValues: Bool { field(.gross).raw.isEmpty || field(.date).raw.isEmpty }
+    /// Nobody reads it, or not now.
+    var isForHand: Bool { toFill || status == .reading && !problem.isEmpty && lacksValues }
+
     /// The core sends all of them, whether known or not.
     func field(_ f: Field) -> FieldInfo {
         fields.first { $0.field == f } ?? FieldInfo(field: f, label: "", text: "", raw: "", doubt: "", source: nil)

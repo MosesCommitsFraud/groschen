@@ -231,11 +231,11 @@ impl Client {
         Ok(c)
     }
 
-    /// Sample receipts without a server, in a temporary folder. For screenshots and to try things out.
-    pub fn demo(config: Config, admin: bool) -> Result<Arc<Self>, ClientError> {
+    /// Sample receipts without a server, in a temporary folder. `ai`: as if the server had one. For screenshots and to try things out.
+    pub fn demo(config: Config, admin: bool, ai: bool) -> Result<Arc<Self>, ClientError> {
         std::fs::remove_dir_all(&config.dir).ok();
         let disk = Disk::open(&config.dir).map_err(broken)?;
-        let c = Self::with(config, disk, demo::inner(admin), true);
+        let c = Self::with(config, disk, demo::inner(admin, ai), true);
         demo::files(&c);
         Ok(c)
     }
@@ -624,7 +624,13 @@ fn shown(i: &Inner) -> State {
         company: i.me.company.clone(),
         ai: i.me.ai,
         dictation: i.me.dictation,
-        receipts: s.receipts.into_values().filter(|r| r.deleted.is_none()).collect(),
+        receipts: s
+            .receipts
+            .into_values()
+            .filter(|r| r.deleted.is_none())
+            // without an AI there is nothing to wait for, even before the server has said so
+            .map(|r| if !i.me.ai && r.status == groschen_model::Status::Reading { Receipt { status: groschen_model::Status::Open, ..r } } else { r })
+            .collect(),
         trips: s.trips.into_values().filter(|t| t.deleted.is_none()).collect(),
         people: i.people.values().cloned().collect(),
         lists: i.lists.clone(),

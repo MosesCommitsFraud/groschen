@@ -170,6 +170,7 @@ struct ReceiptRowView: View {
 
     /// What is worth knowing besides the amount; an open receipt needs no word.
     private var state: (String, Color)? {
+        if row.toFill, row.status == .open { return ("Ausfüllen", .attention) }
         if row.unsent { return ("Nicht gesendet", .secondary) }
         return switch row.status {
         case .question: ("Rückfrage", .attention)

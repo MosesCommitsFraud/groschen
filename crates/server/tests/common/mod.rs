@@ -36,23 +36,35 @@ pub struct TestServer {
     pub store: Arc<Store>,
     pub running: Option<(Router, Arc<Server>)>,
     reader: Arc<dyn Reader>,
+    /// Whether the settings name an AI.
+    ai: bool,
 }
 
 impl TestServer {
     pub async fn new() -> Self {
-        Self::with(Arc::new(Ai(None))).await
+        Self::start_with(Arc::new(Ai(None)), false).await
     }
 
+    /// With something that reads.
     pub async fn with(reader: Arc<dyn Reader>) -> Self {
+        Self::start_with(reader, true).await
+    }
+
+    async fn start_with(reader: Arc<dyn Reader>, ai: bool) -> Self {
         let dir = TempDir::new();
         let store = Arc::new(Store::open(&dir.0).unwrap());
-        let mut s = Self { dir, store, running: None, reader };
+        let mut s = Self { dir, store, running: None, reader, ai };
         s.start().await;
         s
     }
 
     pub fn config(&self) -> Config {
-        Config { data: self.dir.0.clone(), reach: net::Reach::Direct, admin_tools: true, reading_at_once: 1, ..Default::default() }
+        let mut c = Config { data: self.dir.0.clone(), reach: net::Reach::Direct, admin_tools: true, reading_at_once: 1, ..Default::default() };
+        if self.ai {
+            // only that there is one matters here; nobody asks it
+            c.ai.base_url = "http://127.0.0.1:9".into();
+        }
+        c
     }
 
     pub async fn start(&mut self) {

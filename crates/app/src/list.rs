@@ -206,6 +206,9 @@ impl Desk {
                 s => s,
             });
         }
+        if r.is_to_fill() {
+            return Some((t.warn, "Ausfüllen".into()));
+        }
         let hint = r.hints.iter().find(|h| h.kind.is_warning()).map(|h| match h.kind {
             HintKind::Duplicate => "Doppelt?",
             HintKind::Missing => "Angabe fehlt",
