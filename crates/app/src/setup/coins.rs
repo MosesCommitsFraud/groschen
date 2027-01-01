@@ -49,6 +49,8 @@ pub struct Disc {
 pub struct Placed {
     pub coin: Disc,
     pub cut: Option<(f32, f32)>,
+    /// How far it has taken on the dark colour of the icon's coins, from 0 to 1.
+    pub dark: f32,
 }
 
 #[derive(Clone, Debug)]
@@ -306,7 +308,7 @@ impl Coins {
             let x = self.w / 2. + (i as f32 - 1.) * 12. * unit;
             let coin = Disc { x: to(c.x, x), y: to(c.y, self.h / 2.), r: to(c.r, 21. * unit), ..disc(c) };
             let cut = (i < 2).then(|| (to(c.x, x + unit), to(c.r + feel::GAP / 2., 25. * unit)));
-            Placed { coin, cut }
+            Placed { coin, cut, dark: k }
         }))
     }
 }
@@ -397,7 +399,7 @@ mod tests {
         let [back, middle, front] = c.row(unit).expect("row");
         for (p, x) in [(back, 62.), (middle, 50.), (front, 38.)] {
             assert!((p.coin.x - (340. + (x - 50.) * unit)).abs() < 0.01 && (p.coin.y - 145.).abs() < 0.01 && (p.coin.r - 21. * unit).abs() < 0.01);
-            assert!(p.coin.tone == Tone::Front && p.coin.open == 1.);
+            assert!(p.coin.tone == Tone::Front && p.coin.open == 1. && p.dark == 1.);
         }
         assert!(back.cut.is_none() && front.cut.is_some_and(|(x, r)| (x - (340. - 11. * unit)).abs() < 0.01 && r == 25. * unit));
     }
