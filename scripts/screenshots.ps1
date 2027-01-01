@@ -79,7 +79,7 @@ foreach ($v in $views) {
         if ($p.HasExited -or $p.MainWindowHandle -ne 0) { break }
     }
     if ($p.HasExited -or $p.MainWindowHandle -eq 0) {
-        Write-Host "$($v[0]): kein Fenster"; Get-Content $log | Write-Host; $bad++
+        Write-Host "$($v[0]): no window"; Get-Content $log | Write-Host; $bad++
         if (-not $p.HasExited) { $p.Kill() }
         continue
     }
@@ -90,4 +90,4 @@ foreach ($v in $views) {
     $p.Kill(); $p.WaitForExit()
     if ((Get-Item $log).Length -eq 0) { Remove-Item $log }
 }
-if ($bad) { throw "$bad Ansichten ohne Bild" }
+if ($bad) { throw "$bad views without a picture" }

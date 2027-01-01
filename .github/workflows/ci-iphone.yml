@@ -1,10 +1,10 @@
-# Builds the iPhone app with its Rust core, without signing.
+# Builds the iPhone app with its Rust core, without signing. In a pull request only where a change can reach it.
 name: CI iPhone
 
 on:
   push:
     branches: [main]
-    paths: &paths
+    paths:
       - "ios/**"
       - "crates/mobile/**"
       - "crates/client/**"
@@ -16,7 +16,6 @@ on:
       - "Cargo.lock"
       - ".github/workflows/ci-iphone.yml"
   pull_request:
-    paths: *paths
 
 permissions:
   contents: read
@@ -26,8 +25,27 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: What changed for the iPhone
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      app: ${{ steps.look.outputs.app }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: look
+        run: |
+          app=app=true
+          # the first parent of the merge commit is main
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then app=$(ios/affected.py HEAD^1 HEAD); fi
+          echo "$app" | tee -a "$GITHUB_OUTPUT"
+
   app:
-    name: iPhone-App
+    name: iPhone app
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: xcode-27
     timeout-minutes: 80
     steps:

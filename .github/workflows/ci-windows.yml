@@ -20,7 +20,7 @@ env:
 
 jobs:
   changes:
-    name: Was sich geändert hat
+    name: What changed
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -56,7 +56,7 @@ jobs:
       - run: cargo test --workspace --exclude groschen --locked
 
   app:
-    name: Programm (Windows)
+    name: App (Windows)
     needs: changes
     if: needs.changes.outputs.app == 'true'
     runs-on: windows-latest
@@ -70,15 +70,15 @@ jobs:
           cache-on-failure: true
       # both at once, or GPUI is built a second time with other features
       - run: cargo build -p groschen --bin groschen --tests --locked
-      - name: Bildschirmfotos
+      - name: Screenshots
         shell: powershell
         run: |
-          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "Auflösung bleibt: $_" }
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Host "Resolution stays: $_" }
           ./scripts/screenshots.ps1 -App target/debug/groschen.exe -Out bilder
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: bildschirmfotos-windows
+          name: screenshots-windows
           path: bilder
           if-no-files-found: ignore
           retention-days: 14

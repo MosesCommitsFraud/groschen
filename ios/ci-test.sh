@@ -16,7 +16,7 @@ echo "taken: $line"
 # What a fresh simulator does for itself after it has started. On three cores it can go on for a quarter of an hour, and
 # meanwhile the tests are not even begun. None of it is needed to start the app: it is held, not ended, so nothing
 # starts it again.
-IDLE='routined|passd|fitcored|geod|amsengagementd|healthd|mediaanalysisd|photoanalysisd|suggestd|spotlightknowledged'
+IDLE='siriactionsd|assistantd|maild|assetsd|axassetsd|cloudd|routined|passd|fitcored|geod|amsengagementd|healthd|mediaanalysisd|photoanalysisd|suggestd|spotlightknowledged'
 calm() {
   pkill -STOP -f "simruntime/.*/($IDLE)( |\$)"
 }
