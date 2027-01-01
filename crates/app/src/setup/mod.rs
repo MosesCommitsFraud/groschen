@@ -44,7 +44,8 @@ mod look {
     pub const ROUND_AREA: f32 = 16.;
 
     pub fn tokens(t: Tokens) -> Tokens {
-        Tokens { accent: rgb(MINT).into(), accent_hover: rgb(MINT_HOVER).into(), on_accent: rgb(ON_MINT).into(), ..t }
+        let (mint, on_mint) = (rgb(MINT).into(), rgb(ON_MINT).into());
+        Tokens { accent: mint, on_accent: on_mint, primary: mint, primary_hover: rgb(MINT_HOVER).into(), primary_line: mint, on_primary: on_mint, ..t }
     }
 }
 
@@ -88,6 +89,7 @@ pub fn run(args: Args) {
     let choice = crate::preview::Preview::from_env().theme.unwrap_or_default();
     gpui_kit::application().with_assets(crate::assets::Assets).run(move |cx| {
         gpui_kit::init(cx);
+        theme::load_fonts(cx);
         theme::install(look::tokens(Tokens::of(choice, cx.window_appearance())), cx);
         open(args, cx);
     });
@@ -473,7 +475,7 @@ impl Setup {
             // what is there stays where it is, and does not look as if it could be moved
             folder.h(px(20.)).child(path.text_color(t.muted))
         } else {
-            folder.h(px(look::BUTTON)).pl(px(12.)).pr(px(4.)).rounded(px(look::ROUND)).bg(t.field).child(path).child(
+            folder.h(px(look::BUTTON)).pl(px(12.)).pr(px(4.)).rounded(px(look::ROUND)).bg(t.hover).child(path).child(
                 button("change", Kind::Quiet, cx).h(px(32.)).rounded(px(look::ROUND - 3.)).track_focus(&self.change).focus_visible(|s| s.border_color(t.ink)).child("Ändern").on_click(cx.listener(|this, _, window, cx| this.pick_dir(window, cx))),
             )
         };
@@ -515,7 +517,7 @@ impl Render for Setup {
         let head = div()
             .child(div().figure().child(words.title))
             .when(!words.line.is_empty(), |d| d.child(div().mt(px(2.)).when(!asked, |d| d.text_color(t.muted)).child(words.line)))
-            .when(asked, |d| d.mx(px(-16.)).px(px(16.)).py(px(12.)).rounded(px(look::ROUND_AREA)).bg(t.accent).text_color(t.on_accent));
+            .when(asked, |d| d.mx(px(-16.)).px(px(16.)).py(px(12.)).rounded(px(look::ROUND_AREA)).bg(t.primary).text_color(t.on_primary));
         div()
             .id("setup")
             .track_focus(&self.focus)

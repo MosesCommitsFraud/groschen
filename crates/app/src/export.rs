@@ -3,7 +3,7 @@
 use crate::compose::Leave;
 use crate::desk::Desk;
 use crate::dialog::backdrop;
-use crate::list::Period;
+use crate::list::{Period, Place};
 use crate::theme::{EDGE, Look as _, Type as _};
 use crate::trips::labelled;
 use crate::ui::*;
@@ -68,7 +68,14 @@ impl Desk {
         let some = !self.list.picked.is_empty();
         let ids = if some { self.chosen_receipts() } else { self.listed() };
         let receipts: Vec<&Receipt> = ids.iter().filter_map(|i| self.state.receipt(i)).collect();
-        let trips = trips_for(&self.state.trips, &receipts, (!some).then_some(&self.list.filter));
+        // trips without receipts are only there where receipts are not chosen by what has to be done with them
+        let filter = match &self.list.place {
+            Place::All => Some(self.list.filter.clone()),
+            Place::Trip(t) => Some(Filter { trip: Some(t.clone()), ..self.list.filter.clone() }),
+            Place::Person(p) => Some(Filter { person: Some(p.clone()), ..self.list.filter.clone() }),
+            _ => None,
+        };
+        let trips = trips_for(&self.state.trips, &receipts, filter.as_ref().filter(|_| !some));
         let period = if some || self.list.period == Period::All { span(receipts.iter().map(|r| day_of(r))) } else { self.list.period.label(self.today()) };
         if ids.is_empty() && trips.is_empty() {
             return self.say("Hier gibt es nichts zusammenzustellen.", cx);

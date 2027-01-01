@@ -24,12 +24,15 @@ The app is in German. Its labels are quoted here as they appear on screen.
 - [ ] A link `groschen:GR1-…` opens the app with the code.
 
 ## Window
-- [ ] The window can be dragged by the bars at the top: above the sidebar, next to the file name, next to the receipt's status. Nothing further down drags it: in a narrow window only the bar with the page menu does. A double click there maximizes. “Mehr” sits to the left of the window buttons and stays reachable, the cross that closes the receipt is at the left end of the bar.
+- [ ] The window can be dragged by the strip at the very top: left of the company name and between search and window buttons. Nothing further down drags it. A double click there maximizes. Search, company menu and window buttons react to the first click.
+- [ ] The typeface (Familjen Grotesk) is sharp at 100, 125 and 150 percent, umlauts, ß and € are right.
+- [ ] A receipt slides in from the right and out again with Esc, the cross or a click beside it, without stuttering. With animation effects turned off in Windows it appears at once.
 - [ ] Hovering over “Maximize” shows the snap layouts (Windows 11), Win+arrow keys and dragging to the edge work.
 - [ ] Two screens with different scaling: type stays sharp when the window is moved.
 - [ ] Switch Windows between light and dark, the app follows at once.
 
 ## Adding
+- [ ] “Neuer Beleg” (new receipt): drag files onto the dashed area, choose a file, enter without a receipt, dictate.
 - [ ] Drag a PDF attachment from classic Outlook into the list; several at once; one onto an open receipt.
 - [ ] The same from the new Outlook and from Outlook in the browser.
 - [ ] Paste a screen snip (Win+Shift+S) with Ctrl+V.

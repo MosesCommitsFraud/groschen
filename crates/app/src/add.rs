@@ -1,10 +1,8 @@
 //! New receipts: from files chosen, dragged or pasted, and by hand. Nothing is asked: every file is a receipt of its
 //! own, unless it is dropped onto an open one.
 
-use crate::desk::{Desk, Room};
-use crate::popup::Choice;
-use crate::theme::{BAR, EDGE, Look as _, TITLE_BAR, Type as _, alpha};
-use gpui_kit::prelude::FluentBuilder as _;
+use crate::desk::Desk;
+use crate::theme::{EDGE, GAP, Look as _, PANEL, TITLE_BAR, Type as _, alpha};
 use gpui_kit::*;
 use groschen_client::NewFile;
 use groschen_intake::{Incoming, prepare};
@@ -18,23 +16,7 @@ pub struct Hover {
 }
 
 impl Desk {
-    pub fn open_add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let c = vec![Choice::new("files", "Datei wählen").icon("file-plus"), Choice::new("hand", "Ohne Beleg").icon("pencil-simple")];
-        self.choose(
-            "add",
-            c,
-            "",
-            false,
-            |this, v, w, cx| match v {
-                "files" => this.choose_files(w, cx),
-                _ => this.add_by_hand(w, cx),
-            },
-            window,
-            cx,
-        );
-    }
-
-    fn add_by_hand(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn add_by_hand(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match self.client.add(vec![], "", vec![Change::Date(Some(self.today()))]) {
             Ok(id) => {
                 self.show_new(id, window, cx);
@@ -65,6 +47,7 @@ impl Desk {
         if files.is_empty() {
             return;
         }
+        self.close_add(window, cx);
         self.preparing += files.len();
         cx.notify();
         cx.spawn_in(window, async move |this, cx| {
@@ -178,7 +161,8 @@ impl Desk {
 
     /// Where files would go when they are let go of at `x`.
     fn place_at(&self, x: f32, window: &Window) -> Hover {
-        let receipt = self.open_receipt().filter(|r| self.may_edit(r)).filter(|_| self.room(window) == Room::One || x - self.side(window) > self.list_width(window));
+        let sheet = f32::from(window.viewport_size().width) - self.sheet_width(window);
+        let receipt = self.open_receipt().filter(|r| self.may_edit(r) && x > sheet && !self.is_adding());
         Hover { receipt: receipt.map(|r| r.id.clone()) }
     }
 
@@ -236,18 +220,16 @@ impl Desk {
             return None;
         }
         let t = cx.look().clone();
-        let (one, side) = (self.room(window) == Room::One, self.side(window));
-        let (left, text) = if h.receipt.is_some() { (if one { 0. } else { self.list_width(window) }, "Zu diesem Beleg hinzufügen") } else { (0., if self.list.rows.is_empty() { "Beleg hinzufügen" } else { "Neuer Beleg" }) };
-        let width = (h.receipt.is_none() && self.open.is_some() && !one).then(|| self.list_width(window));
+        let gap = if self.side(window) > 0. { GAP } else { 0. };
+        // over the whole panel, or only over the sheet
+        let (left, text) = match &h.receipt {
+            Some(_) => (f32::from(window.viewport_size().width) - gap - self.sheet_width(window), "Zu diesem Beleg hinzufügen"),
+            None => (self.side(window), if self.list.rows.is_empty() { "Beleg hinzufügen" } else { "Neuer Beleg" }),
+        };
         Some(
             deferred(
-                div().absolute().top(px(if side > 0. { 0. } else { TITLE_BAR })).bottom_0().left(px(side + left)).map(|d| match width {
-                    Some(w) => d.w(px(w)),
-                    None => d.right_0(),
-                })
-                .p(px(8.))
-                .child(
-                    div().size_full().flex().items_end().justify_center().pb(px(BAR + EDGE)).rounded(px(8.)).border_2().border_color(t.accent).bg(alpha(t.accent, 0.12)).child(div().px(px(14.)).py(px(8.)).rounded(px(6.)).bg(t.accent).text_color(t.on_accent).strong().child(text)),
+                div().absolute().top(px(TITLE_BAR)).bottom(px(gap)).left(px(left)).right(px(gap)).child(
+                    div().size_full().flex().items_end().justify_center().pb(px(EDGE)).rounded(px(PANEL)).border_2().border_color(t.accent).bg(alpha(t.primary, 0.3)).child(div().px(px(14.)).py(px(8.)).rounded(px(7.)).border_1().border_color(t.primary_line).bg(t.primary).text_color(t.on_primary).strong().child(text)),
                 ),
             )
             .with_priority(4),

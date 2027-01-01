@@ -60,7 +60,11 @@ impl Preview {
             d.arrange(cx);
         }
         match self.view.as_str() {
-            "list" => d.open(None, window, cx),
+            "add" => d.open_add(window, cx),
+            "trip-list" => {
+                let id = d.state.trips.iter().max_by_key(|t| d.state.receipts.iter().filter(|r| r.fields.trip == t.id).count()).map(|t| t.id.clone());
+                d.go_place(crate::list::Place::Trip(id.unwrap_or_default()), window, cx);
+            }
             "filter" => d.list.filter_open = true,
             "compose" => d.compose(crate::compose::Purpose::New, true, window, cx),
             "trip" => d.go(crate::desk::Page::Trips, window, cx),
@@ -77,7 +81,10 @@ impl Preview {
                 d.open(id, window, cx);
                 d.start_filling(window, cx);
             }
-            "drop" => (d.hover, d.posed) = (Some(crate::add::Hover { receipt: d.open.clone() }), true),
+            "drop" => {
+                d.open(d.listed().first().cloned(), window, cx);
+                (d.hover, d.posed) = (Some(crate::add::Hover { receipt: d.open.clone() }), true);
+            }
             "invoice" => d.take_in(vec![Incoming::Data { name: "Rechnung 2027-118.xml".into(), data: INVOICE.into() }], None, window, cx),
             "question" | "foreign" | "doubt" => {
                 let want = self.view.clone();

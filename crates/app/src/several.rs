@@ -3,11 +3,11 @@
 use crate::compose::Purpose;
 use crate::desk::Desk;
 use crate::popup::Choice;
-use crate::theme::{BAR, EDGE, Look as _};
+use crate::theme::{BAR, EDGE, Look as _, Type as _};
 use crate::ui::*;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use groschen_model::{Action, Change, Receipt, Status, format};
+use groschen_model::{Action, Change, Receipt, Status, format, overview};
 
 impl Desk {
     fn picked(&self) -> Vec<&Receipt> {
@@ -116,7 +116,7 @@ impl Desk {
         );
     }
 
-    /// Above the foot of the list while several are chosen.
+    /// Below the list while several are chosen: how many, what they add up to, and what can be done with them.
     pub fn several_bar(&self, cx: &mut Context<Self>) -> Option<Div> {
         if self.list.picked.is_empty() {
             return None;
@@ -126,6 +126,7 @@ impl Desk {
         let (open, checked) = (all.iter().any(|r| !r.status.is_closed()), all.iter().any(|r| r.status == Status::Checked));
         let admin = self.state.me.admin;
         let refund = admin && !open && checked;
+        let sum = overview::sum(all.iter().copied());
         Some(
             div()
                 .flex()
@@ -133,20 +134,24 @@ impl Desk {
                 .flex_shrink_0()
                 .items_center()
                 .gap(px(8.))
-                .pl(px(EDGE))
-                .pr(px(EDGE - 7.))
+                .px(px(EDGE - 8.))
                 .border_t_1()
                 .border_color(t.line)
+                .child(icon_button("unpick", "x", "Auswahl aufheben", cx).on_click(cx.listener(|this, _, _, cx| {
+                    this.list.picked.clear();
+                    cx.notify();
+                })))
+                .child(div().flex_1().min_w_0().flex().gap(px(6.)).whitespace_nowrap().overflow_hidden().child(format!("{} ausgewählt,", sum.count)).child(div().strong().digits().child(format::money(sum.euro, "EUR"))))
+                .child(icon_button("several-more", "dots-three", "Mehr", cx).relative().child(self.anchor("several")).on_click(cx.listener(|this, _, w, cx| this.open_several(w, cx))))
                 .when(admin && open, |d| {
-                    d.child(button("several-check", Kind::Primary, cx).child("Geprüft").on_click(cx.listener(|this, _, w, cx| this.check(w, cx)))).child(button("several-ask", Kind::Plain, cx).child("Rückfrage").on_click(cx.listener(|this, _, w, cx| {
+                    d.child(button("several-ask", Kind::Plain, cx).child("Rückfrage").on_click(cx.listener(|this, _, w, cx| {
                         let ids = this.picked().into_iter().filter(|r| !r.status.is_closed()).map(|r| r.id.clone()).collect();
                         this.compose(Purpose::Question(ids), false, w, cx)
                     })))
+                    .child(button("several-check", Kind::Primary, cx).child("Geprüft").on_click(cx.listener(|this, _, w, cx| this.check(w, cx))))
                 })
-                .when(refund, |d| d.child(button("several-refund", Kind::Primary, cx).child("Erstattet").on_click(cx.listener(|this, _, w, cx| this.set_status(Status::Refunded, |s| s == Status::Checked, "erstattet", w, cx)))))
                 .when(!admin || refund, |d| d.child(button("several-export", Kind::Plain, cx).child("Zusammenstellen").on_click(cx.listener(|this, _, w, cx| this.export_list(w, cx)))))
-                .child(div().flex_1())
-                .child(icon_button("several-more", "dots-three", "Mehr", cx).relative().child(self.anchor("several")).on_click(cx.listener(|this, _, w, cx| this.open_several(w, cx)))),
+                .when(refund, |d| d.child(button("several-refund", Kind::Primary, cx).child("Erstattet").on_click(cx.listener(|this, _, w, cx| this.set_status(Status::Refunded, |s| s == Status::Checked, "erstattet", w, cx))))),
         )
     }
 }

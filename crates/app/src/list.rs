@@ -1,9 +1,8 @@
-//! The receipts: searched, filtered, grouped, added up. Two lines per receipt beside an open one, columns when the
-//! list has the window to itself.
+//! The receipts: which ones, searched, filtered, sorted, added up. Columns where there is room for them.
 
 use crate::desk::Desk;
 use crate::popup::Choice;
-use crate::theme::{BAR, CONTROL, EDGE, Look as _, RADIUS, Type as _, alpha};
+use crate::theme::{EDGE, HEAD, Look as _, Type as _, alpha};
 use crate::ui::*;
 use chrono::{Datelike, Months, NaiveDate};
 use gpui_kit::component::{VirtualListScrollHandle, v_virtual_list};
@@ -11,34 +10,88 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use groschen_model::overview::{self, Filter, GroupBy, Sum};
 use groschen_model::{HintKind, Receipt, Status, format};
+use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
 pub enum Row {
     Group { name: String, sum: Sum },
-    /// Id of the receipt, and whether another one follows in the same group.
     Receipt { id: String },
 }
 
+/// Which receipts are listed: an entry of the bar on the left.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum Place {
+    #[default]
+    All,
+    /// Whoever sits here has to do something.
+    Turn,
+    /// Nobody has looked at them yet.
+    Check,
+    Refund,
+    Refunded,
+    Trip(String),
+    Person(String),
+}
+
+impl Place {
+    pub const STATES: [Place; 5] = [Place::All, Place::Turn, Place::Check, Place::Refund, Place::Refunded];
+
+    pub fn icon(&self) -> &'static str {
+        match self {
+            Place::All => "receipt",
+            Place::Turn => "warning-circle",
+            Place::Check => "hourglass-medium",
+            Place::Refund => "hand-coins",
+            Place::Refunded => "check-circle",
+            Place::Trip(_) => "suitcase-rolling",
+            Place::Person(_) => "user",
+        }
+    }
+}
+
+/// Every receipt that is neither checked nor refunded is either somebody's turn or waits to be checked.
+fn is_turn(r: &Receipt, me: &str) -> bool {
+    match r.status {
+        Status::Question => r.person == me,
+        Status::Open => r.is_to_fill() || r.needs_attention(),
+        _ => false,
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Column {
+    What,
+    Date,
+    Person,
+    Category,
+    Status,
+    Amount,
+}
+
 pub struct ListState {
+    pub place: Place,
     pub filter: Filter,
     pub period: Period,
-    pub by: GroupBy,
+    pub by: Option<GroupBy>,
+    /// And whether the largest comes first.
+    sort: (Column, bool),
     pub filter_open: bool,
     pub rows: Rc<Vec<Row>>,
     sizes: Rc<Vec<Size<Pixels>>>,
     pub sum: Sum,
-    /// Chosen together. Empty while there is only the open one.
+    /// Chosen together. Empty while there is only one.
     pub picked: BTreeSet<String>,
+    /// Where the keyboard is in the list; the open receipt while there is one.
+    pub at: Option<String>,
     /// Where a selection with Shift begins.
     from: Option<String>,
     pub scroll: VirtualListScrollHandle,
-    wide: bool,
 }
 
 impl Default for ListState {
     fn default() -> Self {
-        Self { filter: Filter::default(), period: Period::All, by: GroupBy::default(), filter_open: false, rows: Rc::default(), sizes: Rc::default(), sum: Sum::default(), picked: BTreeSet::new(), from: None, scroll: VirtualListScrollHandle::new(), wide: false }
+        Self { place: Place::All, filter: Filter::default(), period: Period::All, by: None, sort: (Column::Date, true), filter_open: false, rows: Rc::default(), sizes: Rc::default(), sum: Sum::default(), picked: BTreeSet::new(), at: None, from: None, scroll: VirtualListScrollHandle::new() }
     }
 }
 
@@ -81,53 +134,158 @@ impl Period {
     }
 }
 
-const GROUP_H: f32 = 32.;
-const TWO_LINES: f32 = 52.;
-const ONE_LINE: f32 = 36.;
-const DAY_W: f32 = 34.;
+const GROUP_H: f32 = 40.;
+const ROW: f32 = 58.;
+/// The list keeps this distance from the panel, a row from its own edge: together they are `EDGE`.
+const SIDES: f32 = 16.;
+const INSET: f32 = EDGE - SIDES;
 
-/// Widths of the columns when there is room for them: date, category, person, state, amount.
+/// Which columns there is room for.
+#[derive(Clone, Copy)]
 struct Columns {
-    category: bool,
+    date: bool,
     person: bool,
-    merchant: bool,
-    /// Only where there is something in another currency.
-    original: bool,
+    category: bool,
+    status: bool,
 }
 
-const COL_DATE: f32 = 96.;
+const COL_ICON: f32 = 34.;
+const COL_DATE: f32 = 88.;
+const COL_PERSON: f32 = 156.;
 const COL_CATEGORY: f32 = 150.;
-const COL_PERSON: f32 = 140.;
-const COL_STATUS: f32 = 130.;
-const COL_ORIGINAL: f32 = 100.;
-const COL_AMOUNT: f32 = 110.;
+const COL_STATUS: f32 = 124.;
+const COL_AMOUNT: f32 = 100.;
+const BETWEEN: f32 = 16.;
+/// From this width on the head of the list has room for the choice of the category.
+const CATEGORY_FROM: f32 = 820.;
+
+impl Columns {
+    fn of(width: f32, everybody: bool) -> Self {
+        Self { date: width >= 620., status: width >= 620., person: everybody && width >= 860., category: width >= if everybody { 980. } else { 820. } }
+    }
+}
 
 impl Desk {
     /// Works out anew which rows there are.
     pub fn arrange(&mut self, cx: &mut Context<Self>) {
+        // the trip is gone, or only the own receipts are shown
+        if match &self.list.place {
+            Place::Trip(t) => self.state.trip(t).is_none_or(|t| t.deleted.is_some()),
+            Place::Person(p) => !self.state.all || !self.state.people.iter().any(|x| x.id == *p),
+            _ => false,
+        } {
+            self.list.place = Place::All;
+        }
         let s = self.state.clone();
+        let me = s.me.id.as_str();
         let l = &mut self.list;
         let today = self.clock;
         (l.filter.from, l.filter.until) = l.period.days(today);
-        let mut shown: Vec<&Receipt> = s.receipts.iter().filter(|r| l.filter.fits(r, &s.lists, s.person_name(&r.person))).collect();
+        let mut shown: Vec<&Receipt> = s.receipts.iter().filter(|r| {
+            (match &l.place {
+                Place::All => true,
+                Place::Turn => is_turn(r, me),
+                Place::Check => !r.status.is_closed() && !is_turn(r, me),
+                Place::Refund => r.status == Status::Checked,
+                Place::Refunded => r.status == Status::Refunded,
+                Place::Trip(t) => r.fields.trip == *t,
+                Place::Person(p) => r.person == *p,
+            }) && l.filter.fits(r, &s.lists, s.person_name(&r.person))
+        }).collect();
         overview::sort(&mut shown);
+        let text = |r: &Receipt, c: Column| match c {
+            Column::What => r.title().to_lowercase(),
+            Column::Person => s.person_name(&r.person).to_lowercase(),
+            Column::Category => s.lists.category(&r.fields.category).unwrap_or("").to_lowercase(),
+            _ => String::new(),
+        };
+        let (column, down) = l.sort;
+        if l.sort != (Column::Date, true) {
+            // the sort is stable: what is equal stays newest first
+            shown.sort_by(|a, b| {
+                let o = match column {
+                    Column::Date => overview::day_of(a).cmp(&overview::day_of(b)),
+                    Column::Amount => a.euro().cmp(&b.euro()),
+                    Column::Status => Status::ALL.iter().position(|s| *s == a.status).cmp(&Status::ALL.iter().position(|s| *s == b.status)),
+                    c => match (text(a, c), text(b, c)) {
+                        // what is missing comes last either way
+                        (x, y) if x.is_empty() != y.is_empty() => return if x.is_empty() { Ordering::Greater } else { Ordering::Less },
+                        (x, y) => x.cmp(&y),
+                    },
+                };
+                if down { o.reverse() } else { o }
+            });
+        }
         l.sum = overview::sum(shown.iter().copied());
         let mut rows = vec![];
-        for g in overview::group(&shown, l.by, &s.lists, &s.trips, |p| s.person_name(p).to_string()) {
-            rows.push(Row::Group { name: g.name, sum: g.sum });
-            rows.extend(g.receipts.iter().map(|r| Row::Receipt { id: r.id.clone() }));
+        match l.by {
+            None => rows.extend(shown.iter().map(|r| Row::Receipt { id: r.id.clone() })),
+            Some(by) => {
+                for g in overview::group(&shown, by, &s.lists, &s.trips, |p| s.person_name(p).to_string()) {
+                    rows.push(Row::Group { name: g.name, sum: g.sum });
+                    rows.extend(g.receipts.iter().map(|r| Row::Receipt { id: r.id.clone() }));
+                }
+            }
         }
+        l.sizes = Rc::new(rows.iter().map(|r| size(px(0.), px(if matches!(r, Row::Group { .. }) { GROUP_H } else { ROW }))).collect());
         l.rows = Rc::new(rows);
         let there: BTreeSet<&str> = shown.iter().map(|r| r.id.as_str()).collect();
         l.picked.retain(|p| there.contains(p.as_str()));
-        self.measure_rows();
+        if l.at.as_ref().is_some_and(|a| !there.contains(a.as_str()) && self.open.as_ref() != Some(a)) {
+            l.at = None;
+        }
         cx.notify();
     }
 
-    fn measure_rows(&mut self) {
-        let l = &mut self.list;
-        let row = if l.wide { ONE_LINE } else { TWO_LINES };
-        l.sizes = Rc::new(l.rows.iter().map(|r| size(px(0.), px(if matches!(r, Row::Group { .. }) { GROUP_H } else { row }))).collect());
+    /// Shows other receipts: what an entry on the left does.
+    pub fn go_place(&mut self, place: Place, window: &mut Window, cx: &mut Context<Self>) {
+        if self.page != crate::desk::Page::Receipts {
+            self.go(crate::desk::Page::Receipts, window, cx);
+        }
+        self.open(None, window, cx);
+        if self.list.place != place {
+            self.list.place = place;
+            self.list.picked.clear();
+            self.list.at = None;
+            self.list.scroll.scroll_to_item(0, ScrollStrategy::Top);
+        }
+        self.arrange(cx);
+        window.focus(&self.list_focus, cx);
+    }
+
+    /// By another column, or the other way round.
+    pub fn sort_by(&mut self, column: Column, cx: &mut Context<Self>) {
+        // the newest and the largest first, names from A to Z
+        let first = matches!(column, Column::Date | Column::Amount);
+        self.list.sort = if self.list.sort.0 == column { (column, !self.list.sort.1) } else { (column, first) };
+        self.arrange(cx);
+    }
+
+    pub fn place_name(&self, place: &Place) -> String {
+        match place {
+            Place::All => "Alle Belege".into(),
+            Place::Turn => "Du bist dran".into(),
+            Place::Check => "Zu prüfen".into(),
+            Place::Refund => "Zu erstatten".into(),
+            Place::Refunded => "Erstattet".into(),
+            Place::Trip(t) => self.state.trip(t).map(|t| if t.title.is_empty() { "Reise".into() } else { t.title.clone() }).unwrap_or_default(),
+            Place::Person(p) => self.state.person_name(p).into(),
+        }
+    }
+
+    /// How many receipts are where, whatever is searched or filtered: for `Place::STATES`.
+    pub fn place_counts(&self) -> [usize; 5] {
+        let mut n = [0; 5];
+        for r in self.state.receipts.iter().filter(|r| r.deleted.is_none()) {
+            n[0] += 1;
+            n[match r.status {
+                _ if is_turn(r, &self.state.me.id) => 1,
+                Status::Checked => 3,
+                Status::Refunded => 4,
+                _ => 2,
+            }] += 1;
+        }
+        n
     }
 
     /// The receipts in the order they are listed.
@@ -135,9 +293,9 @@ impl Desk {
         self.list.rows.iter().filter_map(|r| match r { Row::Receipt { id, .. } => Some(id.clone()), _ => None }).collect()
     }
 
-    /// What an action on the list is about: the selection, or else the open receipt.
+    /// What an action on the list is about: the selection, or else the one receipt.
     pub fn chosen_receipts(&self) -> Vec<String> {
-        if self.list.picked.is_empty() { self.open.iter().cloned().collect() } else { self.listed().into_iter().filter(|i| self.list.picked.contains(i)).collect() }
+        if self.list.picked.is_empty() { self.open.iter().chain(self.list.at.iter()).take(1).cloned().collect() } else { self.listed().into_iter().filter(|i| self.list.picked.contains(i)).collect() }
     }
 
     /// Up and down, with Shift to choose several.
@@ -146,13 +304,23 @@ impl Desk {
         if all.is_empty() {
             return;
         }
-        let now = self.open.as_ref().or(self.list.from.as_ref()).and_then(|o| all.iter().position(|i| i == o));
+        let now = self.open.as_ref().or(self.list.at.as_ref()).and_then(|o| all.iter().position(|i| i == o));
         let to = match now {
             Some(i) => i.saturating_add_signed(by).min(all.len() - 1),
             None if by < 0 => all.len() - 1,
             None => 0,
         };
-        self.select(&all[to].clone(), extend, false, window, cx);
+        if extend {
+            self.select(&all[to].clone(), true, false, window, cx);
+        } else {
+            // the sheet goes along, but it is not opened by walking through the list
+            self.list.picked.clear();
+            (self.list.at, self.list.from) = (Some(all[to].clone()), Some(all[to].clone()));
+            if self.open.is_some() {
+                self.open(Some(all[to].clone()), window, cx);
+            }
+            cx.notify();
+        }
         self.reveal(&all[to]);
     }
 
@@ -164,20 +332,18 @@ impl Desk {
         }
     }
 
-    /// A click on a receipt: alone, from the last one to here (`extend`), or one more (`toggle`).
+    /// A click on a receipt: opens it, chooses from the last one to here (`extend`), or one more (`toggle`).
     pub fn select(&mut self, id: &str, extend: bool, toggle: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let start = self.list.from.clone().or(self.open.clone());
+        let start = self.list.from.clone().or(self.open.clone()).or(self.list.at.clone());
         if extend && let Some(start) = start {
             let all = self.listed();
             if let (Some(a), Some(b)) = (all.iter().position(|i| *i == start), all.iter().position(|i| i == id)) {
                 self.list.picked = all[a.min(b)..=a.max(b)].iter().cloned().collect();
             }
             self.list.from = Some(start);
-            self.open(Some(id.into()), window, cx);
+            self.open(None, window, cx);
         } else if toggle {
-            if self.list.picked.is_empty() {
-                self.list.picked.extend(self.open.clone());
-            }
+            self.open(None, window, cx);
             if !self.list.picked.remove(id) {
                 self.list.picked.insert(id.into());
             }
@@ -187,33 +353,34 @@ impl Desk {
             self.list.from = Some(id.into());
             self.open(Some(id.into()), window, cx);
         }
-        if self.list.picked.len() == 1 && self.list.picked.first() == self.open.as_ref() {
-            self.list.picked.clear();
-        }
+        self.list.at = Some(id.into());
         cx.notify();
     }
 
-    /// What is worth saying about a receipt in the list. Nothing about an ordinary open one.
-    fn remark(&self, r: &Receipt, cx: &App) -> Option<(Hsla, String)> {
-        let t = cx.look();
+    /// Where a receipt stands, in a word.
+    pub fn mark(&self, r: &Receipt) -> (Tone, &'static str) {
         if self.state.failures.iter().any(|f| f.target == r.id) {
-            return Some((t.danger, "Nicht übernommen".into()));
+            return (Tone::Bad, "Abgelehnt");
         }
-        if r.status != Status::Open {
-            return Some(match self.standing(r, cx) {
-                (c, _) if !r.reading.problem.is_empty() => (c, "Wartet auf die KI".into()),
-                s => s,
-            });
+        match r.status {
+            Status::Reading if !r.reading.problem.is_empty() => return (Tone::Warn, "Wartet"),
+            Status::Reading => return (Tone::Plain, "Wird gelesen"),
+            Status::Question => return (Tone::Warn, "Rückfrage"),
+            Status::Checked => return (Tone::Plain, "Geprüft"),
+            Status::Refunded => return (Tone::Good, "Erstattet"),
+            Status::Open => {}
         }
         if r.is_to_fill() {
-            return Some((t.warn, "Ausfüllen".into()));
+            return (Tone::Warn, "Ausfüllen");
         }
-        let hint = r.hints.iter().find(|h| h.kind.is_warning()).map(|h| match h.kind {
-            HintKind::Duplicate => "Doppelt?",
-            HintKind::Missing => "Angabe fehlt",
-            _ => "Bitte prüfen",
-        });
-        hint.or(r.doubts().next().map(|_| "Unsicher")).or(r.euro().is_none().then_some("Ohne Betrag")).map(|h| (t.warn, h.to_string()))
+        match r.hints.iter().find(|h| h.kind.is_warning()).map(|h| h.kind) {
+            Some(HintKind::Duplicate) => (Tone::Warn, "Doppelt?"),
+            Some(HintKind::Missing) => (Tone::Warn, "Angabe fehlt"),
+            Some(_) => (Tone::Warn, "Auffällig"),
+            None if r.doubts().next().is_some() => (Tone::Warn, "Unsicher"),
+            None if r.euro().is_none() => (Tone::Warn, "Ohne Betrag"),
+            None => (Tone::Plain, "Offen"),
+        }
     }
 
     fn amount_of(r: &Receipt) -> String {
@@ -229,7 +396,6 @@ impl Desk {
     fn filter_words(&self) -> Vec<String> {
         let (f, s) = (&self.list.filter, &self.state);
         let mut w = vec![];
-        w.extend(f.status.map(|s| s.label().to_string()));
         if self.list.period != Period::All {
             w.push(self.list.period.label(self.clock));
         }
@@ -238,9 +404,6 @@ impl Desk {
         w.extend(f.trip.as_ref().and_then(|t| s.trip(t)).map(|t| t.title.clone()));
         w.extend(f.project.clone());
         w.extend(f.cost_center.as_ref().and_then(|c| s.lists.cost_center(c)));
-        if f.attention {
-            w.push("Auffällige".into());
-        }
         w
     }
 
@@ -257,9 +420,8 @@ impl Desk {
             v
         };
         let (choices, now): (Vec<Choice>, Option<String>) = match which {
-            "status" => (any("Jeder Status", Status::ALL.iter().enumerate().map(|(i, s)| Choice::new(i.to_string(), s.label())).collect()), f.status.and_then(|s| Status::ALL.iter().position(|x| *x == s)).map(|i| i.to_string())),
             "period" => (Period::ALL.iter().enumerate().map(|(i, p)| Choice::new(i.to_string(), p.label(today))).collect(), Period::ALL.iter().position(|p| *p == self.list.period).map(|i| i.to_string())),
-            "category" => (any("Jede Kategorie", s.lists.categories.iter().map(|c| Choice::new(&c.id, &c.name)).collect()), f.category.clone()),
+            "category" => (any("Alle Kategorien", s.lists.categories.iter().map(|c| Choice::new(&c.id, &c.name)).collect()), f.category.clone()),
             "person" => (any("Alle Personen", s.people.iter().map(|p| Choice::new(&p.id, &p.name)).collect()), f.person.clone()),
             "trip" => (any("Jede Reise", s.trips.iter().map(|t| Choice::new(&t.id, &t.title)).collect()), f.trip.clone()),
             "cost" => (any("Jede Kostenstelle", s.lists.cost_centers.iter().map(|c| Choice::new(&c.id, c.label())).collect()), f.cost_center.clone()),
@@ -267,7 +429,7 @@ impl Desk {
                 let names: BTreeSet<&String> = s.receipts.iter().map(|r| &r.fields.project).filter(|p| !p.is_empty()).collect();
                 (any("Jedes Projekt", names.into_iter().map(|p| Choice::new(p, p)).collect()), f.project.clone())
             }
-            _ => (GroupBy::ALL.iter().enumerate().filter(|(_, g)| **g != GroupBy::Person || self.state.all).map(|(i, g)| Choice::new(i.to_string(), g.label())).collect(), GroupBy::ALL.iter().position(|g| *g == self.list.by).map(|i| i.to_string())),
+            _ => (any("Nicht gruppieren", GroupBy::ALL.iter().enumerate().filter(|(_, g)| **g != GroupBy::Person || self.state.all).map(|(i, g)| Choice::new(i.to_string(), g.label())).collect()), GroupBy::ALL.iter().position(|g| Some(*g) == self.list.by).map(|i| i.to_string())),
         };
         self.choose(
             format!("filter-{which}"),
@@ -279,7 +441,6 @@ impl Desk {
                 let i = v.parse::<usize>().ok();
                 let f = &mut this.list.filter;
                 match which {
-                    "status" => f.status = i.and_then(|i| Status::ALL.get(i).copied()),
                     "period" => this.list.period = i.and_then(|i| Period::ALL.get(i).copied()).unwrap_or_default(),
                     "category" => f.category = text,
                     "person" => f.person = text,
@@ -287,8 +448,8 @@ impl Desk {
                     "cost" => f.cost_center = text,
                     "project" => f.project = text,
                     _ => {
-                        this.list.by = i.and_then(|i| GroupBy::ALL.get(i).copied()).unwrap_or_default();
-                        this.prefs.group = i.unwrap_or(0);
+                        this.list.by = i.and_then(|i| GroupBy::ALL.get(i).copied());
+                        this.prefs.grouped = i;
                         this.prefs.save();
                     }
                 }
@@ -299,7 +460,7 @@ impl Desk {
         );
     }
 
-    fn filter_panel(&self, cx: &mut Context<Self>) -> Div {
+    fn filter_panel(&self, width: f32, cx: &mut Context<Self>) -> Div {
         let t = cx.look().clone();
         let (f, s) = (&self.list.filter, &self.state);
         let select = |which: &'static str, label: &str, value: Option<String>, cx: &mut Context<Self>| {
@@ -319,91 +480,168 @@ impl Desk {
             )
         };
         let period = (self.list.period != Period::All).then(|| self.list.period.label(self.clock));
-        let attention = f.attention;
         div()
             .flex()
             .flex_wrap()
-            .gap(px(6.))
+            .gap(px(8.))
             .px(px(EDGE))
-            .py(px(12.))
-            .border_b_1()
-            .border_color(t.line)
-            .child(select("status", "Status", f.status.map(|s| s.label().into()), cx))
+            .pb(px(14.))
             .child(select("period", "Zeitraum", period, cx))
-            .child(select("category", "Kategorie", f.category.as_ref().map(|c| s.lists.category(c).unwrap_or(c).into()), cx))
+            .when(width < CATEGORY_FROM, |d| d.child(select("category", "Kategorie", f.category.as_ref().map(|c| s.lists.category(c).unwrap_or(c).into()), cx)))
             .when(s.all, |d| d.child(select("person", "Person", f.person.as_ref().map(|p| s.person_name(p).into()), cx)))
             .child(select("trip", "Reise", f.trip.as_ref().and_then(|i| s.trip(i)).map(|t| t.title.clone()), cx))
             .child(select("project", "Kunde oder Projekt", f.project.clone(), cx))
             .child(select("cost", "Kostenstelle", f.cost_center.as_ref().and_then(|c| s.lists.cost_center(c)), cx))
-            .child(
-                div().flex().flex_1().min_w(px(150.)).child(
-                    div()
-                        .id("attention")
-                        .flex()
-                        .h(px(CONTROL))
-                        .px(px(9.))
-                        .gap(px(8.))
-                        .items_center()
-                        .cursor_pointer()
-                        .tab_index(0)
-                        .rounded(px(crate::theme::RADIUS))
-                        .border_1()
-                        .border_color(transparent_black())
-                        .focus_visible(|s| s.border_color(t.accent))
-                        .child(checkbox(attention, cx))
-                        .child("Nur auffällige")
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.list.filter.attention ^= true;
-                            this.arrange(cx);
-                        })),
-                ),
-            )
+            .child(select("group", "Gruppieren", self.list.by.map(|g| format!("Nach {}", g.label())), cx))
     }
 
     // ---- drawing
 
+    /// The name of the page and what it adds up to, beside what can be done here.
+    fn list_head(&self, width: f32, window: &Window, cx: &mut Context<Self>) -> Div {
+        let t = cx.look().clone();
+        let alone = self.side_w == 0.;
+        let sum = self.list.sum;
+        let count = if sum.count == 1 { "1 Beleg".to_string() } else { format!("{} Belege", sum.count) };
+        let money = |v: i64| div().strong().digits().child(format::money(v, "EUR"));
+        let below = div().flex().gap(px(4.)).text_color(t.muted).text_size(px(13.)).whitespace_nowrap().map(|d| match sum.open {
+            _ if sum.count == 0 => d.child(count),
+            0 => d.child(format!("{count},")).child(money(sum.euro)),
+            open => d.child(format!("{count}, noch offen")).child(money(open)),
+        });
+        let set = !self.filter_words().is_empty();
+        let on = self.list.filter_open || set;
+        let category = self.list.filter.category.as_ref().map(|c| self.state.lists.category(c).unwrap_or(c).to_string());
+        let trip = match &self.list.place {
+            Place::Trip(id) => Some(id.clone()),
+            _ => None,
+        };
+        let name = self.place_name(&self.list.place);
+        let title = if alone {
+            // the entries of the bar that is not there
+            button("places", Kind::Quiet, cx).relative().ml(px(-9.)).px(px(8.)).h(px(28.)).max_w_full().text_color(t.ink).headline().child(self.anchor("places")).child(div().min_w_0().truncate().child(name)).child(icon("caret-down").size(px(14.)).text_color(t.muted)).on_click(cx.listener(|this, _, w, cx| this.open_places(w, cx))).into_any_element()
+        } else {
+            div().headline().truncate().child(name).into_any_element()
+        };
+        let focused = self.search.read(cx).focus_handle(cx).is_focused(window);
+        div()
+            .flex()
+            .flex_col()
+            .flex_shrink_0()
+            .child(
+                div()
+                    .flex()
+                    .h(px(HEAD))
+                    .items_center()
+                    .gap(px(8.))
+                    .px(px(EDGE))
+                    .child(div().flex_1().min_w_0().child(div().flex().child(title)).child(below))
+                    .when_some(trip, |d, id| {
+                        d.child(button("to-trip", Kind::Plain, cx).child("Abrechnung").on_click(cx.listener(move |this, _, w, cx| {
+                            this.go(crate::desk::Page::Trips, w, cx);
+                            this.show_trip(Some(id.clone()), w, cx);
+                        })))
+                    })
+                    .when(width >= CATEGORY_FROM, |d| {
+                        d.child(
+                            button("filter-category", Kind::Plain, cx)
+                                .relative()
+                                .w(px(170.))
+                                .px(px(10.))
+                                .font_weight(FontWeight::NORMAL)
+                                .child(self.anchor("filter-category"))
+                                .child(div().flex_1().min_w_0().truncate().child(category.unwrap_or("Alle Kategorien".into())))
+                                .child(icon("caret-down").size(px(14.)).text_color(t.muted))
+                                .on_click(cx.listener(|this, _, w, cx| this.open_filter("category", w, cx))),
+                        )
+                    })
+                    .child(icon_button("filter", "funnel-simple", "Filter", cx).when(on, |b| b.text_color(t.accent).bg(alpha(t.accent, 0.1))).on_click(cx.listener(|this, _, _, cx| {
+                        this.list.filter_open ^= true;
+                        cx.notify();
+                    })))
+                    .map(|d| {
+                        let b = if width >= 700. { button("export-list", Kind::Plain, cx).child("Zusammenstellen") } else { icon_button("export-list", "export", "Zusammenstellen", cx) };
+                        d.child(b.on_click(cx.listener(|this, _, w, cx| this.export_list(w, cx))))
+                    })
+                    .when(!alone, |d| {
+                        let tip = if cfg!(target_os = "macos") { "⌘N" } else { "Strg+N" };
+                        d.child(button("add", Kind::Primary, cx).child(icon("plus").size(px(14.))).child("Neuer Beleg").tip(tip).on_click(cx.listener(|this, _, w, cx| this.open_add(w, cx))))
+                    }),
+            )
+            .when(alone, |d| d.child(div().flex().px(px(EDGE)).pb(px(12.)).child(self.search_box(focused, cx).flex_1())))
+    }
+
+    pub fn search_box(&self, focused: bool, cx: &mut Context<Self>) -> Stateful<Div> {
+        let t = cx.look().clone();
+        let searching = !self.list.filter.search.trim().is_empty();
+        box_shell("search", focused, cx)
+            .occlude()
+            .h(px(32.))
+            .px(px(10.))
+            .child(icon("magnifying-glass").text_color(t.muted))
+            .child(div().flex_1().min_w_0().child(input(&self.search).appearance(false).px_0().body()))
+            .when(searching, |d| d.child(div().id("clear-search").cursor_pointer().text_color(t.muted).hover(|s| s.text_color(t.ink)).child(icon("x").size(px(14.))).on_click(cx.listener(|this, _, w, cx| this.clear_search(w, cx)))))
+    }
+
+    fn open_places(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let counts = self.place_counts();
+        let c = Place::STATES.iter().enumerate().map(|(i, p)| Choice::new(i.to_string(), self.place_name(p)).icon(p.icon()).detail(counts[i].to_string())).collect();
+        let now = Place::STATES.iter().position(|p| *p == self.list.place).map(|i| i.to_string()).unwrap_or_default();
+        self.choose("places", c, &now, false, |this, v, w, cx| {
+            if let Some(p) = v.parse::<usize>().ok().and_then(|i| Place::STATES.get(i)) {
+                this.go_place(p.clone(), w, cx);
+            }
+        }, window, cx);
+    }
+
+    fn column_heads(&self, c: Columns, cx: &mut Context<Self>) -> Div {
+        let t = cx.look().clone();
+        let (now, down) = self.list.sort;
+        let head = |column: Column, text: &'static str, cx: &mut Context<Self>| {
+            let on = now == column;
+            div()
+                .id(text)
+                .flex()
+                .h_full()
+                .items_center()
+                .gap(px(4.))
+                .cursor_pointer()
+                .hover(|s| s.text_color(t.ink))
+                .child(text)
+                .when(on, |d| d.child(icon(if down { "caret-down" } else { "caret-up" }).size(px(12.))))
+                .on_click(cx.listener(move |this, _, _, cx| this.sort_by(column, cx)))
+        };
+        let cell = |w: f32| div().flex().w(px(w)).h_full().flex_shrink_0();
+        div()
+            .mx(px(SIDES))
+            .px(px(INSET))
+            .h(px(32.))
+            .flex()
+            .flex_shrink_0()
+            .gap(px(BETWEEN))
+            .border_b_1()
+            .border_color(t.line)
+            .small()
+            .text_color(t.muted)
+            .child(div().w(px(COL_ICON)).flex_shrink_0())
+            .child(div().flex().flex_1().h_full().min_w_0().child(head(Column::What, "Was", cx)))
+            .when(c.date, |d| d.child(cell(COL_DATE).child(head(Column::Date, "Datum", cx))))
+            .when(c.person, |d| d.child(cell(COL_PERSON).child(head(Column::Person, "Person", cx))))
+            .when(c.category, |d| d.child(cell(COL_CATEGORY).child(head(Column::Category, "Kategorie", cx))))
+            .when(c.status, |d| d.child(cell(COL_STATUS).child(head(Column::Status, "Status", cx))))
+            .child(cell(COL_AMOUNT).justify_end().child(head(Column::Amount, "Betrag", cx)))
+    }
+
     pub fn render_list(&mut self, width: f32, window: &Window, cx: &mut Context<Self>) -> Div {
         let t = cx.look().clone();
-        let wide = width >= 640.;
-        if wide != self.list.wide {
-            self.list.wide = wide;
-            self.measure_rows();
-        }
-        let columns = Columns { merchant: width >= 760., category: width >= 900., person: self.state.all && width >= 700., original: width >= 1000. && self.state.receipts.iter().any(|r| r.is_foreign()) };
+        let columns = Columns::of(width, self.state.all);
         let words = self.filter_words();
         let filtered = !words.is_empty();
         let searching = !self.list.filter.search.trim().is_empty();
         let empty = self.list.rows.is_empty();
-        let focused = self.search.read(cx).focus_handle(cx).is_focused(window);
-        let on = self.list.filter_open || filtered;
-        let bar = div()
-            .flex()
-            .h(px(BAR))
-            .flex_shrink_0()
-            .items_center()
-            .gap(px(4.))
-            .pl(px(EDGE))
-            .pr(px(EDGE - 7. + if self.open_receipt().is_none() { self.cap } else { 0. }))
-            .border_b_1()
-            .border_color(t.line)
-            .child(
-                box_shell("search", focused, cx)
-                    .flex_1()
-                    .max_w(px(420.))
-                    .child(icon("magnifying-glass").text_color(t.muted))
-                    .child(div().flex_1().min_w_0().child(input(&self.search).appearance(false).px_0().body()))
-                    .when(searching, |d| d.child(div().id("clear-search").cursor_pointer().text_color(t.muted).child(icon("x").size(px(14.))).on_click(cx.listener(|this, _, w, cx| this.clear_search(w, cx))))),
-            )
-            .child(div().flex_1().max_w(px(if wide { 10_000. } else { 0. })))
-            .child(icon_button("filter", "funnel-simple", "Filter", cx).when(on, |b| b.text_color(t.accent).bg(alpha(t.accent, 0.1))).on_click(cx.listener(|this, _, _, cx| {
-                this.list.filter_open ^= true;
-                cx.notify();
-            })))
-            .child(icon_button("filter-group", "rows", format!("Gruppieren nach {}", self.list.by.label()), cx).relative().child(self.anchor("filter-group")).on_click(cx.listener(|this, _, w, cx| this.open_filter("group", w, cx))))
-            .child(icon_button("export-list", "export", "Zusammenstellen", cx).on_click(cx.listener(|this, _, w, cx| this.export_list(w, cx))));
         let rows = self.list.rows.clone();
         let me = cx.entity();
-        let list = v_virtual_list(me, "receipts", self.list.sizes.clone(), move |this, range, window, cx| range.map(|i| this.row_at(&rows[i], i, wide, &columns, window, cx)).collect::<Vec<_>>()).track_scroll(&self.list.scroll).size_full();
+        let list = v_virtual_list(me, "receipts", self.list.sizes.clone(), move |this, range, window, cx| range.map(|i| this.row_at(&rows, i, columns, window, cx)).collect::<Vec<_>>()).track_scroll(&self.list.scroll).size_full();
         div()
             .id("list")
             .key_context("List")
@@ -411,28 +649,25 @@ impl Desk {
             .flex()
             .flex_col()
             .size_full()
-            .bg(t.surface)
-            .child(bar)
-            .when(self.list.filter_open, |d| d.child(self.filter_panel(cx)))
+            .child(self.list_head(width, window, cx))
+            .when(self.list.filter_open, |d| d.child(self.filter_panel(width, cx)))
             .when(filtered && !self.list.filter_open, |d| {
                 d.child(
                     div()
                         .flex()
-                        .h(px(34.))
                         .flex_shrink_0()
                         .items_center()
                         .gap(px(8.))
                         .px(px(EDGE))
-                        .border_b_1()
-                        .border_color(t.line)
+                        .pb(px(12.))
                         .text_color(t.accent)
-                        .child(div().flex_1().min_w_0().truncate().child(words.join(", ")))
+                        .child(div().min_w_0().truncate().child(words.join(", ")))
                         .child(div().id("clear-filter").cursor_pointer().child(icon("x").size(px(14.))).on_click(cx.listener(|this, _, _, cx| this.clear_filter(cx))).tip("Filter aufheben")),
                 )
             })
+            .when(!empty && columns.date, |d| d.child(self.column_heads(columns, cx)))
             .child(div().relative().flex_1().min_h_0().map(|d| if empty { d.child(self.nothing(filtered || searching, cx)) } else { d.child(list) }))
             .children(self.several_bar(cx))
-            .child(self.list_foot(cx))
             .map(|d| div().size_full().child(d))
     }
 
@@ -445,160 +680,114 @@ impl Desk {
                 this.clear_filter(cx);
             })))
         } else {
-            d.child("Belege hierher ziehen.").child(button("first", Kind::Primary, cx).child("Datei wählen").on_click(cx.listener(|this, _, w, cx| this.choose_files(w, cx))))
+            match self.list.place {
+                Place::All => d.child("Belege hierher ziehen.").child(button("first", Kind::Primary, cx).child("Datei wählen").on_click(cx.listener(|this, _, w, cx| this.choose_files(w, cx)))),
+                Place::Turn => d.child("Nichts zu tun."),
+                _ => d.child("Keine Belege."),
+            }
         }
     }
 
-    /// Number and sum of what is listed, or of the selection.
-    fn list_foot(&self, cx: &mut Context<Self>) -> Div {
+    fn row_at(&mut self, rows: &[Row], i: usize, columns: Columns, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.look().clone();
-        let several = !self.list.picked.is_empty();
-        let sum = if several { overview::sum(self.state.receipts.iter().filter(|r| self.list.picked.contains(&r.id))) } else { self.list.sum };
-        let count = match (several, sum.count) {
-            (true, n) => format!("{n} ausgewählt"),
-            (_, 1) => "1 Beleg".into(),
-            (_, n) => format!("{n} Belege"),
-        };
-        div()
-            .flex()
-            .h(px(BAR))
-            .flex_shrink_0()
-            .items_center()
-            .gap(px(12.))
-            .px(px(EDGE))
-            .border_t_1()
-            .border_color(t.line)
-            .when(several, |d| d.child(div().id("unpick").ml(px(-2.)).cursor_pointer().text_color(t.muted).child(icon("x")).on_click(cx.listener(|this, _, _, cx| {
-                this.list.picked.clear();
-                cx.notify();
-            })).tip("Auswahl aufheben")))
-            .child(div().flex_1().min_w_0().truncate().text_color(if several { t.ink } else { t.muted }).child(count))
-            .when(sum.open != 0 && sum.open != sum.euro, |d| d.child(div().text_color(t.muted).digits().child(format!("offen {}", format::money(sum.open, "EUR")))))
-            .child(div().strong().digits().child(format::money(sum.euro, "EUR")))
-    }
-
-    fn row_at(&mut self, row: &Row, i: usize, wide: bool, columns: &Columns, _: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let t = cx.look().clone();
-        match row {
-            Row::Group { name, sum } => div()
-                .flex()
-                .w_full()
-                .h(px(GROUP_H))
-                .items_center()
-                .px(px(EDGE))
-                .gap(px(12.))
-                .bg(t.canvas)
-                .small()
-                .child(div().flex_1().min_w_0().truncate().strong().child(name.clone()))
-                .child(div().text_color(t.muted).digits().child(format::money(sum.euro, "EUR")))
-                .into_any_element(),
-            Row::Receipt { id } => {
-                let state = self.state.clone();
-                let Some(r) = state.receipt(id) else { return div().into_any_element() };
-                let several = !self.list.picked.is_empty();
-                let picked = self.list.picked.contains(id);
-                let active = if several { picked } else { self.open.as_ref() == Some(id) };
-                let (click, tick) = (id.clone(), id.clone());
-                let group = SharedString::from(format!("row-{i}"));
-                let tick = div()
-                    .id(("tick", i))
-                    .absolute()
-                    .left(px(EDGE - 12.))
-                    .top_0()
-                    .bottom_0()
-                    .w(px(28.))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .when(!picked, |d| d.opacity(0.).group_hover(group.clone(), |s| s.opacity(1.)))
-                    .child(checkbox(picked, cx))
-                    .on_click(cx.listener(move |this, _, w, cx| {
-                        this.select(&tick, false, true, w, cx);
-                        cx.stop_propagation();
-                    }));
-                let base = div()
-                    .id(("receipt", i))
-                    .group(group.clone())
-                    .relative()
+        let id = match &rows[i] {
+            Row::Group { name, sum } => {
+                return div()
                     .flex()
                     .w_full()
+                    .h(px(GROUP_H))
+                    .items_end()
+                    .pb(px(8.))
+                    .px(px(EDGE))
+                    .gap(px(12.))
+                    .child(div().flex_1().min_w_0().truncate().strong().child(name.clone()))
+                    .child(div().text_color(t.muted).digits().child(format::money(sum.euro, "EUR")))
+                    .into_any_element();
+            }
+            Row::Receipt { id } => id,
+        };
+        let state = self.state.clone();
+        let Some(r) = state.receipt(id) else { return div().into_any_element() };
+        let picked = self.list.picked.contains(id);
+        let here = self.open.as_ref().or(self.list.at.as_ref()) == Some(id);
+        let active = if self.list.picked.is_empty() { here && (self.open.is_some() || self.list_focus.is_focused(window)) } else { picked };
+        let (click, tick) = (id.clone(), id.clone());
+        let group = SharedString::from(format!("row-{i}"));
+        let (tone, word) = self.mark(r);
+        let hot = matches!(tone, Tone::Warn | Tone::Bad);
+        // the picture of the category gives way to the box for choosing
+        let plate = div()
+            .id(("tick", i))
+            .relative()
+            .flex()
+            .size(px(COL_ICON))
+            .flex_shrink_0()
+            .items_center()
+            .justify_center()
+            .rounded(px(9.))
+            .border_1()
+            .map(|d| if hot { d.bg(t.warn_soft).border_color(t.warn_line).text_color(t.warn) } else { d.bg(t.selected).border_color(transparent_black()).text_color(t.mid) })
+            .child(div().map(|d| if picked { d.opacity(0.) } else { d.group_hover(group.clone(), |s| s.opacity(0.)) }).child(icon(category_icon(&r.fields.category)).size(px(18.))))
+            .child(div().absolute().inset_0().flex().items_center().justify_center().when(!picked, |d| d.opacity(0.).group_hover(group.clone(), |s| s.opacity(1.))).child(checkbox(picked, cx)))
+            .on_click(cx.listener(move |this, _, w, cx| {
+                window_focus(&this.list_focus.clone(), w, cx);
+                this.select(&tick, false, true, w, cx);
+                cx.stop_propagation();
+            }));
+        let last = !matches!(rows.get(i + 1), Some(Row::Receipt { .. }));
+        let day = overview::day_of(r);
+        let day = if day.year() == self.clock.year() { format!("{}. {}", day.day(), short_month(day)) } else { format::date(day) };
+        let unsent = self.state.unsent.contains(&r.id).then(|| icon("cloud-arrow-up").size(px(14.)).text_color(t.muted));
+        let merchant = if r.fields.merchant == r.title() { String::new() } else { r.fields.merchant.clone() };
+        let below = if columns.date { merchant } else { [day.clone(), merchant].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ") };
+        // the name of a photo is not what it was for, as long as somebody is still finding that out
+        let unknown = r.status == Status::Reading && r.fields.what.is_empty() && r.fields.merchant.is_empty();
+        let title = div().truncate().text_size(px(14.)).line_height(px(19.)).strong().when(unknown, |d| d.text_color(t.muted)).child(if unknown { "Neuer Beleg".to_string() } else { r.title().to_string() });
+        let what = div().flex_1().min_w_0().child(title).when(!below.is_empty(), |d| d.child(div().truncate().small().text_color(t.muted).child(below)));
+        let cell = |w: f32| div().flex().w(px(w)).flex_shrink_0().items_center().gap(px(8.)).text_color(t.mid);
+        let person = self.state.person_name(&r.person).to_string();
+        // what the receipt itself says, where the list shows euros
+        let original = r.fields.gross.filter(|_| r.is_foreign() && r.euro().is_some()).map(|g| format::money(g, r.currency()));
+        let amount = div().flex().flex_col().w(px(COL_AMOUNT)).flex_shrink_0().items_end().child(div().digits().child(Self::amount_of(r))).when_some(original, |d, o| d.child(div().small().digits().text_color(t.muted).child(o))).when(!columns.status, |d| d.child(div().pt(px(2.)).child(badge(word, tone, cx))));
+        div()
+            .relative()
+            .w_full()
+            .h(px(ROW))
+            .px(px(SIDES))
+            .when(!last, |d| d.child(div().absolute().bottom_0().left(px(SIDES)).right(px(SIDES)).h(px(1.)).bg(t.line)))
+            .child(
+                div()
+                    .id(("receipt", i))
+                    .group(group)
+                    .flex()
+                    .size_full()
                     .items_center()
-                    .px(px(EDGE - 6.))
-                    .rounded(px(RADIUS))
-                    .cursor_default()
+                    .gap(px(BETWEEN))
+                    .px(px(INSET))
+                    .rounded(px(8.))
+                    .cursor_pointer()
                     .map(|d| if active { d.bg(t.selected) } else { d.hover(|s| s.bg(t.hover)) })
                     .on_click(cx.listener(move |this, e: &ClickEvent, w, cx| {
                         let m = e.modifiers();
                         window_focus(&this.list_focus.clone(), w, cx);
                         this.select(&click, m.shift, m.secondary(cx), w, cx);
-                    }));
-                let hide_day = |d: Div| if picked { d.opacity(0.) } else { d.group_hover(group.clone(), |s| s.opacity(0.)) };
-                let row = if wide { self.one_line(base, r, columns, hide_day, cx) } else { self.two_lines(base, r, hide_day, cx) };
-                div().w_full().px(px(6.)).child(row.child(tick)).into_any_element()
-            }
-        }
-    }
-
-    /// The name of a photo is not what it was for, as long as somebody is still finding that out.
-    fn title_of(r: &Receipt, cx: &App) -> Div {
-        let unknown = r.status == Status::Reading && r.fields.what.is_empty() && r.fields.merchant.is_empty();
-        div().flex_1().min_w_0().truncate().when(unknown, |d| d.text_color(cx.look().muted)).child(if unknown { "Neuer Beleg".to_string() } else { r.title().to_string() })
-    }
-
-    /// What the receipt itself says, where the list shows euros.
-    fn original(r: &Receipt) -> Option<String> {
-        r.fields.gross.filter(|_| r.is_foreign() && r.euro().is_some()).map(|g| format::money(g, r.currency()))
-    }
-
-    fn mark(&self, r: &Receipt, cx: &App) -> Option<Div> {
-        self.remark(r, cx).map(|(color, text)| div().flex().items_center().gap(px(6.)).min_w_0().child(dot(color)).child(div().truncate().child(text)))
-    }
-
-    fn two_lines(&self, base: Stateful<Div>, r: &Receipt, day: impl Fn(Div) -> Div, cx: &App) -> Stateful<Div> {
-        let t = cx.look();
-        let d = overview::day_of(r);
-        let month = self.list.by == GroupBy::Month;
-        let under = if month { ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"][d.weekday().num_days_from_monday() as usize].to_string() } else { format::MONTHS[d.month0() as usize].chars().take(3).collect() };
-        let who = self.state.all.then(|| self.state.person_name(&r.person).to_string()).filter(|n| !n.is_empty());
-        let second = [who, Some(r.fields.merchant.clone()).filter(|m| !m.is_empty() && m != r.title())].into_iter().flatten().collect::<Vec<_>>().join(", ");
-        let second = if second.is_empty() { self.state.lists.category(&r.fields.category).unwrap_or("").to_string() } else { second };
-        base.h(px(TWO_LINES))
-            .child(day(div().w(px(DAY_W)).flex_shrink_0().child(div().digits().child(d.day().to_string())).child(div().small().text_color(t.muted).child(under))))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .child(div().flex().gap(px(12.)).child(Self::title_of(r, cx)).child(div().digits().child(Self::amount_of(r))))
-                    .child(
-                        div()
-                            .flex()
-                            .gap(px(12.))
-                            .small()
-                            .text_color(t.muted)
-                            .pt(px(1.))
-                            .child(div().flex_1().min_w_0().truncate().child(second))
-                            .when(self.state.unsent.contains(&r.id), |d| d.child(icon("cloud-arrow-up").size(px(14.))))
-                            .children(self.mark(r, cx))
-                            .children(Self::original(r).map(|o| div().digits().child(o))),
-                    ),
+                    }))
+                    .child(plate)
+                    .child(what)
+                    .when(columns.date, |d| d.child(cell(COL_DATE).digits().child(day)))
+                    .when(columns.person, |d| d.child(cell(COL_PERSON).child(who(&r.person, &person, 20., cx)).child(div().min_w_0().truncate().child(person))))
+                    .when(columns.category, |d| d.child(cell(COL_CATEGORY).child(div().min_w_0().truncate().child(self.state.lists.category(&r.fields.category).unwrap_or("").to_string()))))
+                    .when(columns.status, |d| d.child(cell(COL_STATUS).child(badge(word, tone, cx)).children(unsent)))
+                    .child(amount),
             )
+            .into_any_element()
     }
+}
 
-    fn one_line(&self, base: Stateful<Div>, r: &Receipt, c: &Columns, day: impl Fn(Div) -> Div, cx: &App) -> Stateful<Div> {
-        let t = cx.look();
-        let d = overview::day_of(r);
-        let cell = |w: f32, text: String| div().w(px(w)).flex_shrink_0().truncate().text_color(t.muted).child(text);
-        base.h(px(ONE_LINE))
-            .gap(px(16.))
-            .child(day(div().w(px(COL_DATE)).flex_shrink_0().digits().text_color(t.muted).child(format::date(d))))
-            .child(Self::title_of(r, cx))
-            .when(c.merchant, |x| x.child(div().flex_1().min_w_0().truncate().text_color(t.muted).child(if r.title() == r.fields.merchant { String::new() } else { r.fields.merchant.clone() })))
-            .when(c.person, |x| x.child(cell(COL_PERSON, self.state.person_name(&r.person).into())))
-            .when(c.category, |x| x.child(cell(COL_CATEGORY, self.state.lists.category(&r.fields.category).unwrap_or("").into())))
-            .child(div().w(px(COL_STATUS)).flex_shrink_0().flex().items_center().gap(px(8.)).text_color(t.muted).children(self.mark(r, cx)).when(self.state.unsent.contains(&r.id), |d| d.child(icon("cloud-arrow-up").size(px(14.)))))
-            .when(c.original, |x| x.child(div().w(px(COL_ORIGINAL)).flex_shrink_0().text_right().text_color(t.muted).digits().children(Self::original(r))))
-            .child(div().w(px(COL_AMOUNT)).flex_shrink_0().text_right().digits().child(Self::amount_of(r)))
-    }
+/// "Jan.", but "Mai" and "Juni" in full.
+fn short_month(d: NaiveDate) -> String {
+    let m = format::MONTHS[d.month0() as usize];
+    if m.chars().count() <= 4 { m.into() } else { format!("{}.", m.chars().take(3).collect::<String>()) }
 }
 
 fn window_focus(h: &FocusHandle, w: &mut Window, cx: &mut App) {
@@ -608,6 +797,16 @@ fn window_focus(h: &FocusHandle, w: &mut Window, cx: &mut App) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[::core::prelude::v1::test]
+    fn every_open_receipt_has_one_place() {
+        let r = |status, person: &str, gross| Receipt { status, person: person.into(), fields: groschen_model::Fields { gross, date: NaiveDate::from_ymd_opt(2027, 1, 5), ..Default::default() }, ..Default::default() };
+        // one's own question is one's turn, somebody else's is waited for
+        assert!(is_turn(&r(Status::Question, "me", Some(1)), "me") && !is_turn(&r(Status::Question, "other", Some(1)), "me"));
+        assert!(is_turn(&r(Status::Open, "other", None), "me") && !is_turn(&r(Status::Open, "me", Some(1)), "me"));
+        assert!(!is_turn(&r(Status::Checked, "me", None), "me") && !is_turn(&r(Status::Reading, "me", None), "me"));
+        assert_eq!([1, 3, 5, 9].map(|m| short_month(NaiveDate::from_ymd_opt(2027, m, 1).unwrap())), ["Jan.", "März", "Mai", "Sep."]);
+    }
 
     #[::core::prelude::v1::test]
     fn periods_begin_and_end_right() {

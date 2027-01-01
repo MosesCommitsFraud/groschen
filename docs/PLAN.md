@@ -74,8 +74,9 @@ The server checks on **every** request who a receipt belongs to. Only the admin 
 
 ### Desktop
 
-- On the left a bar with the pages (receipts, trips, for admins people and lists), holding “Neuer Beleg” (new receipt), dictation, mine/all and the settings at the bottom. In a narrow window it turns into a menu in the title bar.
-- List, receipt image and fields side by side. Usable with the keyboard.
+- On the left a bar that leads to the receipts: by what has to be done (“Du bist dran”, your turn; “Zu prüfen”, to check; “Zu erstatten”, to refund; “Erstattet”, refunded), by trip and, for admins, by person. The headings “Reisen” (trips) and “Personen” (people) open their pages, lists and mine/all are in the menu under the company name, the settings at the bottom. In a narrow window it turns into a menu in the title bar.
+- The receipts are a table that sorts by its column heads. A receipt opens as a sheet from the right with image and fields side by side, the list stays behind it. Usable with the keyboard.
+- “Neuer Beleg” (new receipt) asks where it comes from: file, by hand or dictation.
 - Drag files in, including attachments from Outlook.
 - Sums by period, category, trip, project and cost center.
 - Dictation as on the iPhone.
@@ -93,7 +94,10 @@ The server checks on **every** request who a receipt belongs to. Only the admin 
 - **Phosphor icons, never Lucide.** No sparkle symbols for AI.
 - Amounts with tabular figures, right-aligned.
 - Values that can be changed look tappable. Buttons line up.
-- Desktop: all of a piece, modeled on tools like Linear and Figma. Neutral grays instead of tinted surfaces, the green of the coin only for the one important action, the selection and states. Fields are calm rows (name on the left, value on the right) and show background, arrow and calendar only under the pointer or with the keyboard; an empty value reads “Leer”. Only fields without a name beside them have boxes: search, filters, dialogs. List rows without dividers, the selected row as a rounded surface. One height for all buttons and fields, one for all bars.
+- **Typeface:** Familjen Grotesk (OFL), in `crates/app/assets/fonts/`.
+- **Color:** mint `#35D98F` is the color of the app. On the desktop it only stands for the one important action, the selection and what is done, amber for whatever waits for somebody, everything else is neutral. On the iPhone “Du bist dran” (your turn) is mint as well.
+- Desktop: a calm working window. Bar and top strip lie on the window ground, the content in one surface with a fine border. Table rows with hairlines and the sign of the category in front, the status as a small label in capitals. Fields are rows in cards (name on the left, value on the right), an empty value reads “Leer”, what is missing or doubtful has an amber row. The main action is on the right.
+- Motion only where it explains something: the sheet slides in, the selection in the bar moves along. Whoever has set the system to less motion sees none.
 - iPhone: neutral ground and **one** strong color: mint `#35d98f`, for entering, the main button and everything that waits for the person. Only dark (`#101213`) stands on it, never white. As text on white it is `#007e3b`. The typeface is Familjen Grotesk (OFL), its files for all apps lie in `crates/app/assets/fonts/`. Colors and typeface are set only in `ios/Shared/Theme.swift`.
 - iPhone: a **coin** with the category stands before every receipt. Only the edge: being read. Light: open. Mint: your turn. Dark with a second one behind it: checked. Three: refunded. The word stands beside it, except for “Offen”. One thing per screen.
 - iPhone: glass only for controls, headings without a bubble, filters without symbols, no logo above the list.
@@ -110,7 +114,7 @@ The **row of coins**: three coins one behind the other, flat, without gradient o
 | `assets/icon-ios.svg` | iPhone, without rounded corners, iOS cuts those itself |
 | `assets/icon-klein.svg` | up to 32 pixels, such as the taskbar: only two coins, so the gaps stay open |
 
-Dark green `#1D4B3E`, cream `#F4EBDD`. The green is also the accent color of the apps, lightened in dark mode. Do not change shape or colors without asking.
+Ground mint `#35D98F`, coins `#101213`. The mint is also the color of the apps. Do not change shape or colors without asking.
 
 ## Server and admin page
 
@@ -255,6 +259,5 @@ None of this holds up the start.
 - [ ] Decide whether installer and Mac app should be signed. That costs money every year; without it Windows warns during installation.
 - [ ] Have a tax professional look at a sample statement with a trip, and open the Excel file once in real Excel.
 - [ ] Enter a target for the nightly backup on the admin page. Until then nothing is backed up.
-- [ ] Decide whether the desktop app should ship a typeface of its own (such as Inter, freely licensed). At the moment it uses the system one, Segoe UI Variable on Windows.
 - [ ] Decide whether the German commit messages on `main` are rewritten in English after the fact. That rewrites history, changes every commit ID and needs a forced push; open branches would have to be moved afterwards.
 - [ ] Decide whether backups should be encrypted. At the moment they are readable at the target, including the server's key. Encrypted, they would need a password without which nothing can be restored.

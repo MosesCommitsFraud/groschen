@@ -6,7 +6,7 @@
 
 Spesen per Foto. Beleg aufnehmen oder Datei teilen, die eigene KI liest ihn aus, die Buchhaltung sieht alles auf einen Blick.
 
-![Groschen unter Windows: Liste, Belegbild und Felder nebeneinander](docs/bilder/windows.png)
+![Groschen unter Windows: ein geöffneter Beleg mit Bild und Feldern, dahinter die Liste](docs/bilder/windows.png)
 
 > **Noch jung.** Mit erfundenen Belegen getestet, im Alltag noch nicht. Der Stand steht im [Plan](docs/PLAN.de.md).
 
