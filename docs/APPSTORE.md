@@ -11,7 +11,7 @@ To copy from. The number in brackets is the maximum length, the counted length i
 | Name (30) | Groschen: Expenses |
 | Bundle ID | app.groschen.ios |
 | SKU | groschen-ios |
-| Primary language | German, also English (U.S.) |
+| Primary language | German, also English (U.K.), which the German App Store shows to people who use English |
 | Category | Business, second: Finance |
 | Price | Free, no in-app purchases |
 | Copyright | Year and your own name |

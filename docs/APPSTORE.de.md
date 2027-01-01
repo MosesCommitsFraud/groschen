@@ -11,7 +11,7 @@ Zum Kopieren. Die Zahl in Klammern ist die Höchstlänge, darunter steht die gez
 | Name (30) | Groschen: Spesen |
 | Bundle-ID | app.groschen.ios |
 | SKU | groschen-ios |
-| Hauptsprache | Deutsch, dazu Englisch (USA) |
+| Hauptsprache | Deutsch, dazu Englisch (UK), das der deutsche App Store englischsprachigen Nutzern zeigt |
 | Kategorie | Wirtschaft, zweite: Finanzen |
 | Preis | Kostenlos, keine In-App-Käufe |
 | Copyright | Jahr und eigener Name |
