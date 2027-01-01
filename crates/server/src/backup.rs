@@ -7,7 +7,7 @@ use crate::server::{Server, log};
 use crate::store::{OPERATOR, Store, local_date};
 use anyhow::{Context, Result, anyhow, bail};
 use chrono::{DateTime, NaiveDate, Timelike, Utc};
-use groschen_link::ai::http_client;
+use groschen_link::ai::{cause, http_client};
 use groschen_model::{file_id, new_id};
 use reqwest::{Client, Method, Response, StatusCode};
 use serde::{Deserialize, Serialize};
@@ -216,13 +216,7 @@ impl Remote {
         if let Some((b, size)) = body {
             r = r.header("content-length", size).body(b);
         }
-        r.send().await.map_err(|e| {
-            let mut c: &dyn std::error::Error = &e;
-            while let Some(s) = c.source() {
-                c = s;
-            }
-            anyhow!("Das Sicherungsziel ist nicht erreichbar ({c}).")
-        })
+        r.send().await.map_err(|e| anyhow!("Das Sicherungsziel ist nicht erreichbar ({}).", cause(&e)))
     }
 
     fn fail<T>(r: &Response, what: &str) -> Result<T> {
