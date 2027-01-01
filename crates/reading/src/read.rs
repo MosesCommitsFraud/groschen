@@ -10,11 +10,13 @@ use groschen_link::ai::{AiAnswer, AiError, AiServer, Picture, Question};
 use groschen_model::rules::{self, Found};
 use groschen_model::{Field, Mark, Receipt};
 use serde_json::Value;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::sync::Semaphore;
 
 /// Small models on small machines take their time, above all with pictures.
 const PATIENCE: Duration = Duration::from_secs(300);
+/// After this long only what was already read is checked: the second looks are not worth losing the first one for.
+const ENOUGH: Duration = Duration::from_secs(480);
 const MAX_PICTURES: usize = 6;
 /// A PDF with text needs its pictures only for the layout.
 const WITH_TEXT: usize = 2;
@@ -180,10 +182,10 @@ fn problem(e: AiError) -> Problem {
 }
 
 /// Asks once more when something does not fit together, and keeps the better of the two.
-async fn settle(ai: &impl Ai, r: &Reply, a: Answer, receipt: &Receipt, ctx: &Context, judge: impl Fn(&Answer) -> Judged) -> (Answer, Judged) {
+async fn settle(ai: &impl Ai, start: Instant, r: &Reply, a: Answer, receipt: &Receipt, ctx: &Context, judge: impl Fn(&Answer) -> Judged) -> (Answer, Judged) {
     let j = judge(&a);
     let wrong: Vec<String> = j.wrong.iter().filter(|(f, _)| matches!(f, Field::Gross | Field::Date | Field::Taxes | Field::Currency | Field::Tip)).map(|(_, w)| w.clone()).collect();
-    if wrong.is_empty() {
+    if wrong.is_empty() || start.elapsed() > ENOUGH {
         return (a, j);
     }
     let Ok(second) = ask(ai, ask::again(&r.question, &a, &j.fields.currency, &wrong)).await else { return (a, j) };
@@ -194,6 +196,7 @@ async fn settle(ai: &impl Ai, r: &Reply, a: Answer, receipt: &Receipt, ctx: &Con
 
 pub async fn read(receipt: &Receipt, files: &dyn Files, ctx: &Context, ai: Option<&impl Ai>) -> Result<Found, Problem> {
     let no_ai = || Problem::Later("Es ist keine KI eingerichtet.".into());
+    let start = Instant::now();
     if receipt.files.is_empty() {
         if receipt.spoken.trim().is_empty() {
             return Err(Problem::Never("Es gibt nichts zu lesen.".into()));
@@ -201,7 +204,7 @@ pub async fn read(receipt: &Receipt, files: &dyn Files, ctx: &Context, ai: Optio
         let ai = ai.ok_or_else(no_ai)?;
         let r = ask(ai, ask::dictated(receipt, ctx)).await.map_err(problem)?;
         let a = ask::answer(&r.data, receipt, ctx);
-        let (_, j) = settle(ai, &r, a, receipt, ctx, |a| check::dictated(a, receipt, ctx)).await;
+        let (_, j) = settle(ai, start, &r, a, receipt, ctx, |a| check::dictated(a, receipt, ctx)).await;
         return Ok(found(receipt, ctx, j, r.model, &About::default()));
     }
 
@@ -236,6 +239,7 @@ pub async fn read(receipt: &Receipt, files: &dyn Files, ctx: &Context, ai: Optio
     let a = ask::answer(&r.data, receipt, ctx);
     // nothing to compare the picture with: let it be copied, and compare with that
     if saw
+        && start.elapsed() < ENOUGH
         && m.tills.is_empty()
         && text::amounts(&m.paper.text, &a.currency).is_empty()
         && let Ok(c) = ask(ai, ask::copy(views(&m.pictures, 0.85).await)).await
@@ -245,7 +249,7 @@ pub async fn read(receipt: &Receipt, files: &dyn Files, ctx: &Context, ai: Optio
             m.paper = Paper { text: format!("{}\n{lines}", m.paper.text), origin: Origin::Copied, independent: false };
         }
     }
-    let (a, j) = settle(ai, &r, a, receipt, ctx, |a| check::judge(a, &m.paper, &m.tills, receipt, ctx)).await;
+    let (a, j) = settle(ai, start, &r, a, receipt, ctx, |a| check::judge(a, &m.paper, &m.tills, receipt, ctx)).await;
     let about = About { text: &m.paper.text, recipient: &a.recipient, tax_number: &a.tax_number, confirmed: j.confirmed };
     Ok(found(receipt, ctx, j, r.model, &about))
 }

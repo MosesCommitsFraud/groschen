@@ -100,6 +100,14 @@ mod tests {
 
     const FILE: &str = r#"<?xml version="1.0" encoding="UTF-8"?><gesmes:Envelope xmlns:gesmes="http://www.gesmes.org/xml/2002-08-01" xmlns="http://www.ecb.int/vocabulary/2002-08-01/eurofxref"><gesmes:subject>Reference rates</gesmes:subject><Cube><Cube time="2027-01-20"><Cube currency="CHF" rate="0.9412"/><Cube currency="JPY" rate="163.05"/></Cube><Cube time="2027-01-15"><Cube currency="CHF" rate="0.94"/></Cube></Cube></gesmes:Envelope>"#;
 
+    /// Needs the network: `cargo test -p groschen-reading bank -- --ignored`
+    #[tokio::test]
+    #[ignore]
+    async fn the_real_bank() {
+        let r = fetch_rates().await.unwrap();
+        assert!(r.days.len() > 50 && r.on("USD", r.until().unwrap()).is_some(), "{} {:?}", r.days.len(), r.until());
+    }
+
     #[test]
     fn worth_in_euros() {
         let r = parse(FILE).unwrap();

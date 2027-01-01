@@ -226,3 +226,36 @@ async fn what_a_person_entered_stays() {
     // and the tax from the paper no longer fits
     assert!(!doubt(&done, Field::Taxes).is_empty());
 }
+
+#[tokio::test]
+async fn a_tip_that_was_only_said() {
+    let (mut r, disk) = handed_in(&TAXI, true);
+    r.spoken = "Dazu noch 2 Euro Trinkgeld".into();
+    let fake = Fake::new(|_| {
+        let mut v = good("taxi");
+        v["gross"] = json!("25,50");
+        v["tip"] = json!("2,00");
+        Say::Json(v)
+    })
+    .await;
+    let (r, _) = run(&r, &disk, &ctx(), &fake).await.unwrap();
+    assert_eq!((r.fields.gross, r.fields.tip, r.doubts().count()), (Some(2550), Some(200), 0), "{:?}", r.marks);
+}
+
+#[tokio::test]
+async fn two_receipts_in_one_picture() {
+    let (mut r, disk) = handed_in(&BAKERY, true);
+    r.files[0].codes = ["baeckerei", "restaurant"].map(|n| groschen_samples::till_code(n).unwrap().to_string()).into();
+    let fake = Fake::new(|_| Say::Json(good("baeckerei"))).await;
+    let (r, _) = run(&r, &disk, &ctx(), &fake).await.unwrap();
+    assert_eq!(doubt(&r, Field::Gross), "Auf dem Bild sind mehrere Belege");
+}
+
+#[tokio::test]
+async fn other_currencies_without_a_rate() {
+    let fake = Fake::new(|_| Say::Json(good("schweiz"))).await;
+    let (r, disk) = handed_in(&groschen_samples::SWISS, true);
+    let c = groschen_reading::Context { rates: Default::default(), ..ctx() };
+    let (r, _) = run(&r, &disk, &c, &fake).await.unwrap();
+    assert_eq!((r.fields.gross, r.fields.euro, doubt(&r, Field::Euro)), (Some(3480), None, "Kein Wechselkurs für diesen Tag"));
+}
