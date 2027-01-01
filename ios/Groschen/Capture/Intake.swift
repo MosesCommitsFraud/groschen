@@ -114,6 +114,13 @@ final class Importer {
         await task.value
     }
 
+    /// Launch argument `-dieAt prepared|added`: ends the app the hard way in the middle of taking something in.
+    private static func dieForTest(at step: String) {
+        #if DEBUG
+        if UserDefaults.standard.string(forKey: "dieAt") == step { kill(getpid(), SIGKILL) }
+        #endif
+    }
+
     private func work(_ store: Store) async {
         store.inbox.tidyUp()
         while let next = store.inbox.waiting().first(where: { !skipped.contains($0.entry.id + ($0.entry.receipt ?? "")) }) {
@@ -122,17 +129,25 @@ final class Importer {
             do {
                 // taken in before, but the app was closed before the folder was gone
                 if entry.receipt != nil || !store.core.knows(id: entry.id) {
-                    var files: [NewFile] = []
-                    for file in entry.files { files.append(try await Intake.prepare(file, in: next.folder)) }
+                    var files: [NewFile] = [], unusable: Intake.Problem?
+                    for file in entry.files {
+                        do { files.append(try await Intake.prepare(file, in: next.folder)) } catch let problem as Intake.Problem { unusable = problem }
+                    }
+                    Self.dieForTest(at: "prepared")
+                    // one that is of no use does not take the others with it
+                    if let unusable {
+                        store.failure = message(of: unusable)
+                        if files.isEmpty, entry.spoken.isEmpty { throw unusable }
+                    }
                     if let receipt = entry.receipt {
                         try store.core.addFiles(receipt: receipt, files: files)
                     } else {
                         try store.core.add(id: entry.id, created: entry.created, files: files, spoken: entry.spoken, values: [])
                     }
                 }
+                Self.dieForTest(at: "added")
                 store.inbox.remove(next.folder)
-            } catch let problem as Intake.Problem {
-                store.failure = message(of: problem)
+            } catch is Intake.Problem {
                 store.inbox.remove(next.folder)
             } catch {
                 store.failure = message(of: error)

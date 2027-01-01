@@ -36,6 +36,7 @@ private struct StartView: View {
         switch session.store {
         case .success(let store):
             StandingView()
+                .overlay { ShareCardForScreenshot() }
                 .environment(store)
                 .modifier(Connected(store: store))
                 .modifier(LockCover())
@@ -87,5 +88,22 @@ private struct Connected: ViewModifier {
             .task {
                 for await _ in Network.changes() { store.core.networkChanged() }
             }
+    }
+}
+
+/// Launch argument `-share YES`: the card of the share extension, which has no window of its own to take a picture of.
+private struct ShareCardForScreenshot: View {
+    @State private var items: SharedItems?
+
+    var body: some View {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "share") {
+            ShareCard(content: items.map { .ready($0) } ?? .loading) { _ in } cancel: {}
+                .task {
+                    let provider = NSItemProvider(contentsOf: StagedCamera.folder.appending(path: "tankstelle.jpg"))
+                    items = try? await SharedItems.collect([provider].compactMap(\.self), into: Inbox(folder: .temporaryDirectory))
+                }
+        }
+        #endif
     }
 }

@@ -131,8 +131,15 @@ private struct JoinSheet: View {
             }
         }
         .presentationDetents([.height(270), .large])
+        // the green button beneath would shine through the glass
+        .presentationBackground(Color(uiColor: .systemBackground))
         .interactiveDismissDisabled(isBusy)
-        .onAppear { isNaming = code.isCompany }
+        .onAppear {
+            isNaming = code.isCompany
+            #if DEBUG
+            if UserDefaults.standard.bool(forKey: "joins") { join() }
+            #endif
+        }
     }
 
     private func join() {

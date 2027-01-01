@@ -18,7 +18,7 @@ final class StagedCamera: FrameSource {
     private var started = Date.now
     private var light = false
 
-    private static let folder = URL(filePath: #filePath).appending(path: "../../../../crates/samples/files").standardized
+    static let folder = URL(filePath: #filePath).appending(path: "../../../../crates/samples/files").standardized
     private let names = (UserDefaults.standard.string(forKey: "samples") ?? "tankstelle,hotel,restaurant,taxi").split(separator: ",").map(String.init)
     private let isLong = UserDefaults.standard.bool(forKey: "long")
 

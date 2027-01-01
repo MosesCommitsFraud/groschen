@@ -152,4 +152,48 @@ private let samples = URL(filePath: #filePath).appending(path: "../../../crates/
         let pdf = try #require(PageMaker.pdf(shots.map(\.url)))
         #expect(CGPDFDocument(CGDataProvider(data: pdf as CFData)!)?.numberOfPages == 2)
     }
+
+    private func shared(_ name: String, _ data: Data, as type: UTType) -> NSItemProvider {
+        let provider = NSItemProvider()
+        provider.suggestedName = name
+        provider.registerDataRepresentation(forTypeIdentifier: type.identifier, visibility: .all) { done in
+            done(data, nil)
+            return nil
+        }
+        return provider
+    }
+
+    @Test func whatOtherAppsShareArrives() async throws {
+        let text = NSItemProvider(object: "https://example.com" as NSString)
+        // Mail knows an attachment only as data
+        let providers = [text, shared("rechnung.jpg", try sample("hotel"), as: .data), shared("Foto", try sample("taxi"), as: .jpeg)]
+        let items = try await SharedItems.collect(providers, into: store.inbox)
+        #expect(items.files.map(\.name) == ["rechnung.jpg", "Foto.jpeg"])
+        // nothing counts before the button is pressed
+        #expect(store.inbox.waiting().isEmpty)
+        let id = EntryID.new()
+        try items.hand(to: store.inbox, id: id, note: " Messe ")
+        await store.importer.run(store)
+        let receipt = try #require(store.receipt(id))
+        #expect(receipt.files.count == 2 && receipt.spoken == "Messe" && store.inbox.waiting().isEmpty)
+    }
+
+    @Test func withoutAReceiptNothingIsShared() async throws {
+        await #expect(throws: SharedItems.Problem.self) {
+            _ = try await SharedItems.collect([NSItemProvider(object: "nur Text" as NSString)], into: store.inbox)
+        }
+        let left = try FileManager.default.contentsOfDirectory(atPath: store.inbox.folder.path(percentEncoded: false))
+        #expect(left.isEmpty)
+    }
+
+    @Test func oneUselessFileDoesNotTakeTheOthersWithIt() async throws {
+        let entry = try hand(in: [("beleg.jpg", sample("taxi")), ("kaputt.pdf", Data("%PDF-1.4 kaputt".utf8))])
+        await store.importer.run(store)
+        #expect(store.receipt(entry.id)?.files.count == 1 && store.failure?.contains("kaputt.pdf") == true)
+    }
+
+    @Test func idsAreLikeThoseOfTheCore() {
+        let ids = Set((0..<200).map { _ in EntryID.new() })
+        #expect(ids.count == 200 && ids.allSatisfy { $0.count == 26 && "048CGMRW".contains($0.last!) })
+    }
 }

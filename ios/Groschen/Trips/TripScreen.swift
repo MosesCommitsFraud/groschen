@@ -20,7 +20,8 @@ struct TripScreen: View {
                 .padding(.bottom, 24)
             }
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle(trip.statusLabel)
+            .navigationTitle("Reise")
+            .navigationSubtitle(trip.statusLabel)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if !trip.closed {

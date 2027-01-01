@@ -38,10 +38,3 @@ struct Hairline: View {
         Color.line.frame(height: 1 / scale).accessibilityHidden(true)
     }
 }
-
-enum Keyboard {
-    /// Whichever field has the keyboard gives it back.
-    static func close() {
-        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-    }
-}

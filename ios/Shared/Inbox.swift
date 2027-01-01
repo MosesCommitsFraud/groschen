@@ -25,13 +25,14 @@ nonisolated struct Inbox: Sendable {
     let folder: URL
     private static let note = "beleg.json"
 
-    /// The folder that the app and its extension share. Without the right signature there is none; then only the app
-    /// itself uses it.
-    static let shared: Inbox = {
+    /// The folder that the app and its extension share. Without the right signature there is none.
+    static let group: Inbox? = {
         let group = Bundle.main.object(forInfoDictionaryKey: "GroschenAppGroup") as? String ?? ""
-        let place = group.isEmpty ? nil : FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
-        return Inbox(folder: (place ?? .applicationSupportDirectory).appending(path: "Eingang"))
+        return group.isEmpty ? nil : FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group).map { Inbox(folder: $0.appending(path: "Eingang")) }
     }()
+
+    /// What the app uses; its own things come in even where the group is missing.
+    static let shared = group ?? Inbox(folder: .applicationSupportDirectory.appending(path: "Eingang"))
 
     /// A folder to put the files into. It does not count before `hand(in:)`.
     func prepare() throws -> URL {
@@ -68,5 +69,22 @@ nonisolated struct Inbox: Sendable {
             let made = (try? place.resourceValues(forKeys: [.creationDateKey]))?.creationDate ?? .distantPast
             if made.timeIntervalSinceNow < -24 * 3600 { remove(place) }
         }
+    }
+}
+
+/// An id as the core makes them, for where the core is not: 128 random bits in Crockford's base32.
+nonisolated enum EntryID {
+    private static let letters = Array("0123456789ABCDEFGHJKMNPQRSTVWXYZ")
+
+    static func new() -> String {
+        var rest = UInt128.random(in: .min ... .max)
+        // 26 letters hold 130 bits; the last two are zero
+        var text = [letters[Int(rest & 7) << 2]]
+        rest >>= 3
+        for _ in 0..<25 {
+            text.append(letters[Int(rest & 31)])
+            rest >>= 5
+        }
+        return String(text.reversed())
     }
 }

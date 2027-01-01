@@ -90,23 +90,12 @@ private struct ReviewPage: View {
     let page: ScanPage
 
     var body: some View {
-        // a long receipt fills the width and is scrolled through
-        let isLong = Double(page.image.height) > Double(page.image.width) * 2.6
-        VStack(spacing: 10) {
+        VStack(spacing: 0) {
             if let problem = page.problem {
-                Text(problem).font(.subheadline).foregroundStyle(.attention)
+                Text(problem).font(.subheadline).foregroundStyle(.attention).padding(.top, 10)
             }
-            if isLong {
-                ScrollView {
-                    Image(decorative: page.image, scale: 1).resizable().scaledToFit().clipShape(.rect(cornerRadius: 4)).padding(.horizontal, 60)
-                }
-            } else {
-                Image(decorative: page.image, scale: 1).resizable().scaledToFit().clipShape(.rect(cornerRadius: 4)).padding(.horizontal, Metrics.margin)
-            }
+            ZoomView(image: page.image, margin: 16)
         }
-        .padding(.vertical, 14)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Seite")
     }
 }
 

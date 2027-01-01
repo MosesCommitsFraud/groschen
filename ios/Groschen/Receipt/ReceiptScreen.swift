@@ -22,7 +22,8 @@ struct ReceiptScreen: View {
                 .padding(.bottom, 24)
             }
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle(receipt.statusLabel)
+            .navigationTitle("Beleg")
+            .navigationSubtitle(receipt.statusLabel)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if !receipt.closed {

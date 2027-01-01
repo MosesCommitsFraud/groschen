@@ -95,10 +95,12 @@ private struct ActionRow: View {
 private struct DeviceRow: View {
     let device: DeviceInfo
     let remove: () -> Void
+    /// Room for the wider of the two symbols.
+    @ScaledMetric(relativeTo: .body) private var column = 30
 
     var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: device.isPhone ? "iphone" : "laptopcomputer").frame(width: 28).foregroundStyle(.secondary).accessibilityHidden(true)
+        HStack(spacing: 12) {
+            Image(systemName: device.isPhone ? "iphone" : "laptopcomputer").frame(width: column).foregroundStyle(.secondary).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(device.name)
                 Text(device.this ? "Dieses Gerät" : "Zuletzt \(formatDay(seconds: device.seen))").font(.subheadline).foregroundStyle(.secondary)

@@ -19,3 +19,4 @@
 /ios/GroschenCore/.build/
 *.xcframework/
 /ios/*/Info.plist
+/ios/*/*.entitlements

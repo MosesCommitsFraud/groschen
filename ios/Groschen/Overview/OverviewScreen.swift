@@ -48,11 +48,13 @@ private struct OverviewHead: View {
     let total: Total
     let home: Home
     @ScaledMetric(relativeTo: .largeTitle) private var size = 42
+    /// For a while, not only while the app starts or the iPhone changes from one network to another.
+    @State private var isOffline = false
 
     /// Only what is not as usual.
     private var state: String? {
         let waiting = home.unsent == 1 ? "1 Änderung nicht gesendet" : "\(home.unsent) Änderungen nicht gesendet"
-        switch (home.online || home.demo || home.syncing, home.unsent) {
+        switch (!isOffline, home.unsent) {
         case (true, _): return nil
         case (false, 0): return "Keine Verbindung"
         case (false, _): return "Keine Verbindung, \(waiting)"
@@ -76,6 +78,13 @@ private struct OverviewHead: View {
         .font(.subheadline)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+        .task(id: home.online || home.demo) {
+            if home.online || home.demo {
+                isOffline = false
+            } else if (try? await Task.sleep(for: .seconds(6))) != nil {
+                isOffline = true
+            }
+        }
         .listRowInsets(EdgeInsets(top: 0, leading: Metrics.margin, bottom: 10, trailing: Metrics.margin))
     }
 }
