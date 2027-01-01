@@ -242,7 +242,7 @@ impl Store {
             if tx.execute("INSERT OR IGNORE INTO state VALUES(1,1,1,1,1,1,?1)", [new_id()])? > 0 {
                 set_meta(tx, "lists", &Lists::preset())?;
             }
-            Ok(())
+            new_rates(tx, groschen_model::rates::preset())
         })?;
         Ok(s)
     }
@@ -320,6 +320,29 @@ impl Store {
     }
 }
 
+/// Takes over the rates that came with a newer version of the server. What the operator has changed stays.
+fn new_rates(tx: &Transaction, preset: Vec<Rate>) -> Result<()> {
+    let known: Option<chrono::NaiveDate> = meta(tx, "rates_preset")?;
+    let newest = preset.iter().map(|r| r.from).max();
+    if newest <= known {
+        return Ok(());
+    }
+    let mut rates: Vec<Rate> = meta(tx, "rates")?.unwrap_or_default();
+    for new in preset.into_iter().filter(|r| known.is_none_or(|k| r.from > k)) {
+        if rates.iter().any(|r| r.place == new.place && r.from >= new.from) {
+            continue;
+        }
+        for old in rates.iter_mut().filter(|r| r.place == new.place && r.until.is_none_or(|u| u >= new.from)) {
+            old.until = new.from.pred_opt();
+        }
+        rates.push(new);
+    }
+    set_meta(tx, "rates", &rates)?;
+    set_meta(tx, "rates_preset", &newest)?;
+    touch(tx, "rates")?;
+    Ok(())
+}
+
 fn digest(parts: &[&str]) -> String {
     let mut h = Sha256::new();
     for p in parts {
@@ -340,4 +363,31 @@ pub fn local_date(at: i64) -> chrono::NaiveDate {
     };
     let summer = utc >= last_sunday(3) && utc < last_sunday(10);
     (utc + chrono::TimeDelta::hours(if summer { 2 } else { 1 })).date()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_new_year_ends_the_old_rates_but_not_what_was_entered() {
+        let day = |y, m, d| chrono::NaiveDate::from_ymd_opt(y, m, d).unwrap();
+        let rate = |place: &str, from, until, full| Rate { place: place.into(), name: place.into(), from, until, full, part: 0, night: 0 };
+        let mut c = Connection::open_in_memory().unwrap();
+        let tx = c.transaction().unwrap();
+        tx.execute_batch(SCHEMA).unwrap();
+        tx.execute("INSERT INTO state VALUES(1,1,1,1,1,1,'x')", []).unwrap();
+        new_rates(&tx, vec![rate("FR", day(2027, 1, 1), None, 1), rate("IT", day(2027, 1, 1), None, 1)]).unwrap();
+        let mut own: Vec<Rate> = meta(&tx, "rates").unwrap().unwrap();
+        own[1].full = 7;
+        own.push(rate("IT", day(2028, 1, 1), None, 8));
+        set_meta(&tx, "rates", &own).unwrap();
+        let next = || vec![rate("FR", day(2027, 1, 1), Some(day(2027, 12, 31)), 1), rate("FR", day(2028, 1, 1), None, 2), rate("IT", day(2028, 1, 1), None, 2)];
+        new_rates(&tx, next()).unwrap();
+        let after: Vec<Rate> = meta(&tx, "rates").unwrap().unwrap();
+        assert_eq!(after, [rate("FR", day(2027, 1, 1), Some(day(2027, 12, 31)), 1), own[1].clone(), own[2].clone(), rate("FR", day(2028, 1, 1), None, 2)]);
+        let rev = mark(&tx, "rev").unwrap();
+        new_rates(&tx, next()).unwrap();
+        assert_eq!(mark(&tx, "rev").unwrap(), rev, "nothing new, nothing to tell");
+    }
 }
