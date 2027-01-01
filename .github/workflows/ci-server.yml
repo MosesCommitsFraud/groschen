@@ -79,6 +79,25 @@ jobs:
           sleep 5
           docker exec srv /usr/local/bin/groschen-server people | grep Test
           docker run --rm server try "$(docker exec srv /usr/local/bin/groschen-server company-code | grep '^GR1-')"
+      - name: The worst files fit into the memory
+        run: |
+          docker build -f crates/server/Dockerfile --target worst -t worst .
+          mkdir bad
+          docker run --rm -v "$PWD/bad:/bad" worst sh -c 'cp target/release/examples/worst /bad/ && /bad/worst make /bad'
+          # from here on they are in the memory of the runner and do not count for the containers
+          cat bad/* > /dev/null
+          box="--read-only --tmpfs /tmp:size=64m --cap-drop ALL --memory 512m --memory-swap 512m --cpus 1 -v $PWD/bad:/bad:ro"
+          for f in bad/*.*; do docker run --rm $box --entrypoint /bad/worst server read "/$f"; done
+          # the server itself knows how to be the process for the PDFs
+          pdf=crates/samples/files/rechnung-zugferd.pdf
+          docker run -i --rm $box server --read-pdf "$(stat -c %s $pdf)" < $pdf | grep -aq CrossIndustryInvoice
+          # all at the same time, beside the running server
+          docker run -d --name full $box -v full:/data -e RELAY_URL=off server
+          trap 'docker logs full' EXIT
+          sleep 5
+          docker exec full /bad/worst read $(ls -d bad/*.* | sed 's|^|/|')
+          docker stats --no-stream full
+          [ "$(docker inspect -f '{{.State.Running}} {{.State.OOMKilled}} {{.RestartCount}}' full)" = "true false 0" ]
       - name: Publish
         if: github.ref_type == 'tag'
         env:

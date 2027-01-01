@@ -66,6 +66,8 @@ pub async fn exchange(server: Weak<Server>) {
 const LOOK: Duration = Duration::from_secs(5);
 /// Nothing takes longer; otherwise one receipt could stop all others.
 const LONGEST: Duration = Duration::from_secs(900);
+/// So often the server may die while it reads the same receipt.
+const DEATHS: u32 = 3;
 
 /// Runs as long as the server does.
 pub async fn run(server: Weak<Server>, reader: Arc<dyn Reader>) {
@@ -107,8 +109,19 @@ pub async fn run(server: Weak<Server>, reader: Arc<dyn Reader>) {
 
 async fn one(s: &Arc<Server>, reader: &dyn Reader, job: Job) {
     let started = std::time::Instant::now();
+    let (store, r) = (s.store.clone(), job.receipt.clone());
+    let begun = match tokio::task::spawn_blocking(move || store.read_begins(&r)).await {
+        Ok(Ok(n)) => n,
+        // the disk may be full: then the result could not be stored either
+        e => {
+            log(format_args!("could not begin to read: {e:?}"));
+            return tokio::time::sleep(LOOK).await;
+        }
+    };
     let r = &job.receipt;
-    let result = if r.files.is_empty() && r.spoken.is_empty() {
+    let result = if begun >= DEATHS {
+        Err(Problem::Never("Beim Auslesen ist der Server mehrmals ausgefallen. Bitte von Hand ausfüllen.".into()))
+    } else if r.files.is_empty() && r.spoken.is_empty() {
         Ok(Found::default())
     } else {
         tokio::time::timeout(LONGEST, reader.read(r, &*s.store, &job.context)).await.unwrap_or_else(|_| Err(Problem::Later("Die KI hat nicht rechtzeitig geantwortet.".into())))

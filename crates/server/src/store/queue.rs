@@ -6,13 +6,16 @@ use groschen_model::rules::{self, Found};
 use groschen_model::{FileRef, Reading, Receipt, Status};
 use groschen_reading::Context;
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// How long to wait after a failure: doubling, in seconds.
 const FIRST: i64 = 30;
 const LONGEST: i64 = 1_800;
 /// Where the exchange rates are kept.
 pub const EXCHANGE: &str = "exchange";
+/// Receipts whose reading has begun and not ended, and how often. What is in here when the server starts was being
+/// read when it died.
+const BEGUN: &str = "reading_begun";
 /// How many earlier receipts of the same person are looked at for habits and duplicates.
 const EARLIER: usize = 400;
 
@@ -91,11 +94,33 @@ impl Store {
         Ok(self.db().query_row("SELECT count(*) FROM receipts WHERE due IS NOT NULL", [], |r| r.get::<_, i64>(0))? as u64)
     }
 
+    /// To be called before reading. Returns how often that was begun before without an end: maybe it is this receipt
+    /// that the server dies of.
+    pub fn read_begins(&self, job: &Receipt) -> Result<u32> {
+        self.write(|tx| {
+            let mut begun: BTreeMap<String, u32> = super::meta(tx, BEGUN)?.unwrap_or_default();
+            let n = begun.entry(job.id.clone()).or_default();
+            *n += 1;
+            let before = *n - 1;
+            super::set_meta(tx, BEGUN, &begun)?;
+            Ok(before)
+        })
+    }
+
+    /// The server ends because it was told to, not because of what it reads.
+    pub fn stops_well(&self) -> Result<()> {
+        self.set_meta(BEGUN, &BTreeMap::<String, u32>::new())
+    }
+
     /// Runs `f` on the receipt as it is now. None: nothing came of it, because it was given something new to read
     /// meanwhile, is closed or gone; then only the plan is put right.
     fn finish(&self, job: &Receipt, f: impl FnOnce(&Transaction, &Receipt, i64) -> Result<Option<i64>>) -> Result<()> {
         let now = self.now();
         self.write(|tx| {
+            let mut begun: BTreeMap<String, u32> = super::meta(tx, BEGUN)?.unwrap_or_default();
+            if begun.remove(&job.id).is_some() {
+                super::set_meta(tx, BEGUN, &begun)?;
+            }
             let Some(r) = receipts::receipt(tx, &job.id)? else { return Ok(()) };
             let due = if r.deleted.is_some() || r.status == Status::Refunded {
                 None

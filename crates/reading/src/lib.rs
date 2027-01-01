@@ -1,6 +1,7 @@
 //! From "a receipt with files has arrived" to "these are its values, and these are doubtful".
 
 pub mod rates;
+mod apart;
 mod ask;
 mod check;
 mod hints;
@@ -24,6 +25,7 @@ use chrono::NaiveDate;
 use groschen_link::ai::AiServer;
 use groschen_model::rules::Found;
 use groschen_model::{Lists, Receipt, Trip};
+pub use apart::isolate;
 pub use rates::{Rates, fetch_rates};
 
 /// Where the originals and the pictures of their pages are.
