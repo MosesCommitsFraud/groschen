@@ -224,14 +224,19 @@ pub async fn read(receipt: &Receipt, files: &dyn Files, ctx: &Context, ai: Optio
     if m.pictures.is_empty() && m.paper.text.is_empty() && m.tills.is_empty() {
         return Err(if m.missing { Problem::Later("Die Datei ist noch nicht vollständig da.".into()) } else { Problem::Never("Diese Datei lässt sich nicht lesen.".into()) });
     }
-    let ai = ai.ok_or_else(no_ai)?;
+    // the code of the till alone is worth something
+    let by_code = || {
+        let j = check::judge(&Answer::default(), &m.paper, &m.tills, receipt, ctx);
+        found(receipt, ctx, j, String::new(), &About { text: &m.paper.text, ..Default::default() })
+    };
+    let ai = match ai {
+        Some(ai) => ai,
+        None if !m.tills.is_empty() => return Ok(by_code()),
+        None => return Err(no_ai()),
+    };
     let r = match first(ai, receipt, ctx, &m).await {
         Ok(r) => r,
-        // the code of the till alone is worth something
-        Err(AiError::Blind | AiError::Failed(_)) if !m.tills.is_empty() => {
-            let j = check::judge(&Answer::default(), &m.paper, &m.tills, receipt, ctx);
-            return Ok(found(receipt, ctx, j, String::new(), &About { text: &m.paper.text, ..Default::default() }));
-        }
+        Err(AiError::Blind | AiError::Failed(_)) if !m.tills.is_empty() => return Ok(by_code()),
         Err(e) => return Err(problem(e)),
     };
     let saw = !r.question.pictures.is_empty();

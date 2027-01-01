@@ -50,6 +50,10 @@ async fn a_blind_model_reads_the_text() {
     let (r, _) = run(&r, &disk, &ctx(), &fake).await.unwrap();
     assert_eq!((r.fields.gross, r.fields.date, r.fields.payment), (Some(920), truth("baeckerei").date, Payment::Cash));
     assert!(!doubt(&r, Field::Merchant).is_empty() && r.marks[&Field::Gross].source == Source::Exact);
+    // and without any AI as well
+    let (r, disk) = handed_in(&BAKERY, false);
+    let found = read(&r, &disk, &ctx(), None).await.unwrap();
+    assert!(found.values.iter().any(|(c, m)| *c == groschen_model::Change::Gross(Some(920)) && m.source == Source::Exact));
 }
 
 #[tokio::test]
