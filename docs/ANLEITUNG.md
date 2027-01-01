@@ -53,6 +53,10 @@ Zurückspielen: siehe [Beschreibung des Plugins](../plugins/groschen/README.md#s
 
 Belege kommen so hinein: Dateien oder Outlook-Anhänge ins Fenster ziehen, mit Strg+V einfügen, über „Beleg“ auswählen oder diktieren.
 
+## Mac
+
+Noch nicht zum Herunterladen. Aus dem Repository: `scripts/mac-app.sh` baut `Groschen.app` und ein Disk-Image nach `target/mac`, für den Prozessor dieses Macs. Die App ist nur für diesen Rechner signiert; auf einem anderen Mac muss sie einmal in den Systemeinstellungen erlaubt werden.
+
 ## iPhone
 
 Die App gibt es noch nicht im App Store. Bis dahin kommt sie von einem Mac mit Xcode auf das eigene iPhone:
