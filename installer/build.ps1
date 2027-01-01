@@ -12,13 +12,13 @@ function Invoke-Native([scriptblock]$Block) {
     $before = $ErrorActionPreference
     $ErrorActionPreference = "Continue"
     try { & $Block 2>&1 | ForEach-Object { "$_" } } finally { $ErrorActionPreference = $before }
-    if ($LASTEXITCODE -ne 0) { throw "Fehlgeschlagen: $Block" }
+    if ($LASTEXITCODE -ne 0) { throw "Failed: $Block" }
 }
 
 Push-Location $root
 try {
     $version = ((cargo metadata --format-version 1 --no-deps --locked | ConvertFrom-Json).packages | Where-Object name -eq "groschen").version
-    if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "'$version' ist keine Version wie 1.2.3." }
+    if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "'$version' is not a version like 1.2.3." }
     Write-Host "Version $version"
     if (-not $SkipCargo) {
         # with the C runtime inside, a fresh Windows needs nothing else
@@ -33,7 +33,7 @@ try {
     $exe = Join-Path $stage "Groschen.exe"
     Copy-Item (Join-Path $target "release\groschen.exe") $exe
     $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($exe))
-    if ($text -match 'VCRUNTIME140|MSVCP140') { throw "Das Programm braucht die Visual-C++-Laufzeit, die auf einem frischen Windows fehlt." }
+    if ($text -match 'VCRUNTIME140|MSVCP140') { throw "The program needs the Visual C++ runtime, which a fresh Windows does not have." }
 
     Copy-Item (Join-Path $root "LICENSE*") $licenses
     Copy-Item (Join-Path $root "crates\app\assets\icons\LICENSE.txt") (Join-Path $licenses "Phosphor Icons.txt")
@@ -43,7 +43,7 @@ try {
 } finally { Pop-Location }
 
 $makensis = @((Get-Command makensis -ErrorAction SilentlyContinue).Source, "${env:ProgramFiles(x86)}\NSIS\makensis.exe", "$env:ProgramFiles\NSIS\makensis.exe") | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
-if (-not $makensis) { throw "NSIS fehlt: winget install NSIS.NSIS" }
+if (-not $makensis) { throw "NSIS is missing: winget install NSIS.NSIS" }
 $icon = Join-Path $root "assets\icon.ico"
 function Pack([string]$Version, [string]$File) {
     Invoke-Native { & $makensis /V2 /WX "/DVERSION=$Version" "/DVERSION_QUAD=$Version.0" "/DSTAGE_DIR=$stage" "/DOUT_FILE=$File" "/DICON=$icon" (Join-Path $PSScriptRoot "groschen.nsi") }

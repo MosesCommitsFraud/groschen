@@ -1,31 +1,33 @@
 # Groschen
 
-Startet den Groschen-Server in einem eigenen Container. Er muss dauerhaft laufen, nicht nur während eines Chats: Die Geräte verbinden sich mit ihm, nicht mit der Plattform. Belege laufen nie über MCP.
+[Deutsch](README.de.md)
 
-Die Verwaltung öffnet sich mit dem Werkzeug `groschen_admin`. Dort steht der Firmencode, mit dem sich alle anmelden. Die erste Person wird dort bestätigt und zum Admin gemacht.
+Starts the Groschen server in a container of its own. It has to run all the time, not only during a chat: the devices connect to it, not to the platform. Receipts never pass through MCP.
 
-| Einstellung | Bedeutung |
+The admin page opens with the tool `groschen_admin`. It shows the company code everyone signs in with. The first person is confirmed there and made an admin.
+
+| Setting | Meaning |
 |---|---|
-| `AI_BASE_URL` | OpenAI-kompatibler Server, z. B. `http://ki-server.example:8000/v1`. Leer = es geht ohne KI: Belege werden von Hand ausgefüllt, E-Rechnungen trotzdem gelesen |
-| `AI_MODEL` | Modell, das Bilder versteht. Leer = das erste, das der Server nennt |
-| `AI_API_KEY` | Nur wenn der Server einen verlangt |
-| `AI_SCHEMA_IN_PROMPT` | `on`, wenn der Server `response_format` ignoriert |
-| `AI_CA_CERT` | Zertifikat der eigenen ausstellenden Stelle als PEM-Text, für KI und Sicherung |
-| `DICTATION_BASE_URL` | Sprachmodell (`/v1/audio/transcriptions`). Leer = kein Diktat |
-| `DICTATION_MODEL`, `DICTATION_API_KEY` | Wie bei der KI |
-| `RELAY_URL` | Eigenes Relay. Leer = öffentliche iroh-Relays, `off` = nur im selben Netz, der Container braucht dann das Netz des Hosts (`--network host`) |
-| `READING_AT_ONCE` | So viele Belege werden gleichzeitig gelesen. Leer = 1 |
-| `EXCHANGE_RATES` | `off` = keine Wechselkurse der Europäischen Zentralbank abrufen |
-| `GROSCHEN_ADMIN_TOOLS` | `off` blendet die Verwaltung aus |
-| `BACKUP_KIND`, `BACKUP_URL`, `BACKUP_USER`, `BACKUP_SECRET` | Nächtliche Sicherung auf `webdav` oder `s3`. Geht auch in der Verwaltung |
-| `BACKUP_BUCKET`, `BACKUP_REGION`, `BACKUP_FOLDER` | Nur für S3 |
+| `AI_BASE_URL` | OpenAI-compatible server, e.g. `http://ki-server.example:8000/v1`. Empty = it works without AI: receipts are filled in by hand, e-invoices are still read |
+| `AI_MODEL` | A model that understands images. Empty = the first one the server lists |
+| `AI_API_KEY` | Only if the server asks for one |
+| `AI_SCHEMA_IN_PROMPT` | `on` if the server ignores `response_format` |
+| `AI_CA_CERT` | Certificate of your own certificate authority as PEM text, for AI and backup |
+| `DICTATION_BASE_URL` | Speech model (`/v1/audio/transcriptions`). Empty = no dictation |
+| `DICTATION_MODEL`, `DICTATION_API_KEY` | As for the AI |
+| `RELAY_URL` | Your own relay. Empty = public iroh relays, `off` = same network only, the container then needs the host's network (`--network host`) |
+| `READING_AT_ONCE` | How many receipts are read at the same time. Empty = 1 |
+| `EXCHANGE_RATES` | `off` = do not fetch exchange rates from the European Central Bank |
+| `GROSCHEN_ADMIN_TOOLS` | `off` hides the admin page |
+| `BACKUP_KIND`, `BACKUP_URL`, `BACKUP_USER`, `BACKUP_SECRET` | Nightly backup to `webdav` or `s3`. Can also be set on the admin page |
+| `BACKUP_BUCKET`, `BACKUP_REGION`, `BACKUP_FOLDER` | For S3 only |
 
-## Sicherung zurückspielen
+## Restoring a backup
 
-Der Server darf dabei nicht laufen, und die `BACKUP_`-Einstellungen müssen in der Shell gesetzt sein, die den Befehl startet. Das Volume heißt beim Plugin `groschen`, mit Compose `<Ordner>_data`:
+The server must not be running, and the `BACKUP_` settings have to be set in the shell that starts the command. The volume is called `groschen` with the plugin and `<folder>_data` with Compose:
 
 ```
 docker run --rm -v groschen:/data -e BACKUP_KIND -e BACKUP_URL -e BACKUP_USER -e BACKUP_SECRET -e BACKUP_BUCKET -e BACKUP_REGION -e BACKUP_FOLDER -e AI_CA_CERT ghcr.io/mosescommitsfraud/groschen:<version> restore
 ```
 
-Ohne Datum kommt der neueste Stand zurück. Liegen schon Daten da, legt `--replace` sie beiseite. Die Geräte verbinden sich danach von selbst wieder.
+Without a date, the latest state comes back. If data is already there, `--replace` moves it aside. Afterwards the devices reconnect on their own.

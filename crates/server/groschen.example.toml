@@ -1,51 +1,51 @@
-# Einstellungen des Servers. Als groschen.toml kopieren und mit --config groschen.toml starten, oder die Umgebungsvariablen
-# in Klammern setzen. Sie gehen vor.
+# Server settings. Copy to groschen.toml and start with --config groschen.toml, or set the environment variables
+# in brackets. They take precedence.
 
-# Schlüssel, Datenbank und Belege. Ohne diesen Ordner müssen alle Geräte neu verbunden werden. [GROSCHEN_DATA]
+# Key, database and receipts. Without this folder every device has to be paired again. [GROSCHEN_DATA]
 data = "data"
 
-# Ein OpenAI-kompatibler Server (/v1/models, /v1/chat/completions). Leer = Belege werden von Hand ausgefüllt. [AI_BASE_URL]
+# An OpenAI-compatible server (/v1/models, /v1/chat/completions). Empty = receipts are filled in by hand. [AI_BASE_URL]
 ai_base_url = "http://ki-server.example:8000/v1"
 
-# Leer = das erste Modell, das der Server nennt. [AI_MODEL]
+# Empty = the first model the server lists. [AI_MODEL]
 ai_model = ""
 
-# Besser als Umgebungsvariable als hier. [AI_API_KEY]
+# Better set as an environment variable than here. [AI_API_KEY]
 ai_api_key = ""
 
-# true für Server, die response_format nicht beachten; `groschen-server check` sagt es. [AI_SCHEMA_IN_PROMPT]
+# true for servers that ignore response_format; `groschen-server check` tells you. [AI_SCHEMA_IN_PROMPT]
 ai_schema_in_prompt = false
 
-# Für https:// mit einem Zertifikat aus dem eigenen Netz: das der ausstellenden Stelle als PEM-Text. Gilt auch fürs Diktat.
+# For https:// with a certificate from your own network: that of the certificate authority as PEM text. Also used for dictation.
 # [AI_CA_CERT]
 ai_ca_cert = ""
 
-# Sprache zu Text (/v1/audio/transcriptions). Leer = kein Diktat in den Apps. [DICTATION_BASE_URL]
+# Speech to text (/v1/audio/transcriptions). Empty = no dictation in the apps. [DICTATION_BASE_URL]
 dictation_base_url = ""
 
-# Leer = das Modell, das zuhören kann. [DICTATION_MODEL]
+# Empty = the model that can listen. [DICTATION_MODEL]
 dictation_model = ""
 
 # [DICTATION_API_KEY]
 dictation_api_key = ""
 
-# Leer = die öffentlichen Relays von iroh, https://… = ein eigenes, "off" = nur Geräte im selben Netz. [RELAY_URL]
+# Empty = the public iroh relays, https://… = your own, "off" = only devices on the same network. [RELAY_URL]
 relay_url = ""
 
-# Belege, die die KI gleichzeitig liest. [READING_AT_ONCE]
+# Receipts the AI reads at the same time. [READING_AT_ONCE]
 reading_at_once = 1
 
-# Wechselkurse der Europäischen Zentralbank, einmal am Tag. false = der Betrag in Euro wird von Hand eingetragen. [EXCHANGE_RATES]
+# Exchange rates of the European Central Bank, once a day. false = the amount in euros is entered by hand. [EXCHANGE_RATES]
 exchange_rates = true
 
-# false blendet die Verwaltungsseite aus. [GROSCHEN_ADMIN_TOOLS]
+# false hides the admin page. [GROSCHEN_ADMIN_TOOLS]
 admin_tools = true
 
-# Nächtliche Sicherung. Geht auch auf der Verwaltungsseite, die dann vorgeht.
+# Nightly backup. Can also be set on the admin page, which then takes precedence.
 # [BACKUP_KIND, BACKUP_URL, BACKUP_BUCKET, BACKUP_REGION, BACKUP_FOLDER, BACKUP_USER, BACKUP_SECRET]
 # [backup]
-# kind = "webdav"                          # oder "s3"
-# url = "https://nas.example/dav/groschen" # bei s3 die Adresse des Dienstes
-# bucket = ""                              # nur s3, ebenso region und folder
+# kind = "webdav"                          # or "s3"
+# url = "https://nas.example/dav/groschen" # for s3 the service's address
+# bucket = ""                              # s3 only, as are region and folder
 # user = ""
 # secret = ""

@@ -1,6 +1,6 @@
 # Goes through the preview of the iPhone app with a finger and keeps the pictures. Only by hand: the machines of the CI have
 # so far been too slow for it, it has never got through there. On a Mac with more memory ios/walk.py does the same.
-name: iPhone-Bedienung
+name: iPhone walkthrough
 
 on:
   workflow_dispatch:
@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   walk:
-    name: iPhone-Bedienung
+    name: iPhone walkthrough
     runs-on: xcode-27
     timeout-minutes: 65
     steps:
@@ -41,6 +41,6 @@ jobs:
         if: always()
         timeout-minutes: 5
         with:
-          name: bedienung
+          name: walk
           path: ios/build/walk
           retention-days: 14

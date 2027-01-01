@@ -1,3 +1,3 @@
-## Was ändert sich
+## What changes
 
-## Geprüft
+## Checked
