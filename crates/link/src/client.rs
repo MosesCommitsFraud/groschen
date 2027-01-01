@@ -47,6 +47,8 @@ fn refused(code: ErrorCode, text: String) -> LinkError {
 const CONNECT: Duration = Duration::from_secs(20);
 const ANSWER: Duration = Duration::from_secs(60);
 const DICTATION_ANSWER: Duration = Duration::from_secs(150);
+/// A megabyte over a bad mobile network.
+const PIECE_ANSWER: Duration = Duration::from_secs(240);
 
 pub struct Link {
     endpoint: Endpoint,
@@ -95,7 +97,11 @@ impl Link {
     }
 
     pub async fn call(&self, req: Request) -> Result<Reply, LinkError> {
-        let wait = if matches!(req, Request::Transcribe { .. }) { DICTATION_ANSWER } else { ANSWER };
+        let wait = match req {
+            Request::Transcribe { .. } => DICTATION_ANSWER,
+            Request::PutPiece { .. } | Request::GetPiece { .. } => PIECE_ANSWER,
+            _ => ANSWER,
+        };
         let msg = Envelope { v: VERSION, req };
         let work = async {
             let c = self.connection().await?;

@@ -1,0 +1,27 @@
+[package]
+name = "groschen-reading"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# From "a receipt with files has arrived" to "these are its values, and these are doubtful". Runs in the server's
+# container: little memory, pure Rust, no native libraries.
+[dependencies]
+groschen-model.workspace = true
+groschen-link.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
+tokio = { version = "1", features = ["rt", "sync", "time"] }
+roxmltree = "0.21"
+# the version pdf-extract uses, so that there is only one
+lopdf = { version = "0.42", default-features = false }
+pdf-extract = "0.12"
+flate2 = "1"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+rqrr = { version = "0.12", default-features = false, features = ["std"] }
+
+[dev-dependencies]
+groschen-samples.workspace = true
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util"] }

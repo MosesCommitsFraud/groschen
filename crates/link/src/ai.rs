@@ -100,6 +100,27 @@ fn cause(e: &reqwest::Error) -> String {
     e.to_string()
 }
 
+/// Unencrypted requests stay in one's own network: what an address says is not enough, where it leads counts.
+pub async fn http_client(base: &str, ca_cert: &str, timeout: Duration) -> Result<reqwest::Client, String> {
+    crate::net::init_tls();
+    let mut b = reqwest::Client::builder().timeout(timeout).connect_timeout(Duration::from_secs(15)).redirect(reqwest::redirect::Policy::none());
+    if !ca_cert.trim().is_empty() {
+        let own = certificates(ca_cert).ok_or_else(|| "Das eigene Zertifikat ist nicht lesbar. Es muss mit -----BEGIN CERTIFICATE----- beginnen.".to_string())?;
+        b = b.tls_certs_merge(own);
+    }
+    if !is_safe_address(base) {
+        let url = reqwest::Url::parse(base).map_err(|e| e.to_string())?;
+        let host = url.host_str().unwrap_or_default().trim_matches(['[', ']']).to_string();
+        let addrs: Vec<_> = tokio::net::lookup_host((host.as_str(), url.port_or_known_default().unwrap_or(80))).await.map_err(|e| format!("{base} ist nicht erreichbar ({e})."))?.collect();
+        if url.scheme() != "http" || !addrs.iter().all(|a| is_own_network(a.ip())) {
+            return Err(format!("{base} liegt außerhalb deines Netzes und wäre unverschlüsselt. Bitte eine Adresse mit https:// eintragen."));
+        }
+        // exactly the ones just looked at
+        b = b.resolve_to_addrs(&host, &addrs);
+    }
+    b.build().map_err(|e| cause(&e))
+}
+
 impl AiServer {
     fn base(&self) -> Result<String, String> {
         let base = llm::normalize_base_url(&self.base_url);
@@ -111,25 +132,8 @@ impl AiServer {
         self.base().is_ok_and(|b| b.starts_with("http://"))
     }
 
-    /// Unencrypted requests stay in one's own network: what an address says is not enough, where it leads counts.
     async fn client(&self, base: &str, timeout: Duration) -> Result<reqwest::Client, String> {
-        crate::net::init_tls();
-        let mut b = reqwest::Client::builder().timeout(timeout).connect_timeout(Duration::from_secs(15)).redirect(reqwest::redirect::Policy::none());
-        if !self.ca_cert.trim().is_empty() {
-            let own = certificates(&self.ca_cert).ok_or_else(|| "Das eigene Zertifikat ist nicht lesbar. Es muss mit -----BEGIN CERTIFICATE----- beginnen.".to_string())?;
-            b = b.tls_certs_merge(own);
-        }
-        if !is_safe_address(base) {
-            let url = reqwest::Url::parse(base).map_err(|e| e.to_string())?;
-            let host = url.host_str().unwrap_or_default().trim_matches(['[', ']']).to_string();
-            let addrs: Vec<_> = tokio::net::lookup_host((host.as_str(), url.port_or_known_default().unwrap_or(80))).await.map_err(|e| format!("{base} ist nicht erreichbar ({e})."))?.collect();
-            if url.scheme() != "http" || !addrs.iter().all(|a| is_own_network(a.ip())) {
-                return Err(format!("{base} liegt außerhalb deines Netzes und wäre unverschlüsselt. Bitte eine Adresse mit https:// eintragen."));
-            }
-            // exactly the ones just looked at
-            b = b.resolve_to_addrs(&host, &addrs);
-        }
-        b.build().map_err(|e| cause(&e))
+        http_client(base, &self.ca_cert, timeout).await
     }
 
     async fn send(&self, req: reqwest::RequestBuilder, base: &str) -> Result<(u16, String), String> {
@@ -205,7 +209,7 @@ impl AiServer {
             let content = answer.as_ref().and_then(llm::completion_text).unwrap_or_default();
             let used = answer.as_ref().and_then(|a| a.get("model")).and_then(Value::as_str).unwrap_or(&model).to_string();
             match llm::parse_local_answer(&content) {
-                Ok(data) if fits(&data, &q.schema) => return Ok(AiAnswer { data, model: used, structured: *mode == ResponseFormatMode::JsonSchema }),
+                Ok(data) if fits(&data, &q.schema, *mode == ResponseFormatMode::JsonSchema) => return Ok(AiAnswer { data, model: used, structured: *mode == ResponseFormatMode::JsonSchema }),
                 // took the format without an error and then ignored it
                 _ => last = "die Antwort hat nicht das verlangte Format".into(),
             }
@@ -303,9 +307,12 @@ pub fn silence() -> Vec<u8> {
     wav
 }
 
-/// Whether the required fields of the outermost object are there.
-fn fits(v: &Value, schema: &Value) -> bool {
-    schema.get("required").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).all(|k| v.get(k).is_some())
+/// Whether the required fields of the outermost object are there. Where nothing forces a model to follow the schema it
+/// leaves out what it did not find: then half of them are enough to see that it has understood.
+fn fits(v: &Value, schema: &Value, strict: bool) -> bool {
+    let all: Vec<&str> = schema.get("required").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).collect();
+    let there = all.iter().filter(|k| v.get(**k).is_some()).count();
+    if strict { there == all.len() } else { there * 2 >= all.len() }
 }
 
 #[cfg(test)]

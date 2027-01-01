@@ -3,13 +3,14 @@ resolver = "2"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.1.2"
+version = "0.1.4"
 edition = "2024"
 license = "MIT"
 
 [workspace.dependencies]
 groschen-model = { path = "crates/model" }
 groschen-link = { path = "crates/link" }
+groschen-reading = { path = "crates/reading" }
 groschen-samples = { path = "crates/samples" }
 groschen-client = { path = "crates/client" }
 serde = { version = "1", features = ["derive"] }
@@ -32,6 +33,10 @@ debug = false
 
 # Scaling pictures is part of this crate once compiled, and hopeless without any optimisation.
 [profile.dev.package.groschen]
+opt-level = 1
+
+# reads thousands of made-up receipts in its tests
+[profile.dev.package.groschen-reading]
 opt-level = 1
 
 [profile.release]
