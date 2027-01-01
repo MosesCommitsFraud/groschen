@@ -3,7 +3,7 @@ import SwiftUI
 
 /// What a coin says about its receipt. It does so by its shape as well as by its colour.
 enum CoinState: Equatable {
-    /// Only a rim: nothing is known yet.
+    /// Pale, with a receipt on it: nothing is known yet. It turns over once it has been read.
     case reading
     case open
     /// In the one colour: the person has to do something.
@@ -102,12 +102,8 @@ struct Coin: View {
                     .transition(.move(edge: .leading).combined(with: .opacity))
             }
             ZStack {
-                if state == .reading {
-                    Circle().strokeBorder(Color.coin, lineWidth: side * 0.07)
-                } else {
-                    Circle().fill(colour(of: state))
-                    glyph.solid.font(.system(size: side * 0.47)).foregroundStyle(mark(of: state))
-                }
+                Circle().fill(colour(of: state))
+                (state == .reading ? Glyph.receipt.image : glyph.solid).font(.system(size: side * 0.47)).foregroundStyle(mark(of: state))
             }
             .frame(width: side, height: side)
             .scaleEffect(x: turn, y: 1 + (1 - turn) * 0.06)
@@ -132,6 +128,7 @@ struct Coin: View {
         case (.chosen, _): .action
         case (_, .checked), (_, .refunded): .done
         case (_, .needed): .action
+        case (_, .reading): .tile
         default: .coin
         }
     }
@@ -142,6 +139,7 @@ struct Coin: View {
         case (.chosen, _): .onAction
         case (_, .checked), (_, .refunded): .onDone
         case (_, .needed): .onAction
+        case (_, .reading): .muted
         default: .onCoin
         }
     }

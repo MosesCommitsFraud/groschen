@@ -25,14 +25,14 @@ pub fn clean(text: &str, max: usize) -> String {
     t.trim().into()
 }
 
-fn new_code() -> String {
+pub(super) fn new_code() -> String {
     let mut b = [0; 10];
     getrandom::fill(&mut b).expect("the system has no randomness");
     to_text(&b)
 }
 
 /// Codes are stored like passwords; they are long enough that no salt is needed.
-fn hash(code: &str) -> String {
+pub(super) fn hash(code: &str) -> String {
     groschen_model::file_id(code.trim().to_ascii_uppercase().as_bytes())
 }
 
@@ -67,7 +67,7 @@ fn drop_if_empty(tx: &Transaction, person: &str) -> Result<()> {
     Ok(())
 }
 
-fn save(tx: &Transaction, p: &mut Person) -> Result<()> {
+pub(super) fn save(tx: &Transaction, p: &mut Person) -> Result<()> {
     p.rev = touch(tx, "people")?;
     tx.execute(
         "INSERT INTO persons VALUES(?1,?2,?3,?4,?5,?6,?7) ON CONFLICT(id) DO UPDATE SET name=?2, access=?3, admin=?4, cost_center=?5, rev=?7",
@@ -156,7 +156,7 @@ fn assign(tx: &Transaction, at: i64, by: By, waiting: &str, to: &str) -> Result<
     note(tx, to, at, by, &names.iter().map(|n| line("Gerät", "", format!("{n} zugeordnet"))).collect::<Vec<_>>())
 }
 
-fn remove(tx: &Transaction, at: i64, by: By, device: &str) -> Result<()> {
+pub(super) fn remove(tx: &Transaction, at: i64, by: By, device: &str) -> Result<()> {
     let row: Option<(String, String)> = tx.query_row("SELECT person, name FROM devices WHERE id=?1", [device], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
     let Some((p, name)) = row else { return invalid("Dieses Gerät gibt es nicht mehr.") };
     tx.execute("DELETE FROM devices WHERE id=?1", [device])?;
@@ -171,7 +171,7 @@ fn everybody(c: &Connection, this: &str) -> Result<Vec<PersonDevices>> {
     people.into_iter().map(|person| Ok(PersonDevices { devices: devices(c, &person.id, this)?, person })).collect()
 }
 
-fn put_lists(tx: &Transaction, at: i64, by: By, mut new: Lists) -> Result<()> {
+pub(super) fn put_lists(tx: &Transaction, at: i64, by: By, mut new: Lists) -> Result<()> {
     const MAX: usize = 2_000;
     if new.categories.len() > MAX || new.cost_centers.len() > MAX || new.projects.len() > MAX {
         return invalid("Die Liste ist zu lang.");
@@ -186,6 +186,15 @@ fn put_lists(tx: &Transaction, at: i64, by: By, mut new: Lists) -> Result<()> {
     }
     for i in new.categories.iter_mut().chain(&mut new.projects) {
         i.name = clean(&i.name, 200);
+    }
+    for i in &mut new.categories {
+        // an older app does not know about icons
+        if i.icon.is_empty() {
+            i.icon = old.categories.iter().find(|o| o.id == i.id).map(|o| o.icon.clone()).unwrap_or_default();
+        }
+        if i.icon.len() > 64 || !i.icon.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-') {
+            return invalid("Dieses Symbol gibt es nicht.");
+        }
     }
     // what is written on a receipt keeps its name, even if an older app has lost it
     let (ids, centers): (HashSet<_>, HashSet<_>) = (new.categories.iter().map(|i| i.id.clone()).collect(), new.cost_centers.iter().map(|i| i.id.clone()).collect());
@@ -329,7 +338,12 @@ impl Store {
         let now = self.now();
         self.write(|tx| {
             let bad = || Refused(ErrorCode::BadCode, String::new());
-            let owner: String = tx.query_row("DELETE FROM codes WHERE hash=?1 AND expires>=?2 RETURNING person", params![hash(code), now], |r| r.get(0)).optional()?.ok_or_else(bad)?;
+            let owner: Option<String> = tx.query_row("DELETE FROM codes WHERE hash=?1 AND expires>=?2 RETURNING person", params![hash(code), now], |r| r.get(0)).optional()?;
+            let (owner, how) = match owner {
+                Some(o) => (o, ""),
+                // stays valid: it is for the day on which everything else is lost
+                None => (tx.query_row("SELECT person FROM recovery WHERE hash=?1", [hash(code)], |r| r.get(0)).optional()?.ok_or_else(bad)?, " mit dem Wiederherstellungsschlüssel"),
+            };
             let p = person(tx, &owner)?.filter(|p| p.access == Access::Active).ok_or_else(bad)?;
             let before = known(tx, device)?;
             if let Some(w) = &before
@@ -342,7 +356,7 @@ impl Store {
                 drop_if_empty(tx, &w.person.id)?;
             }
             touch(tx, "people")?;
-            note(tx, &p.id, now, By { person: Some(&p.id), name: &p.name }, &[line("Gerät", "", clean(&d.name, 100))])
+            note(tx, &p.id, now, By { person: Some(&p.id), name: &p.name }, &[line("Gerät", "", clean(&d.name, 100) + how)])
         })?;
         self.guessed(device);
         Ok(())

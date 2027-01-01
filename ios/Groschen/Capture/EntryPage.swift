@@ -73,12 +73,8 @@ struct EntryPage: View {
         .toolbarVisibility(done == nil ? .automatic : .hidden, for: .navigationBar, .tabBar)
         .toolbar {
             if job == .new {
-                ToolbarItem(placement: .topBarLeading) {
-                    NavigationLink(value: Route.trips) { Label("Reisen", glyph: .suitcase) }
-                        // how many of them an admin has a question about
-                        .badge(store.trips.count { $0.status == .question })
-                }
-                ToolbarItem(placement: .topBarTrailing) { Button("Diktat", glyph: .microphone) { capture.start(.dictation) } }
+                // the server turns it into text
+                if store.home.dictation { ToolbarItem(placement: .topBarTrailing) { Button("Diktat", glyph: .microphone) { capture.start(.dictation) } } }
             } else {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", glyph: .close, role: .close, action: leave) }
             }
@@ -180,7 +176,7 @@ struct EntryPage: View {
 
     private func save() {
         Keyboard.close()
-        let name = store.choices.categories.first { $0.id == purpose.category }?.name ?? ""
+        let category = store.choices.categories.first { $0.id == purpose.category }, name = category?.name ?? ""
         var values = [
             FieldText(field: .what, text: purpose.what.isBlank && job == .new ? name : purpose.what),
             FieldText(field: .date, text: (purpose.day ?? .now).isoDay),
@@ -194,7 +190,7 @@ struct EntryPage: View {
         }
         asksPurpose = false
         withAnimation(.snappy) {
-            done = Done(amount: "\(entry.shown) \(currencySign(currency))", category: purpose.category, lacksGuests: purpose.hasGuests && purpose.guests.isBlank)
+            done = Done(amount: "\(entry.shown) \(currencySign(currency))", icon: category?.icon ?? Glyph.receipt.rawValue, lacksGuests: purpose.hasGuests && purpose.guests.isBlank)
         }
     }
 
@@ -235,7 +231,7 @@ private struct Purpose {
 
 private struct Done: Equatable {
     let amount: String
-    let category: String
+    let icon: String
     let lacksGuests: Bool
 }
 
@@ -334,7 +330,7 @@ private struct DonePage: View {
         let isUp = !hasLanded && !isCalm
         VStack(spacing: 0) {
             VStack(spacing: 0) {
-                Coin(glyph: .category(done.category), size: 128, ground: .action)
+                Coin(glyph: .category(done.icon), size: 128, ground: .action)
                     .rotationEffect(.degrees(isUp ? -50 : 0))
                     .offset(y: isUp ? -560 : 0)
                     .padding(.bottom, 28)
@@ -359,7 +355,7 @@ enum Currencies {
 
     static func all(with code: String) -> [Choice] {
         (usual.contains(code) ? usual : [code] + usual).map { code in
-            Choice(id: code, name: [code, Locale(identifier: "de_DE").localizedString(forCurrencyCode: code)].compactMap(\.self).joined(separator: "  "))
+            Choice(id: code, name: [code, Locale(identifier: "de_DE").localizedString(forCurrencyCode: code)].compactMap(\.self).joined(separator: "  "), icon: "")
         }
     }
 }

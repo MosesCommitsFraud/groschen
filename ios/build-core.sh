@@ -19,8 +19,10 @@ fi
 for t in $targets; do
   cargo rustc -p groschen-mobile --lib --crate-type staticlib --profile $profile --target $t
 done
-gen=ios/build/core
-rm -rf $gen && mkdir -p $gen/headers/groschen_mobileFFI
+# of its own: Xcode and a terminal may build at the same time
+gen=ios/build/core-$$
+trap 'rm -rf $gen' EXIT
+mkdir -p $gen/headers/groschen_mobileFFI
 lib=$target/$targets[1]/$folder/libgroschen_mobile.a
 bindgen() { env -u RUSTFLAGS cargo run -q -p groschen-mobile --features bindgen --bin uniffi-bindgen-swift -- "$@" }
 bindgen --swift-sources $lib $gen
@@ -36,5 +38,4 @@ mkdir -p $out/GroschenCoreFFI.xcframework $out/Sources/GroschenCore
 # By content and without times, so that Xcode builds nothing again when nothing has changed.
 rsync -rc --delete $gen/GroschenCoreFFI.xcframework/ $out/GroschenCoreFFI.xcframework/
 rsync -rc $gen/*.swift $out/Sources/GroschenCore/
-rm -rf $gen
 echo "Ready: $out"

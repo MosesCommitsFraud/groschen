@@ -30,7 +30,7 @@ struct ChoiceStep: View {
         StepSheet(title: title, heights: [.medium, .large]) {
             ScrollView {
                 VStack(spacing: 8) {
-                    ForEach(choices + [Choice(id: "", name: "Keine Angabe")], id: \.id) { item in
+                    ForEach(choices + [Choice(id: "", name: "Keine Angabe", icon: "")], id: \.id) { item in
                         let isOn = item.id == current
                         Button { if isOn || choose(item.id) { dismiss() } } label: {
                             HStack(spacing: 14) {
@@ -68,7 +68,7 @@ struct CategoryGrid: View {
                 let isOn = item.id == current
                 Button { choose(isOn ? "" : item.id) } label: {
                     VStack(spacing: 7) {
-                        Coin(glyph: .category(item.id), size: 62, ground: isOn ? .chosen : .paper)
+                        Coin(glyph: .category(item.icon), size: 62, ground: isOn ? .chosen : .paper)
                             .scaleEffect(isOn ? 1.08 : 1)
                             .animation(.spring(duration: 0.25, bounce: 0.4), value: isOn)
                         Text(item.name)

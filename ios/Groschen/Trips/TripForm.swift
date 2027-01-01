@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Each value is changed in a step of its own.
 private enum TripStep: Hashable, Identifiable {
-    case title, place, start, end, rate, project, costCenter
+    case title, place, start, end, rate, project
 
     var id: Self { self }
 
@@ -21,15 +21,15 @@ struct TripForm<Notes: View>: View {
     @State private var step = TripStep.atLaunch
 
     var body: some View {
-        let choices = store.choices, draft = trip.draft, isOpen = !trip.closed
+        let draft = trip.draft, isOpen = !trip.closed
         let open = { (s: TripStep) in isOpen ? { step = s } : nil as (() -> Void)? }
         VStack(alignment: .leading, spacing: 0) {
             if !isNew {
                 TripHead(trip: trip) { step = .title }
                 notes
             }
-            VStack(alignment: .leading, spacing: 0) {
-                if isNew { ValueRow(label: "Titel", text: draft.title, prompt: "Wohin oder wofür?", action: open(.title)) }
+            Panel(isOn: isOpen) {
+                ValueRow(label: "Titel", text: draft.title, prompt: "Wohin oder wofür?", action: open(.title))
                 ValueRow(label: "Beginn", text: Self.moment(draft.start), action: open(.start))
                 ValueRow(label: "Ende", text: Self.moment(draft.end), action: open(.end))
                 if spansOneNight || Launch.opens("night") {
@@ -37,19 +37,16 @@ struct TripForm<Notes: View>: View {
                         .tint(.done)
                         .disabled(!isOpen)
                         .foregroundStyle(.muted)
-                        .padding(.horizontal, Metrics.margin - Metrics.edge)
+                        .rowInset()
                         .frame(minHeight: 52)
                 }
                 ValueRow(label: "Ort", text: draft.place, action: open(.place))
                 ValueRow(label: "Spesensatz", text: trip.rateName, action: open(.rate))
                 ValueRow(label: "Projekt", text: draft.project, action: open(.project))
-                if !choices.costCenters.isEmpty || !draft.costCenter.isEmpty {
-                    ValueRow(label: "Kostenstelle", text: trip.costCenterName, action: open(.costCenter))
-                }
             }
             .padding(.top, isNew ? 0 : 18)
             SectionHead(text: "Verpflegung")
-            VStack(alignment: .leading, spacing: 0) {
+            Panel(isOn: isOpen) {
                 ForEach(trip.days, id: \.day.date) { day in
                     TripDayRow(day: day, isEditable: isOpen) { new in
                         change { draft in
@@ -84,11 +81,9 @@ struct TripForm<Notes: View>: View {
         case .rate:
             PickerSheet(title: "Spesensatz", choices: store.core.places(), current: draft.rate) { id in change { $0.rate = id } }
         case .project:
-            PickerSheet(title: "Kunde oder Projekt", choices: choices.projects.map { Choice(id: $0.name, name: $0.name) }, current: draft.project, allowsNew: true, none: "Keine Angabe") { name in
+            PickerSheet(title: "Kunde oder Projekt", choices: choices.projects.map { Choice(id: $0.name, name: $0.name, icon: "") }, current: draft.project, allowsNew: true, none: "Keine Angabe") { name in
                 change { $0.project = name }
             }
-        case .costCenter:
-            PickerSheet(title: "Kostenstelle", choices: choices.costCenters, current: draft.costCenter, none: "Keine Angabe") { id in change { $0.costCenter = id } }
         }
     }
 
@@ -203,7 +198,7 @@ private struct TripDayRow: View {
                 DayLabel(day: day, provided: provided, isEditable: false)
             }
         }
-        .padding(.horizontal, Metrics.margin - Metrics.edge)
+        .rowInset()
         .sheet(isPresented: $picksPlace) {
             PickerSheet(title: day.label, choices: store.core.places(), current: day.day.rate ?? "-") { id in
                 var new = day.day
@@ -248,7 +243,7 @@ private struct DayLabel: View {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 Text(day.total).font(.figure(.body))
                 if isEditable {
-                    Glyph.choose.image.font(.text(.caption2, .semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+                    Glyph.choose.image.font(.text(.caption2, .semibold)).foregroundStyle(.muted).accessibilityHidden(true)
                 }
             }
         }

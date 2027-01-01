@@ -2,16 +2,24 @@
 
 [English](HELP.md)
 
-Groschen braucht einen Server, den deine Firma selbst betreibt. Wie man ihn einrichtet, steht in der [Kurzanleitung](GUIDE.de.md). Wer nur sehen will, wie die App aussieht, tippt auf der ersten Seite auf „Ansehen ohne Server“. Dort sind alle Belege erfunden.
+Groschen gehört zu einem Server, den deine Firma selbst betreibt. Wie man ihn einrichtet, steht in der [Kurzanleitung](GUIDE.de.md). Bis das iPhone gekoppelt ist, behält es deine Ausgaben für sich und sendet sie danach. Wer nur sehen will, wie die gefüllte App aussieht, schaltet in den Einstellungen „Vorschau mit Beispielen“ ein. Dort sind alle Belege erfunden.
 
 ## Erste Schritte auf dem iPhone
 
 1. **Code holen.** Deine Firma gibt dir den Firmencode, als QR-Code oder als Text. Frag deinen Admin danach.
-2. **Verbinden.** „Code scannen“ antippen und die Kamera auf den QR-Code halten. Hast du den Code als Text, kopier ihn und tippe auf „Code einfügen“. Danach Vor- und Nachnamen eingeben und „Verbinden“.
-3. **Warten.** Es erscheint „Gleich geht es los“. Ein Admin muss dich einmal freigeben. Danach geht es von selbst weiter, du musst nichts antippen.
-4. **Ersten Beleg aufnehmen.** Plus unten rechts, dann „Foto“. Halte das iPhone über den Beleg, die Kamera löst von selbst aus. Hat der Beleg mehrere Seiten, nimm sie nacheinander auf. Mit „Fertig“ geht er an den Server.
+2. **Verbinden.** Die Einstellungen öffnen (Zahnrad), dann „Geräte“. „Code scannen“ antippen und die Kamera auf den QR-Code halten. Hast du den Code als Text, kopier ihn und tippe auf „Code einfügen“. Danach Vor- und Nachnamen eingeben und „Verbinden“.
+3. **Warten.** Ein Admin muss dich einmal freigeben. Bis dahin steht dort „Wartet auf Freigabe“, und du kannst schon Ausgaben eintragen. Danach geht es von selbst weiter, du musst nichts antippen.
+4. **Ersten Beleg aufnehmen.** Das Plus in der Mitte der Leiste, dann „Scannen“. Halte das iPhone über den Beleg, die Kamera löst von selbst aus. Hat der Beleg mehrere Seiten, nimm sie nacheinander auf. Mit „Fertig“ geht er an den Server.
 
-Das Plus bietet außerdem „Datei“, „Diktat“ und „Ohne Beleg“ für Ausgaben, zu denen es kein Papier gibt.
+Ohne Papier tippst du den Betrag ein und dann auf „Weiter“. Das Diktat liegt oben hinter dem Mikrofon, „Datei“ im Menü daneben.
+
+## Wiederherstellungsschlüssel
+
+In den Einstellungen unter „Geräte“ erstellst du einen Wiederherstellungsschlüssel. Verlierst du alle Geräte, fügst du ihn auf einem neuen statt eines Codes ein und hast deine Belege wieder. Bewahre ihn auf wie ein Passwort, und nicht nur auf dem iPhone. Hat ihn jemand anderes gesehen, erneuere ihn: Der alte gilt dann nicht mehr.
+
+## Eigene Kategorien
+
+In den Einstellungen unter „Kategorien“ auf das Plus tippen, einen Namen eingeben und ein Icon auswählen. Die Kategorie sehen dann alle in deiner Firma. Ändern oder ausblenden kann sie nur ein Admin.
 
 ## Aus anderen Apps teilen
 
@@ -22,8 +30,8 @@ In Mail, Dateien, Fotos oder einer anderen App das Bild oder PDF auswählen, „
 **In der Übersicht steht „Keine Verbindung“.**
 Das iPhone erreicht den Server gerade nicht. Deine Belege sind auf dem iPhone sicher und werden gesendet, sobald es wieder geht. Prüf, ob du Netz hast. Zieh die Übersicht nach unten, dann versucht es die App sofort noch einmal. Bleibt es dabei, frag deinen Admin, ob der Server läuft.
 
-**Es bleibt bei „Gleich geht es los“.**
-Steht darunter „Wartet auf Freigabe“, hat dich noch kein Admin freigegeben. Steht dort „Keine Verbindung“, erreicht das iPhone den Server nicht.
+**Es bleibt bei „Wartet auf Freigabe“.**
+Dich hat noch kein Admin freigegeben.
 
 **Es steht „Kein Zugang“ da.**
 Ein Admin hat deinen Zugang gesperrt. Frag ihn.
@@ -48,7 +56,7 @@ Groschen braucht dafür die Erlaubnis für Mitteilungen. Das iPhone fragt selbst
 
 ## Weitere Geräte und Windows
 
-Ein zweites eigenes Gerät verbindest du in den Einstellungen unter „Weiteres Gerät verbinden“. Was bei einem verlorenen Gerät zu tun ist und wie die App unter Windows installiert wird, steht in der [Kurzanleitung](GUIDE.de.md).
+Ein zweites eigenes Gerät verbindest du in den Einstellungen unter „Geräte“, „Gerät hinzufügen“. Was bei einem verlorenen Gerät zu tun ist und wie die App unter Windows installiert wird, steht in der [Kurzanleitung](GUIDE.de.md).
 
 ## Probleme melden
 

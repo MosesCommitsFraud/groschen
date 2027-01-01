@@ -52,7 +52,20 @@ extension ButtonStyle where Self == BigButton {
 /// A row gives way in its colour.
 struct PressedStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.opacity(configuration.isPressed ? 0.55 : 1)
+        Pressed(label: configuration.label, isPressed: configuration.isPressed)
+    }
+}
+
+/// On a surface the row darkens, elsewhere it fades.
+private struct Pressed<Label: View>: View {
+    @Environment(\.isInPanel) private var isInPanel
+    let label: Label
+    let isPressed: Bool
+
+    var body: some View {
+        label
+            .opacity(isPressed && !isInPanel ? 0.55 : 1)
+            .background(isPressed && isInPanel ? Color.pressed : .clear)
     }
 }
 

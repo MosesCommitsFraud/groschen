@@ -25,7 +25,7 @@ Hochgeladen wird nur von Hand. Kein Skript und keine CI macht das.
 |---|---|
 | Verschlüsselung | Fragt Apple bei jedem Build. Die App verschlüsselt die Verbindung zum Server mit üblichen Verfahren (TLS 1.3), aber mit einer eigenen Bibliothek zusätzlich zu der von iOS. Die Antwort ist eine Erklärung gegenüber Apple und gehört zu dem, dem die App gehört. Steht sie fest, kommt sie als `ITSAppUsesNonExemptEncryption` in `ios/project.yml` |
 | Erfasste Daten | Keine. Belege gehen nur an den Server der eigenen Firma |
-| Anmeldung für die Prüfung | Nicht nötig: „Ansehen ohne Server“ zeigt alles mit erfundenen Belegen |
+| Anmeldung für die Prüfung | Nicht nötig: „Vorschau mit Beispielen“ in den Einstellungen zeigt alles mit erfundenen Belegen |
 | Zum Testen | Beleg scannen, Werte ändern, Reise anlegen, aus Mail oder Dateien teilen |
 
 Die Texte der Store-Seite, die Hinweise für die Prüfer und Vorschläge für Apples Fragen stehen in [`APPSTORE.de.md`](APPSTORE.de.md).

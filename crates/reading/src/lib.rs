@@ -47,6 +47,10 @@ pub struct Context {
     pub today: NaiveDate,
     /// For other currencies; empty = the worth in euros stays open.
     pub rates: Rates,
+    /// The person does not want the AI to see it. Whoever calls [`read`] has to leave it out.
+    pub without_ai: bool,
+    /// In place of the model in the settings; empty = that one.
+    pub model: String,
 }
 
 /// Why there are no values. The texts are for the person.

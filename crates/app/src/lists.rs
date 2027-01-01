@@ -46,6 +46,8 @@ struct Entry {
     number: String,
     name: String,
     retired: bool,
+    /// Only categories have one.
+    icon: String,
 }
 
 struct Row {
@@ -65,17 +67,17 @@ pub struct ListsPage {
 }
 
 fn entries(l: &Lists, which: Which) -> Vec<Entry> {
-    let items = |l: &[Item]| l.iter().map(|i| Entry { id: i.id.clone(), name: i.name.clone(), retired: i.retired, ..Default::default() }).collect();
+    let items = |l: &[Item]| l.iter().map(|i| Entry { id: i.id.clone(), name: i.name.clone(), retired: i.retired, icon: i.icon.clone(), ..Default::default() }).collect();
     match which {
         Which::Categories => items(&l.categories),
         Which::Projects => items(&l.projects),
-        Which::CostCenters => l.cost_centers.iter().map(|c| Entry { id: c.id.clone(), number: c.number.clone(), name: c.name.clone(), retired: c.retired }).collect(),
+        Which::CostCenters => l.cost_centers.iter().map(|c| Entry { id: c.id.clone(), number: c.number.clone(), name: c.name.clone(), retired: c.retired, ..Default::default() }).collect(),
     }
 }
 
 fn with(l: &Lists, which: Which, all: Vec<Entry>) -> Lists {
     let mut l = l.clone();
-    let items = |all: Vec<Entry>| all.into_iter().map(|e| Item { id: e.id, name: e.name, retired: e.retired }).collect();
+    let items = |all: Vec<Entry>| all.into_iter().map(|e| Item { id: e.id, name: e.name, retired: e.retired, icon: e.icon }).collect();
     match which {
         Which::Categories => l.categories = items(all),
         Which::Projects => l.projects = items(all),
@@ -99,7 +101,7 @@ fn merged(mut all: Vec<Entry>, typed: &[Entry]) -> Vec<Entry> {
             // entered again instead of brought back
             e.retired = false;
         } else {
-            all.push(Entry { id: new_id(), number: number.into(), name: name.into(), retired: false });
+            all.push(Entry { id: new_id(), number: number.into(), name: name.into(), ..Default::default() });
         }
     }
     all
@@ -236,7 +238,7 @@ mod tests {
 
     #[::core::prelude::v1::test]
     fn typed_names_become_entries() {
-        let e = |id: &str, number: &str, name: &str, retired| Entry { id: id.into(), number: number.into(), name: name.into(), retired };
+        let e = |id: &str, number: &str, name: &str, retired| Entry { id: id.into(), number: number.into(), name: name.into(), retired, ..Default::default() };
         let old = vec![e("a", "10", "Alt", true)];
         assert_eq!(merged(old.clone(), &[e("a", "11", " Neu ", true), e("", "", "", false)]), [e("a", "11", "Neu", true)]);
         // an emptied name keeps the old one

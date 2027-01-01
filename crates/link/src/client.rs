@@ -1,8 +1,8 @@
 //! The device's side of the connection.
 
 use crate::net::{self, Address};
-use crate::proto::{self, ALPN, Admin, Changes, Device, Envelope, ErrorCode, Event, LogEntry, Me, NewDevice, PersonDevices, Reply, Request, VERSION};
-use groschen_model::{Op, Outcome};
+use crate::proto::{self, ALPN, Account, Admin, AiState, Changes, Device, Envelope, ErrorCode, Event, LogEntry, Me, NewDevice, PersonDevices, Reply, Request, VERSION};
+use groschen_model::{Item, Op, Outcome};
 use iroh::Endpoint;
 use iroh::endpoint::Connection;
 use std::time::Duration;
@@ -177,6 +177,40 @@ impl Link {
             Reply::Devices(d) => Ok(d),
             _ => Self::odd(),
         }
+    }
+
+    pub async fn account(&self) -> Result<Account, LinkError> {
+        match self.call(Request::Account).await? {
+            Reply::Account(a) => Ok(a),
+            _ => Self::odd(),
+        }
+    }
+
+    /// A ticket that stays valid until there is a new one.
+    pub async fn new_recovery_key(&self) -> Result<String, LinkError> {
+        match self.call(Request::NewRecoveryKey).await? {
+            Reply::Code { ticket, .. } => Ok(ticket),
+            _ => Self::odd(),
+        }
+    }
+
+    pub async fn delete_all(&self) -> Result<(), LinkError> {
+        self.done(Request::DeleteAll).await
+    }
+
+    pub async fn ai(&self) -> Result<AiState, LinkError> {
+        match self.call(Request::Ai).await? {
+            Reply::Ai(a) => Ok(a),
+            _ => Self::odd(),
+        }
+    }
+
+    pub async fn set_ai(&self, on: bool) -> Result<(), LinkError> {
+        self.done(Request::SetAi { on }).await
+    }
+
+    pub async fn add_categories(&self, categories: Vec<Item>) -> Result<(), LinkError> {
+        self.done(Request::AddCategories { categories }).await
     }
 
     pub async fn remove_device(&self, device: &str) -> Result<(), LinkError> {

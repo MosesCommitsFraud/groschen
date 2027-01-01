@@ -7,11 +7,10 @@ The simulator is a name or an id and has to be running. Pictures, logs and the n
 Every test has its own run and is ended when it is through: with iOS 27 the tool then waits for minutes for crash reports
 that never come.
 """
-import os, re, signal, subprocess, sys, time
+import os, plistlib, re, signal, subprocess, sys, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-APP = "com.example.groschen"
 LIMIT = 600
 
 arguments = sys.argv[1:]
@@ -28,6 +27,7 @@ folder.mkdir(parents=True, exist_ok=True)
 
 common = ["-project", "Groschen.xcodeproj", "-scheme", "Bedienung", "-derivedDataPath", "build/dd", "-destination", f"id={device}", "ARCHS=arm64"]
 subprocess.run(["xcodebuild", "build-for-testing", "-quiet", *common], cwd=HERE, check=True)
+APP = plistlib.loads((HERE / "build/dd/Build/Products/Debug-iphonesimulator/Groschen.app/Info.plist").read_bytes())["CFBundleIdentifier"]
 before = subprocess.check_output(["xcrun", "simctl", "ui", device, "appearance"], text=True).strip()
 subprocess.run(["xcrun", "simctl", "ui", device, "appearance", "dark" if dark else "light"], check=True)
 failed = False

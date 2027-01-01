@@ -1,104 +1,47 @@
 import GroschenCore
 import SwiftUI
 
-/// The first page of a new app: with a code from the company or from another device.
-struct ConnectScreen: View {
-    @Environment(Session.self) private var session
+/// An admin has removed this iPhone, or another device of the same person has.
+struct RemovedScreen: View {
     @Environment(Store.self) private var store
-    @State private var scans = false
-    @State private var found: FoundCode?
-    @State private var unsent = 0
-    @State private var pretends = false
     @Environment(\.scenePhase) private var phase
+    @State private var unsent = 0
+    @State private var leaves = false
 
     var body: some View {
         FullPage {
             VStack(alignment: .leading, spacing: 0) {
                 Spacer()
-                Text("Groschen").font(.figure(40))
-                Text("Zum Verbinden brauchst du den Code deiner Firma oder den von einem deiner anderen Geräte.")
+                Text("Nicht mehr verbunden").font(.figure(.title))
+                Text("Dieses iPhone wurde vom Server entfernt. Mit einem neuen Code verbindest du es wieder.")
                     .foregroundStyle(.secondary)
                     .padding(.top, 8)
-                // an admin has removed this iPhone before everything was sent, or something was shared before there was a server
                 if unsent > 0 {
-                    Text("Noch nicht gesendet: \(entries(unsent)).\(store.home.unsent == 0 ? "" : " Verbinde dich wieder mit demselben Server, dann \(unsent == 1 ? "kommt er" : "kommen sie") an.")")
+                    Text("Noch nicht gesendet: \(entries(unsent)). Mit demselben Server \(unsent == 1 ? "kommt er" : "kommen sie") noch an.")
                         .foregroundStyle(.actionText)
                         .padding(.top, 16)
                 }
                 Spacer()
                 Spacer()
-                VStack(spacing: 12) {
-                    WideButton(title: "Code scannen", isMain: true) { scans = true }
-                    WideButton(title: "Code einfügen") { take(UIPasteboard.general.string ?? "") }
-                    Button { session.startPreview() } label: {
-                        Text("Ansehen ohne Server").fontWeight(.medium).padding(.horizontal, 16).frame(minHeight: 48).contentShape(.rect)
-                    }
+                CodeButtons()
+                Button { leaves = true } label: {
+                    Text("Ohne Server neu beginnen").fontWeight(.medium).frame(maxWidth: .infinity, minHeight: 48).contentShape(.rect)
                 }
+                .padding(.top, 12)
             }
             .padding(.horizontal, Metrics.margin)
             .padding(.bottom, 8)
         }
-        .fullScreenCover(isPresented: $scans) {
-            CodeScanScreen { text in
-                scans = false
-                take(text)
-            }
-        }
+        .background(Color.paper)
         // something may have been shared in the meantime
         .onChange(of: phase, initial: true) { unsent = store.unsent }
         .onChange(of: store.revision) { unsent = store.unsent }
-        .sheet(item: $found) { JoinSheet(code: $0) }
-        .onChange(of: session.link, initial: true) { _, link in
-            guard let link else { return }
-            session.link = nil
-            take(link)
-        }
-        .onAppear {
-            #if DEBUG
-            if UserDefaults.standard.bool(forKey: "otherServer"), pretends == false { pretendOtherServer() }
-            if let text = UserDefaults.standard.string(forKey: "clipboard") { UIPasteboard.general.string = text }
-            if let code = UserDefaults.standard.string(forKey: "code") { take(code) }
-            if UserDefaults.standard.bool(forKey: "scan") { scans = true }
-            #endif
-        }
-    }
-
-    #if DEBUG
-    /// Launch argument `-otherServer YES`: two things wait for a server that this iPhone no longer has, and the code of
-    /// another one is ready to be pasted.
-    private func pretendOtherServer() {
-        for old in store.inbox.waiting() { store.inbox.remove(old.folder) }
-        for text in ["Taxi zum Bahnhof", "Parkuhr"] {
-            guard let place = try? store.inbox.prepare() else { continue }
-            try? store.inbox.hand(in: place, InboxEntry(id: store.core.newId(), created: Int64(Date.now.timeIntervalSince1970), spoken: text))
-        }
-        (pretends, unsent) = (true, store.unsent)
-        Task { UIPasteboard.general.string = try? await Store.demo().core.newCode().text }
-    }
-    #endif
-
-    private func take(_ text: String) {
-        if let info = store.core.lookAtCode(text: text) {
-            let isOther = info.otherServer || pretends
-            found = FoundCode(text: text, isCompany: info.company, isOtherServer: isOther, lost: isOther ? store.unsent : 0)
-        } else {
-            store.failure = text.isBlank ? "In der Zwischenablage ist kein Code." : "Das ist kein Code von Groschen, oder er ist unvollständig."
-        }
+        .modifier(LeaveDialog(isPresented: $leaves))
     }
 }
 
 /// Receipts and trips.
 private func entries(_ n: Int) -> String { n == 1 ? "1 Eintrag" : "\(n) Einträge" }
-
-struct FoundCode: Identifiable {
-    let text: String
-    /// Asks for the name; the code of an own device knows it.
-    let isCompany: Bool
-    /// What was made for another server and would be deleted.
-    let isOtherServer: Bool
-    let lost: Int
-    var id: String { text }
-}
 
 struct WideButton: View {
     let title: String
@@ -110,7 +53,7 @@ struct WideButton: View {
         Button(action: action) {
             ZStack {
                 Text(title).opacity(isBusy ? 0 : 1)
-                if isBusy { ProgressView().tint(isMain ? .onAction : nil) }
+                if isBusy { TurningCoin(size: 24, ink: isMain ? .onAction : .ink) }
             }
         }
         .buttonStyle(BigButton(look: isMain ? .main : .beside))
@@ -119,7 +62,7 @@ struct WideButton: View {
 }
 
 /// Never joins by itself: a link could come from anywhere.
-private struct JoinSheet: View {
+struct JoinSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(Store.self) private var store
     let code: FoundCode
@@ -143,7 +86,7 @@ private struct JoinSheet: View {
                             .padding(16)
                             .background(Color.tile, in: .rect(cornerRadius: Metrics.field, style: .continuous))
                     } else {
-                        Text("Danach siehst du hier dieselben Ausgaben wie auf deinem anderen Gerät.")
+                        Text("Danach siehst du hier dieselben Ausgaben wie auf deinen anderen Geräten.")
                             .foregroundStyle(.secondary)
                             .padding(.top, 8)
                     }
@@ -198,54 +141,45 @@ private struct JoinSheet: View {
     }
 }
 
-/// An admin has to let the person in; the page goes on by itself.
-struct WaitingScreen: View {
-    @Environment(Store.self) private var store
-    let isBlocked: Bool
-    @State private var asks = false
+/// An admin has locked the person out.
+struct BlockedScreen: View {
+    @State private var leaves = false
 
     var body: some View {
         FullPage {
             VStack(alignment: .leading, spacing: 8) {
                 Spacer()
-                Text(isBlocked ? "Kein Zugang" : "Gleich geht es los").font(.figure(.title))
-                Text(isBlocked ? "Dein Zugang ist gesperrt. Frag deinen Admin." : "Dein Admin muss dich noch freigeben. Danach geht es hier von selbst weiter.")
-                    .foregroundStyle(.secondary)
-                if !isBlocked {
-                    HStack(spacing: 10) {
-                        if store.home.online { ProgressView() }
-                        Text(store.home.online ? "Wartet auf Freigabe" : "Keine Verbindung").foregroundStyle(store.home.online ? AnyShapeStyle(.secondary) : AnyShapeStyle(.action))
-                    }
-                    .font(.text(.subheadline))
-                    .padding(.top, 14)
-                }
+                Text("Kein Zugang").font(.figure(.title))
+                Text("Dein Zugang ist gesperrt. Frag deinen Admin.").foregroundStyle(.secondary)
                 Spacer()
                 Spacer()
-                WideButton(title: "Verbindung trennen") { asks = true }
+                WideButton(title: "iPhone trennen") { leaves = true }
             }
             .padding(.horizontal, Metrics.margin)
             .padding(.bottom, 8)
         }
-        .modifier(LeaveDialog(isPresented: $asks))
+        .background(Color.paper)
+        .modifier(LeaveDialog(isPresented: $leaves))
     }
 }
 
 /// Everything on this device goes; what was sent stays at the server.
 struct LeaveDialog: ViewModifier {
     @Environment(Store.self) private var store
+    @Environment(Session.self) private var session
     @Binding var isPresented: Bool
 
     private var consequence: String {
         switch store.unsent {
-        case 0: "Die Belege auf diesem iPhone werden gelöscht. Auf dem Server bleiben sie."
+        case 0: "Die Belege auf diesem iPhone werden gelöscht. Auf dem Server bleiben sie. Ist es dein einziges Gerät, kommst du nur mit dem Wiederherstellungsschlüssel wieder an sie."
         case 1: "Die Belege auf diesem iPhone werden gelöscht, auch 1 Änderung, die noch nicht gesendet ist."
         default: "Die Belege auf diesem iPhone werden gelöscht, auch \(store.unsent) Änderungen, die noch nicht gesendet sind."
         }
     }
 
     func body(content: Content) -> some View {
-        content.alert("Verbindung trennen?", isPresented: $isPresented) {
-            Button("Trennen", role: .destructive) { Task { await store.leave() } }
+        content.alert("iPhone trennen?", isPresented: $isPresented) {
+            Button("Trennen", role: .destructive) { if store.home.demo { session.endPreview() } else { Task { await store.leave() } } }
             Button("Abbrechen", role: .cancel) {}
         } message: {
             Text(consequence)

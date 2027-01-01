@@ -17,7 +17,7 @@ enum Background {
     }
 
     private static func run(_ task: BGTask, _ session: Session) {
-        guard case .success(let store) = session.store, !store.home.demo else { return task.setTaskCompleted(success: true) }
+        guard case .success(let store) = session.store, !store.home.demo, !store.home.alone else { return task.setTaskCompleted(success: true) }
         plan(store)
         var isOver = false
         let finish = { (success: Bool) in
@@ -34,7 +34,7 @@ enum Background {
 
     /// The app goes to the back: a few seconds to finish, and appointments for the rest.
     static func begin(_ store: Store) {
-        guard !store.home.demo, store.home.standing != .new else { return }
+        guard !store.home.demo, !store.home.alone, store.home.standing != .new else { return }
         plan(store)
         guard store.home.unsent > 0 || store.importer.count > 0 else { return }
         var id = UIBackgroundTaskIdentifier.invalid

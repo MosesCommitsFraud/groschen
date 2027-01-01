@@ -2,7 +2,7 @@
 
 [Deutsch](PLAN.de.md)
 
-As of 1 January 2027. All milestones are built, server and Windows installer are published. Everything has only been tested with made-up receipts and a mock AI, on no real iPhone and no Windows PC with a screen. What is still missing for that is listed under [Open](#open). This document applies to everything that gets built and is updated with every change. Short version of the working rules: [`CLAUDE.md`](../CLAUDE.md).
+As of 2 January 2027. All milestones are built, server and Windows installer are published. Everything has only been tested with made-up receipts and a mock AI, on no real iPhone and no Windows PC with a screen. What is still missing for that is listed under [Open](#open). This document applies to everything that gets built and is updated with every change. Short version of the working rules: [`CLAUDE.md`](../CLAUDE.md).
 
 ## Goal
 
@@ -37,6 +37,9 @@ A device's key lives in the system's keychain.
 2. An admin confirms them once, in the desktop app or on the admin page. Before that the device sees and sends nothing.
 3. The person pairs further devices of their own with a QR code from a confirmed device.
 4. Device lost: the admin blocks it and assigns the new one to the same person.
+5. All devices lost: the person's **recovery key** works like the code of an own device, but stays valid until a new one is made. The server only stores its hash; the device that made it can show it again.
+
+The iPhone app also works without a server: receipts stay on the device and are sent once it is paired. A person can delete everything of theirs on the server: receipts and trips not checked yet go to the bin for 30 days, all devices and the key stop working, checked receipts stay as long as they have to be kept.
 
 | | Employee | Admin |
 |---|---|---|
@@ -49,7 +52,7 @@ The server checks on **every** request who a receipt belongs to. Only the admin 
 
 ## Receipt
 
-**Fields:** what, who, occasion, merchant, date, gross, net and tax per rate, currency, payment method, category, trip, customer or project, cost center. The AI suggests everything, everything can be changed. Categories and cost centers come from lists the admin maintains. The cost center is preset per person.
+**Fields:** what, who, occasion, merchant, date, gross, net and tax per rate, currency, payment method, category, trip, customer or project, cost center. The AI suggests everything, everything can be changed. Categories and cost centers come from lists the admin maintains. Everybody can add a category with a name and a Phosphor icon; it then applies to the whole company, and only admins change or hide it. The cost center is preset per person and is a matter for whoever checks the receipt: the iPhone does not ask for it and shows it only when something is odd about it.
 
 **Status:** `reading → open → checked → refunded`, plus `question` with a text. In the apps: “wird gelesen”, “offen”, “geprüft”, “erstattet”, “Rückfrage”.
 
@@ -66,9 +69,13 @@ The server checks on **every** request who a receipt belongs to. Only the admin 
 
 ### iPhone
 
-- Three pages in a bar at the bottom: receipts, enter, settings. The app starts at **enter** (“Eintragen”), never in the camera.
-- **Enter** as in a payment app: a large amount and a keypad on full color. “Weiter” asks what it was for and when, then the coin confirms it. Scanning, dictation, files and trips start from here too.
-- **Receipts:** on top what is still open, then a card for everything that waits for the person, below it the rest by month. Search and filters only appear behind the magnifier.
+- Five pages in a bar at the bottom: receipts, calendar, enter, trips, settings. **The plus is always in the middle**, so there are three pages or five, never four. The app starts at **enter** (“Eintragen”), never in the camera.
+- **Enter** as in a payment app: a large amount and a keypad on full color. “Weiter” asks what it was for and when, then the coin confirms it. Scanning, dictation and files start from here too.
+- **Receipts:** on top what is still open, always, also while searching. Below it what was spent this month and in total: the app is a collection of all expenses, not only of the open ones. Then a card for everything that waits for the person, and the rest by month. Search and filters only appear behind the magnifier.
+- **Calendar:** a month with the amount spent on each day, below it what the money went to, as a plain list with amount and number of receipts. A tap on a day or on a category shows its receipts.
+- **Settings:** devices (pairing, recovery key, disconnecting, deleting everything), AI (on or off for one's own receipts, the model for admins), storage on the server and on the iPhone, categories, lock, and a switch for the preview with made-up receipts. The preview is off unless somebody switches it on.
+- **What can be touched looks like it:** rows that open or change something lie together on a grey surface with lines between them and an arrow, single symbols on a grey circle (`Panel`, `roundKey`). What can only be read stands on the page itself.
+- **While somebody waits,** a flat coin turns on its edge (`TurningCoin`): connecting, refreshing, writing down what was said. A receipt that is being read does not move: it is a pale coin with a receipt on it and the words “Wird gelesen”, and turns over once to its category when it has been read. No grids of dots, no bars.
 - **One receipt:** coin, title and amount in the middle. Below them either the one thing to do or the progress (entered, checked, refunded). Every value is a row, a tap opens the step for it.
 - **Share extension:** images, PDFs and XML from Mail, Files and other apps land directly in Groschen.
 
@@ -103,7 +110,7 @@ The server checks on **every** request who a receipt belongs to. Only the admin 
 - **Charts:** plain bars in one color with square corners, a hairline below them, only the first and the last date. No grid, no legend, no decoration. The bar under the pointer keeps its color, the others step back, a small box names the day, the receipts and the amounts. Below the chart the same figures as a table.
 - Motion only where it explains something: the sheet slides in, the selection in the bar moves along, the coins turn over when a receipt has been checked, digits roll on when an amount changes. Whoever has set the system to less motion sees none.
 - iPhone: neutral ground and **one** strong color: mint `#35d98f`, for entering, the main button and everything that waits for the person. Only dark (`#101213`) stands on it, never white. As text on white it is `#007e3b`. The typeface is Familjen Grotesk (OFL), its files for all apps lie in `crates/app/assets/fonts/`. Colors and typeface are set only in `ios/Shared/Theme.swift`.
-- iPhone: a **coin** with the category stands before every receipt. Only the edge: being read. Light: open. Mint: your turn. Dark with a second one behind it: checked. Three: refunded. The word stands beside it, except for “Offen”. One thing per screen.
+- iPhone: a **coin** with the category stands before every receipt. Pale with a receipt on it: being read. Light: open. Mint: your turn. Dark with a second one behind it: checked. Three: refunded. The word stands beside it, except for “Offen”. One thing per screen.
 - iPhone: glass only for controls, headings without a bubble, filters without symbols, no logo above the list.
 - Dictation writes live into the field and leaves it open afterwards.
 - Nothing that looks like a template or AI-generated: no decorative gradients, no gloss, no illustrations.
@@ -204,6 +211,8 @@ In order. Each one ends runnable, with tests, a new version and an updated plan.
 - [x] Short guide for server and apps
 - [x] TestFlight prepared but not uploaded: [`TESTFLIGHT.md`](TESTFLIGHT.md)
 - [x] The installer opens a setup window of its own, drawn by the app: falling coins are the progress, at the end they form the row of the icon. Every merge that changes the desktop app publishes its version as a release on GitHub
+- [x] iPhone: usable without a server, devices, recovery key, AI, storage and categories in the settings, calendar
+- [ ] Desktop: show the icons of the categories and pick them, calendar, recovery key, AI and storage in the settings as on the iPhone
 - [x] App Store Connect: app created, store page in German and English, texts in [`APPSTORE.md`](APPSTORE.md). Nothing uploaded or submitted
 
 *Done when installation and update run through on a fresh Windows.*

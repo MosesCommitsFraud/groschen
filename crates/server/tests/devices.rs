@@ -229,3 +229,116 @@ async fn a_receipt_the_server_dies_of_is_given_up() {
     assert!(st.receipts[0].reading.problem.starts_with("Beim Auslesen ist der Server mehrmals ausgefallen"));
     assert_eq!((ai.started.load(Ordering::SeqCst), s.store.queued().unwrap()), (3, 0));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_was_made_without_a_server_comes_along() {
+    let s = TestServer::new().await;
+    let mut a = App::new(DeviceKind::Phone);
+    let flowers = a.client.add_category("Blumen", "flower").unwrap();
+    a.client.add(vec![picture(3, 2_000)], "", [amount(1900), vec![Change::Category(flowers.clone())]].concat()).unwrap();
+    let st = a.client.state();
+    assert!(st.alone && st.receipts.len() == 1 && st.lists.category(&flowers) == Some("Blumen") && st.lists.categories.len() > 15);
+    a.restart().await;
+    assert_eq!(a.client.state().receipts.len(), 1);
+    assert!(!a.client.is_other_server(&s.ticket().to_text()));
+    a.client.join(&s.ticket().to_text(), "Anna").await.unwrap();
+    // still there while nobody has let her in, and nothing is sent
+    let st = a.until(|s| s.standing == Standing::Waiting).await;
+    assert!(!st.alone && st.receipts.len() == 1 && st.unsent.len() == 1);
+    assert_eq!(s.store.lists().unwrap().category(&flowers), None);
+    s.let_in(&st.me.id, false);
+    let st = a.until(|s| s.standing == Standing::Ready && s.unsent.is_empty()).await;
+    assert!(st.failures.is_empty() && st.receipts[0].person == st.me.id, "{:?}", st.failures);
+    let b = s.app("Ben", false).await;
+    let l = b.until(|s| s.lists.category(&flowers).is_some()).await;
+    assert_eq!(l.lists.icon(&flowers), "flower");
+    // only admins change what everybody uses
+    let new = groschen_model::Item { id: flowers.clone(), name: "Pflanzen".into(), icon: "leaf".into(), retired: false };
+    a.until(|s| s.lists.categories.iter().any(|c| c.id == flowers)).await;
+    assert!(b.client.change_category(new.clone()).await.is_err());
+    let c = s.app("Cem", true).await;
+    c.until(|s| s.lists.category(&flowers).is_some()).await;
+    c.client.change_category(new).await.unwrap();
+    b.until(|s| s.lists.category(&flowers) == Some("Pflanzen")).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_recovery_key_lets_back_in_until_there_is_a_new_one() {
+    let s = TestServer::new().await;
+    let a = s.app("Anna", false).await;
+    a.client.add(vec![], "", amount(500)).unwrap();
+    a.until(|s| s.unsent.is_empty()).await;
+    assert_eq!(a.client.account().await.unwrap().recovery, None);
+    let old = a.client.new_recovery_key().await.unwrap();
+    let key = a.client.new_recovery_key().await.unwrap();
+    assert!(a.client.recovery_key().as_ref() == Some(&key) && a.client.account().await.unwrap().recovery.is_some());
+    // the only device is lost
+    s.store.operator_remove_device(&s.store.everybody().unwrap()[0].devices[0].id).unwrap();
+    for _ in 0..2 {
+        let b = App::new(DeviceKind::Phone);
+        assert!(b.client.join(&old, "").await.is_err());
+        b.client.join(&key, "").await.unwrap();
+        let st = b.until(|s| s.standing == Standing::Ready && s.receipts.len() == 1).await;
+        assert_eq!(st.me.name, "Anna");
+    }
+    // whoever is shut out stays out
+    let id = s.store.everybody().unwrap()[0].person.id.clone();
+    s.store.operator_set(&id, None, None, Some(Access::Blocked)).unwrap();
+    assert!(App::new(DeviceKind::Phone).client.join(&key, "").await.is_err());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn deleting_everything_leaves_what_has_to_be_kept() {
+    let s = TestServer::new().await;
+    let (a, admin) = (s.app("Anna", false).await, s.app("Chef", true).await);
+    let key = a.client.new_recovery_key().await.unwrap();
+    let checked = a.client.add(vec![picture(5, 3_000)], "", amount(700)).unwrap();
+    a.client.add(vec![picture(6, 4_000)], "", amount(800)).unwrap();
+    a.until(|s| s.unsent.is_empty()).await;
+    let own = a.client.account().await.unwrap();
+    assert!(own.own.receipts == 2 && own.own.files >= 2 && own.own.bytes >= 7_000 && own.all.is_none(), "{own:?}");
+    assert_eq!(admin.client.account().await.unwrap().all.unwrap(), own.own);
+    admin.client.show_all(true);
+    admin.until(|s| s.receipts.len() == 2).await;
+    admin.client.act(Action::SetStatus { receipt: checked.clone(), status: Status::Checked, text: String::new() }).unwrap();
+    admin.until(|s| s.unsent.is_empty()).await;
+    a.client.delete_all().await.unwrap();
+    let st = a.client.state();
+    assert!(st.alone && st.receipts.is_empty() && a.client.recovery_key().is_none());
+    let left = admin.until(|s| s.receipts.len() == 1).await;
+    assert_eq!(left.receipts[0].id, checked);
+    assert!(s.store.everybody().unwrap().iter().find(|p| p.person.name == "Anna").unwrap().devices.is_empty());
+    assert!(App::new(DeviceKind::Phone).client.join(&key, "").await.is_err());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn whoever_wants_no_ai_has_none() {
+    let seen = Arc::new(Asked::default());
+    let s = TestServer::with(seen.clone()).await;
+    let (a, b) = (s.app("Anna", false).await, s.app("Ben", true).await);
+    a.until(|s| s.ai).await;
+    a.client.set_ai(false).await.unwrap();
+    a.until(|s| !s.ai).await;
+    assert!(b.client.state().ai, "only for oneself");
+    let ai = a.client.ai_state().await.unwrap();
+    assert!(ai.there && !ai.on && !ai.problem.is_empty() && ai.models.is_empty(), "{ai:?}");
+    assert!(a.client.admin(groschen_link::proto::Admin::SetModel { model: "x".into() }).await.is_err());
+    b.client.admin(groschen_link::proto::Admin::SetModel { model: "gross".into() }).await.unwrap();
+    assert_eq!(b.client.ai_state().await.unwrap().model, "gross");
+    a.client.add(vec![picture(1, 2_000)], "", vec![]).unwrap();
+    until(async || seen.0.lock().unwrap().len() == 1).await;
+    b.client.add(vec![picture(2, 2_000)], "", vec![]).unwrap();
+    until(async || seen.0.lock().unwrap().len() == 2).await;
+    assert_eq!(*seen.0.lock().unwrap(), [(true, "gross".to_string()), (false, "gross".to_string())]);
+}
+
+/// Notes with what it was asked to read.
+#[derive(Default)]
+struct Asked(std::sync::Mutex<Vec<(bool, String)>>);
+
+impl Reader for Asked {
+    fn read<'a>(&'a self, _: &'a Receipt, _: &'a dyn Files, context: &'a Context) -> Answer<'a> {
+        self.0.lock().unwrap().push((context.without_ai, context.model.clone()));
+        Box::pin(async { Ok(Found::default()) })
+    }
+}

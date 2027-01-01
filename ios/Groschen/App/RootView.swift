@@ -3,22 +3,36 @@ import SwiftUI
 
 enum Route: Hashable {
     case receipt(String)
-    case trips
     case trip(String)
-    case licences
+    /// What was spent on a category in the month of this day.
+    case spent(month: String, category: String)
+    case devices, ai, storage, categories, licences
 }
 
-/// Which of the three pages is open, and what lies on top of each.
+/// Which of the five pages is open, and what lies on top of each.
 @Observable
 final class Navigator {
-    enum Page { case receipts, entry, settings }
+    enum Page { case receipts, calendar, entry, trips, settings }
 
-    var page = Page.entry
+    var page: Page
     var paths: [Page: [Route]] = [:]
     /// On top of the page that is open.
     var path: [Route] {
         get { paths[page] ?? [] }
         set { paths[page] = newValue }
+    }
+
+    init(first: Page) { page = first }
+
+    /// On top of the page it belongs to.
+    func open(_ route: Route) {
+        page = switch route {
+        case .receipt: .receipts
+        case .trip: .trips
+        case .spent: .calendar
+        default: .settings
+        }
+        path = [route]
     }
 
     /// The receipts, and on top of them this.
@@ -30,13 +44,20 @@ final class Navigator {
 
 struct RootView: View {
     @Environment(Store.self) private var store
-    @State private var navigator = Navigator()
+    @State private var navigator: Navigator
     @State private var capture = Capture()
+
+    init(first: Navigator.Page) { _navigator = State(initialValue: Navigator(first: first)) }
 
     var body: some View {
         TabView(selection: $navigator.page) {
             Tab(value: .receipts) { stack(.receipts) { OverviewScreen() } } label: { Glyph.receipt.image.accessibilityLabel("Belege") }
+            Tab(value: .calendar) { stack(.calendar) { CalendarScreen() } } label: { Glyph.calendar.image.accessibilityLabel("Kalender") }
+            // what one comes for is always in the middle
             Tab(value: .entry) { stack(.entry) { EntryPage(job: .new).tint(.onAction) } } label: { Glyph.plus.image.accessibilityLabel("Eintragen") }
+            Tab(value: .trips) { stack(.trips) { TripsScreen() } } label: { Glyph.suitcase.image.accessibilityLabel("Reisen") }
+                // how many of them an admin has a question about
+                .badge(store.trips.count { $0.status == .question })
             Tab(value: .settings) { stack(.settings) { SettingsScreen() } } label: { Glyph.gear.image.accessibilityLabel("Einstellungen") }
         }
         // the one colour is for what is to be done, not for the bars
@@ -53,7 +74,7 @@ struct RootView: View {
             capture.start(wanted == .scan ? .photo : .dictation)
         }
         .onAppear {
-            Questions.shared.open = { [navigator] in navigator.show([$0]) }
+            Questions.shared.open = { [navigator] in navigator.open($0) }
             capture.dictation.transcribe = { [core = store.core] in try await core.transcribe(wav: $0) }
             openForScreenshot()
         }
@@ -66,8 +87,12 @@ struct RootView: View {
                     Group {
                         switch route {
                         case .receipt(let id): ReceiptScreen(id: id).id(id)
-                        case .trips: TripsScreen()
                         case .trip(let id): TripScreen(id: id)
+                        case .spent(let month, let category): SpentScreen(month: month, category: category)
+                        case .devices: DevicesScreen()
+                        case .ai: AIScreen()
+                        case .storage: StorageScreen()
+                        case .categories: CategoriesScreen()
                         case .licences: LicencesScreen()
                         }
                     }
@@ -87,10 +112,15 @@ struct RootView: View {
         }
         switch UserDefaults.standard.string(forKey: "page") {
         case "receipts": navigator.page = .receipts
-        case "trips": navigator.path = [.trips]
-        case "trip": navigator.path = [.trips, .trip(store.trips[0].id)]
+        case "calendar": navigator.page = .calendar
+        case "trips": navigator.page = .trips
+        case "trip": navigator.open(.trip(store.trips[0].id))
         case "settings": navigator.page = .settings
-        case "licences": (navigator.page, navigator.paths) = (.settings, [.settings: [.licences]])
+        case "devices": navigator.open(.devices)
+        case "ai": navigator.open(.ai)
+        case "storage": navigator.open(.storage)
+        case "categories": navigator.open(.categories)
+        case "licences": navigator.open(.licences)
         default: break
         }
         guard let wanted = UserDefaults.standard.string(forKey: "open"), navigator.path.isEmpty else { return }

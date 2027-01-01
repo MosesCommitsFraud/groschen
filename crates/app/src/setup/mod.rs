@@ -27,26 +27,16 @@ const GUTTER: f32 = 32.;
 /// A coin of the finished row across, which is 42 of the icon's 100 units.
 const COIN: f32 = 105.;
 
-/// Colours and shapes of this window. The rest is the app's own theme.
+/// Colours and shapes of this window alone. Buttons and the rest are the app's own.
 mod look {
-    use super::*;
-
-    /// The one strong colour: the ground the coins lie on, the same in light and dark, and the main button.
+    /// The ground the coins lie on, the same in light and dark, and the ground of the icon.
     pub const MINT: u32 = 0x35d98f;
-    const MINT_HOVER: u32 = 0x2ecb84;
-    /// White cannot be read on mint.
+    /// The coins of the icon, and the window's buttons. White cannot be read on mint.
     pub const ON_MINT: u32 = 0x101213;
     pub const COIN: u32 = 0xdff8e8;
     /// Some of the coins, so that a heap is not one single area.
     pub const COIN_BEHIND: u32 = 0x75e2a8;
     pub const BUTTON: f32 = 40.;
-    pub const ROUND: f32 = 10.;
-    pub const ROUND_AREA: f32 = 16.;
-
-    pub fn tokens(t: Tokens) -> Tokens {
-        let (mint, on_mint) = (rgb(MINT).into(), rgb(ON_MINT).into());
-        Tokens { accent: mint, on_accent: on_mint, primary: mint, primary_hover: rgb(MINT_HOVER).into(), primary_line: mint, on_primary: on_mint, ..t }
-    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -90,7 +80,7 @@ pub fn run(args: Args) {
     gpui_kit::application().with_assets(crate::assets::Assets).run(move |cx| {
         gpui_kit::init(cx);
         theme::load_fonts(cx);
-        theme::install(look::tokens(Tokens::of(choice, cx.window_appearance())), cx);
+        theme::install(Tokens::of(choice, cx.window_appearance()), cx);
         open(args, cx);
     });
 }
@@ -420,7 +410,7 @@ impl Setup {
     }
 
     fn coins(&self, unit: f32) -> impl IntoElement {
-        let (ground, coin, behind): (Hsla, Hsla, Hsla) = (rgb(look::MINT).into(), rgb(look::COIN).into(), rgb(look::COIN_BEHIND).into());
+        let (ground, ink, coin, behind): (Hsla, Hsla, Hsla, Hsla) = (rgb(look::MINT).into(), rgb(look::ON_MINT).into(), rgb(look::COIN).into(), rgb(look::COIN_BEHIND).into());
         let color = move |d: &Disc| if d.tone == Tone::Front { coin } else { behind };
         let (heap, row): (Vec<Disc>, _) = (self.coins.heap().collect(), self.coins.row(unit));
         canvas(
@@ -431,7 +421,7 @@ impl Setup {
                     if let Some((x, r)) = p.cut {
                         paint(&Disc { x, r, open: 1., ..p.coin }, ground, bounds.origin, window);
                     }
-                    paint(&p.coin, color(&p.coin), bounds.origin, window);
+                    paint(&p.coin, color(&p.coin).blend(alpha(ink, p.dark)), bounds.origin, window);
                 }
             },
         )
@@ -476,8 +466,8 @@ impl Setup {
             // what is there stays where it is, and does not look as if it could be moved
             folder.h(px(20.)).child(path.text_color(t.muted))
         } else {
-            folder.h(px(look::BUTTON)).pl(px(12.)).pr(px(4.)).rounded(px(look::ROUND)).bg(t.hover).child(path).child(
-                button("change", Kind::Quiet, cx).h(px(32.)).rounded(px(look::ROUND - 3.)).track_focus(&self.change).focus_visible(|s| s.border_color(t.ink)).child("Ändern").on_click(cx.listener(|this, _, window, cx| this.pick_dir(window, cx))),
+            folder.h(px(look::BUTTON)).pl(px(12.)).pr(px(4.)).rounded(px(theme::RADIUS)).bg(t.hover).child(path).child(
+                button("change", Kind::Quiet, cx).h(px(32.)).rounded(px(theme::RADIUS - 2.)).track_focus(&self.change).focus_visible(|s| s.border_color(t.ink)).child("Ändern").on_click(cx.listener(|this, _, window, cx| this.pick_dir(window, cx))),
             )
         };
         let tick = div()
@@ -493,7 +483,6 @@ impl Setup {
             .border_color(transparent_black())
             .cursor_pointer()
             .tab_index(0)
-            // mint is too pale on white to show where the keyboard is
             .focus_visible(|s| s.border_color(t.ink))
             .child(checkbox(self.desktop, cx))
             .child("Verknüpfung auf dem Desktop")
@@ -518,7 +507,7 @@ impl Render for Setup {
         let head = div()
             .child(div().figure().child(words.title))
             .when(!words.line.is_empty(), |d| d.child(div().mt(px(2.)).when(!asked, |d| d.text_color(t.muted)).child(words.line)))
-            .when(asked, |d| d.mx(px(-16.)).px(px(16.)).py(px(12.)).rounded(px(look::ROUND_AREA)).bg(t.primary).text_color(t.on_primary));
+            .when(asked, |d| d.mx(px(-16.)).px(px(15.)).py(px(11.)).rounded(px(theme::PANEL)).border_1().border_color(t.warn_line).bg(t.warn_soft).text_color(t.warn));
         div()
             .id("setup")
             .track_focus(&self.focus)
@@ -560,9 +549,9 @@ impl Render for Setup {
                             .items_center()
                             .gap(px(8.))
                             .child(div().flex_1().small().digits().text_color(t.faint).child(self.args.version.clone()))
-                            .when(over, |d| d.child(button("close", Kind::Plain, cx).h(px(look::BUTTON)).rounded(px(look::ROUND)).px(px(18.)).track_focus(&self.close).focus_visible(|s| s.border_color(t.ink)).child("Schließen").on_click(|_, _, cx| cx.quit())))
+                            .when(over, |d| d.child(button("close", Kind::Plain, cx).h(px(look::BUTTON)).px(px(18.)).track_focus(&self.close).focus_visible(|s| s.border_color(t.ink)).child("Schließen").on_click(|_, _, cx| cx.quit())))
                             .when(!busy, |d| {
-                                d.child(button("main", Kind::Primary, cx).h(px(look::BUTTON)).rounded(px(look::ROUND)).px(px(22.)).child(words.main).on_click(cx.listener(|this, e, window, cx| {
+                                d.child(button("main", Kind::Primary, cx).h(px(look::BUTTON)).px(px(22.)).child(words.main).on_click(cx.listener(|this, e, window, cx| {
                                     if !by_enter(e) {
                                         this.go(window, cx);
                                     }
