@@ -91,7 +91,7 @@ impl Desk {
             this.apply_theme(w, cx);
         }), cx);
         let connection = section()
-            .child(labelled("Firma", text(self.state.company.clone()), cx))
+            .when(!self.state.company.is_empty(), |d| d.child(labelled("Firma", text(self.state.company.clone()), cx)))
             .child(labelled("Name", text(self.state.me.name.clone()), cx))
             .child(labelled("Server", text(if self.state.online { "Verbunden" } else { "Nicht erreichbar" }.into()), cx))
             .child(labelled("Darstellung", div().flex().child(themes), cx))

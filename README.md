@@ -4,9 +4,11 @@
 
 Spesen per Foto. Beleg aufnehmen oder Datei teilen, die eigene KI liest ihn aus, die Buchhaltung sieht alles auf einen Blick.
 
-> **In Entwicklung.** Es gibt noch nichts zu installieren. Was entsteht und in welcher Reihenfolge, steht im [Plan](docs/PLAN.md).
+![Groschen unter Windows: Liste, Belegbild und Felder nebeneinander](docs/bilder/windows.png)
 
-## Was es wird
+> **Vorabversion.** Mit erfundenen Belegen getestet, im Alltag noch nicht. Installation und erste Schritte stehen in der [Kurzanleitung](docs/ANLEITUNG.md), der Stand im [Plan](docs/PLAN.md).
+
+## Was es kann
 
 - **iPhone:** Übersicht der eigenen Spesen. Neue Belege per Foto, Datei, Diktat oder über „Teilen“ aus Mail und anderen Apps.
 - **Windows und Mac:** PDFs und Bilder hineinziehen, bearbeiten, zusammenrechnen. Windows hat Vorrang.

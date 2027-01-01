@@ -92,12 +92,31 @@ fn certificates(pem: &str) -> Option<Vec<reqwest::Certificate>> {
     certs.collect::<Option<Vec<_>>>().filter(|c| !c.is_empty())
 }
 
-fn cause(e: &reqwest::Error) -> String {
+/// Why a request did not get through, in words for a person. What is not known stays as it is.
+pub fn cause(e: &reqwest::Error) -> String {
+    if e.is_timeout() {
+        return "keine Antwort".into();
+    }
     let mut e: &dyn std::error::Error = e;
     while let Some(s) = e.source() {
         e = s;
     }
-    e.to_string()
+    in_words(e.to_string(), e.downcast_ref::<std::io::Error>().map(std::io::Error::kind))
+}
+
+fn in_words(text: String, kind: Option<std::io::ErrorKind>) -> String {
+    use std::io::ErrorKind::*;
+    let low = text.to_lowercase();
+    let has = |words: &[&str]| words.iter().any(|w| low.contains(w));
+    match kind {
+        Some(ConnectionRefused) => "dort antwortet nichts",
+        Some(TimedOut) => "keine Antwort",
+        Some(HostUnreachable | NetworkUnreachable | NetworkDown) => "kein Weg dorthin",
+        _ if has(&["lookup", "dns", "name or service not known", "no such host"]) => "die Adresse ist unbekannt",
+        _ if has(&["certificate", "unknownissuer"]) => "das Zertifikat wird nicht anerkannt",
+        _ => return text,
+    }
+    .into()
 }
 
 /// Unencrypted requests stay in one's own network: what an address says is not enough, where it leads counts.
@@ -111,7 +130,7 @@ pub async fn http_client(base: &str, ca_cert: &str, timeout: Duration) -> Result
     if !is_safe_address(base) {
         let url = reqwest::Url::parse(base).map_err(|e| e.to_string())?;
         let host = url.host_str().unwrap_or_default().trim_matches(['[', ']']).to_string();
-        let addrs: Vec<_> = tokio::net::lookup_host((host.as_str(), url.port_or_known_default().unwrap_or(80))).await.map_err(|e| format!("{base} ist nicht erreichbar ({e})."))?.collect();
+        let addrs: Vec<_> = tokio::net::lookup_host((host.as_str(), url.port_or_known_default().unwrap_or(80))).await.map_err(|_| format!("{base} ist nicht erreichbar (die Adresse ist unbekannt)."))?.collect();
         if url.scheme() != "http" || !addrs.iter().all(|a| is_own_network(a.ip())) {
             return Err(format!("{base} liegt außerhalb deines Netzes und wäre unverschlüsselt. Bitte eine Adresse mit https:// eintragen."));
         }
@@ -349,5 +368,21 @@ mod tests {
         for bad in ["http://api.example.com/v1", "http://8.8.8.8/v1", "http://192.168.1.5.example.com/v1", "ftp://x", "", "http://box.local@evil.example/v1", "http://100.200.1.1/v1"] {
             assert!(!is_safe_address(bad), "{bad}");
         }
+    }
+}
+
+#[cfg(test)]
+mod causes {
+    use super::*;
+
+    #[tokio::test]
+    async fn are_told_in_german() {
+        let why = async |url: &str| cause(&http_client("https://x.invalid", "", Duration::from_secs(5)).await.unwrap_or_else(|_| reqwest::Client::new()).get(url).send().await.unwrap_err());
+        // a port that was free a moment ago
+        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        assert_eq!(why(&format!("http://127.0.0.1:{port}/")).await, "dort antwortet nichts");
+        assert_eq!(why("http://gibt-es-nicht.invalid/").await, "die Adresse ist unbekannt");
+        assert_eq!(in_words("invalid peer certificate: UnknownIssuer".into(), None), "das Zertifikat wird nicht anerkannt");
+        assert_eq!(in_words("something else".into(), None), "something else");
     }
 }
