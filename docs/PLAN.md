@@ -91,7 +91,7 @@ Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte ver
 - Beträge mit Tabellenziffern, rechtsbündig.
 - Änderbare Werte sehen antippbar aus. Knöpfe stehen in einer Flucht.
 - **Schrift:** Familjen Grotesk (OFL), liegt in `crates/app/assets/fonts/`.
-- **Farbe:** Minze `#35D98F` ist die Farbe der App. Sie steht nur für die eine wichtige Aktion, die Auswahl und Erledigtes, Bernstein für alles, was auf jemanden wartet. Alles andere ist neutral.
+- **Farbe:** Minze `#35D98F` ist die Farbe der App. Am Desktop steht sie nur für die eine wichtige Aktion, die Auswahl und Erledigtes, Bernstein für alles, was auf jemanden wartet, alles andere ist neutral. Am iPhone ist auch „Du bist dran“ Minze.
 - Desktop: ruhiges Arbeitsfenster. Leiste und Kopf liegen auf dem Fenstergrund, der Inhalt in einer Fläche mit feinem Rand. Tabellenzeilen mit Haarlinien und dem Zeichen der Kategorie davor, der Stand als kleine Marke in Großbuchstaben. Felder stehen als Zeilen in Karten (Name links, Wert rechts), ein leerer Wert heißt „Leer“, was fehlt oder unsicher ist, hat eine bernsteinfarbene Zeile. Die Hauptaktion steht rechts.
 - Bewegung nur, wo sie etwas erklärt: Das Blatt gleitet herein, die Auswahl in der Leiste wandert mit. Wer im System weniger Bewegung eingestellt hat, sieht keine.
 - iPhone: Glas nur für Bedienelemente, Überschriften ohne Blase, Filter ohne Symbole, kein Logo über der Liste.
