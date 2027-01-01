@@ -36,10 +36,23 @@ pub fn recognise(picture: &[u8]) -> Option<Vec<Word>> {
     aside(move || words(&data).ok())
 }
 
-fn words(data: &[u8]) -> Result<Vec<Word>> {
+/// German, or any other installed language with Latin letters: that still reads the numbers.
+fn engine() -> Result<OcrEngine> {
     let german = Language::CreateLanguage(&HSTRING::from("de")).and_then(|l| OcrEngine::TryCreateFromLanguage(&l));
-    // whatever the computer speaks still reads the numbers
-    let engine = german.or_else(|_| OcrEngine::TryCreateFromUserProfileLanguages())?;
+    german.or_else(|e| {
+        let latin = OcrEngine::AvailableRecognizerLanguages()?.into_iter().filter(|l| l.Script().is_ok_and(|s| s == "Latn"));
+        latin.map(|l| OcrEngine::TryCreateFromLanguage(&l)).find(|r| r.is_ok()).unwrap_or(Err(e))
+    })
+}
+
+/// The language text is read in; none if Windows has no recognition installed.
+#[cfg(test)]
+pub fn language() -> Option<String> {
+    aside(|| engine().and_then(|e| e.RecognizerLanguage()?.LanguageTag()).ok().map(|t| t.to_string_lossy()))
+}
+
+fn words(data: &[u8]) -> Result<Vec<Word>> {
+    let engine = engine()?;
     let d = open(data)?;
     let (w, h, most) = (d.PixelWidth()?, d.PixelHeight()?, OcrEngine::MaxImageDimension()?);
     let t = BitmapTransform::new()?;

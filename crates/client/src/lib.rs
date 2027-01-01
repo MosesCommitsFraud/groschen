@@ -376,6 +376,14 @@ impl Client {
         Ticket::parse(text).map(|t| CodeInfo { company: t.company })
     }
 
+    /// How many receipts and trips have changes that were never sent and that joining with this code would delete:
+    /// it is from another server.
+    pub fn lost_with(&self, code: &str) -> usize {
+        let Some(t) = Ticket::parse(code) else { return 0 };
+        let i = lock(&self.inner);
+        if i.server.as_ref().is_none_or(|s| s.id == t.server.id) { 0 } else { shown(&i).unsent.len() }
+    }
+
     /// Connects with the server of a code. `name`: the person's, only for the company's code.
     ///
     /// A device that an admin has removed keeps what it has not sent, and sends it when it joins the same server

@@ -118,8 +118,7 @@ impl Desk {
             div().flex().items_center().gap(px(8.)).child(div().text_color(t.muted).child(format!("Groschen {}", env!("CARGO_PKG_VERSION")))).child(self.render_update(cx)).child(div().flex_1()).child(button("disconnect", Kind::Plain, cx).child("Gerät trennen").on_click(cx.listener(move |this, _, w, cx| {
                 let text = match unsent {
                     0 => "Die Belege bleiben auf dem Server und werden nur hier gelöscht.".to_string(),
-                    1 => "Eine Änderung ist noch nicht übertragen und geht verloren.".into(),
-                    n => format!("Änderungen an {n} Belegen oder Reisen sind noch nicht übertragen und gehen verloren."),
+                    n => crate::connect::lost(n),
                 };
                 this.confirm("Dieses Gerät trennen?", text, "Trennen", |this, w, cx| this.leave(w, cx), w, cx)
             }))),
