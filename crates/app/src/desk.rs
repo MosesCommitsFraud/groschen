@@ -300,6 +300,12 @@ impl Desk {
         f32::from(window.viewport_size().width) - self.side(window)
     }
 
+    /// Where the button that closes what is open goes: on the right, or on the left where the buttons of the window
+    /// lie on the same bar, so that the two crosses do not stand side by side.
+    pub fn ends<T>(&self, close: T) -> (Option<T>, Option<T>) {
+        if self.cap > 0. { (Some(close), None) } else { (None, Some(close)) }
+    }
+
     pub fn room(&self, window: &Window) -> Room {
         room(self.width(window))
     }
@@ -759,7 +765,7 @@ impl Desk {
             )
             .child(div().flex().flex_col().gap(px(1.)).px(px(12.)).children(pages))
             .when(everybody, |d| d.child(div().px(px(12.)).pt(px(16.)).child(segments("everybody", &["Meine", "Alle"], self.state.all as usize, move |i, w, cx| me.update(cx, |this, cx| this.switch_all(i == 1, w, cx)), cx).w_full())))
-            .child(div().flex_1().min_h_0().drag())
+            .child(div().flex_1().min_h_0())
             .child(div().flex().flex_col().gap(px(1.)).px(px(12.)).pb(px(12.)).children(self.notices(false, cx)).child(item(9, Page::Settings, self, cx)))
     }
 

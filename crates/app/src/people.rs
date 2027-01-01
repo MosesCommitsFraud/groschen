@@ -260,17 +260,20 @@ impl Desk {
         let t = cx.look().clone();
         let (id, now, name) = (p.person.id.clone(), self.now(), p.person.name.clone());
         let waits = p.person.access == Access::Waiting;
+        let (first, last) = self.ends(icon_button("person-close", "x", "Schließen (Esc)", cx).on_click(cx.listener(|this, _, w, cx| this.show_person(None, w, cx))));
         let bar = div()
             .flex()
             .h(px(BAR))
             .flex_shrink_0()
             .items_center()
+            .gap(px(8.))
             .pl(px(EDGE))
             .pr(px(EDGE - 7. + self.cap))
             .border_b_1()
             .border_color(t.line)
+            .children(first.filter(|_| one).map(|b| b.ml(px(-7.))))
             .child(div().flex_1().min_w_0().h_full().flex().items_center().drag().child(div().min_w_0().truncate().strong().child(name.clone())))
-            .when(one, |d| d.child(icon_button("person-close", "x", "Schließen (Esc)", cx).on_click(cx.listener(|this, _, w, cx| this.show_person(None, w, cx)))));
+            .children(last.filter(|_| one));
         let devices = div()
             .flex()
             .flex_col()

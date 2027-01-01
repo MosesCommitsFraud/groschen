@@ -593,22 +593,23 @@ impl Desk {
         let t = cx.look().clone();
         let (color, text) = self.standing(r, cx);
         let unsent = self.state.unsent.contains(&r.id);
+        let (first, last) = self.ends(icon_button("close", "x", "Schließen (Esc)", cx).on_click(cx.listener(|this, _, w, cx| this.open(None, w, cx))));
         div()
             .flex()
             .h(px(BAR))
             .flex_shrink_0()
             .pl(px(EDGE))
-            .pr(px(EDGE - 7.))
             .gap(px(8.))
             .items_center()
             .border_b_1()
             .border_color(t.line)
             .pr(px(EDGE - 7. + self.cap))
+            .children(first.map(|b| b.ml(px(-7.))))
             .child(dot(color))
             .child(div().flex_1().min_w_0().h_full().flex().items_center().drag().child(div().min_w_0().truncate().strong().child(text)))
             .when(unsent, |d| d.child(div().id("unsent").text_color(t.muted).child(icon("cloud-arrow-up")).tip("Noch nicht übertragen")))
             .child(icon_button("more", "dots-three", "Mehr", cx).relative().child(self.anchor("more")).on_click(cx.listener(|this, _, w, cx| this.open_more(w, cx))))
-            .child(icon_button("close", "x", "Schließen (Esc)", cx).on_click(cx.listener(|this, _, w, cx| this.open(None, w, cx))))
+            .children(last)
     }
 
     pub fn render_fields(&self, r: &Receipt, window: &Window, cx: &mut Context<Self>) -> Div {

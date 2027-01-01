@@ -482,6 +482,7 @@ impl Desk {
             Status::Refunded => (t.accent, "Erstattet"),
             _ => (t.faint, "Offen"),
         };
+        let (first, last) = self.ends(icon_button("trip-close", "x", "Schließen (Esc)", cx).on_click(cx.listener(|this, _, w, cx| this.show_trip(None, w, cx))));
         let bar = div()
             .flex()
             .h(px(BAR))
@@ -492,10 +493,11 @@ impl Desk {
             .pr(px(EDGE - 7. + self.cap))
             .border_b_1()
             .border_color(t.line)
+            .children(first.map(|b| b.ml(px(-7.))))
             .child(dot(color))
             .child(div().flex_1().h_full().flex().items_center().drag().strong().child(standing))
             .child(icon_button("trip-more", "dots-three", "Mehr", cx).relative().child(self.anchor("trip-more")).on_click(cx.listener(|this, _, w, cx| this.open_trip_more(w, cx))))
-            .child(icon_button("trip-close", "x", "Schließen (Esc)", cx).on_click(cx.listener(|this, _, w, cx| this.show_trip(None, w, cx))));
+            .children(last);
         let group = || div().flex().flex_col().gap(px(2.)).px(px(EDGE)).py(px(12.));
         let wrong = |fields: &[Typed]| self.trips.wrong.filter(|w| fields.contains(&w.0)).map(|w| div().pt(px(3.)).pl(px(8.)).small().text_color(t.danger).child(w.1));
         let when = |day: Typed, time: Typed, label: &'static str, this: &Self, cx: &mut Context<Self>| {
