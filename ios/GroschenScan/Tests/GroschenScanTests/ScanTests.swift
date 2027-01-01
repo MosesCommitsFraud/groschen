@@ -57,6 +57,7 @@ func look(_ image: CGImage?, _ name: String) {
         let (top, bottom) = (Gray(width: g.width, height: g.height / 2, px: Array(g.px[..<half])), Gray(width: g.width, height: g.height / 2, px: Array(g.px[half...])))
         #expect(abs(top.level(0.7) - bottom.level(0.7)) < 0.05 && top.level(0.7) > 0.88)
 
+        guard Reading.isPossible else { return }
         let read = await TextReader.read(page)
         for value in [expected.total] + expected.more {
             #expect(read.text.contains(value), "\(value) is missing in:\n\(read.text)")
@@ -64,7 +65,7 @@ func look(_ image: CGImage?, _ name: String) {
         #expect(read.codes.count == (["restaurant", "baeckerei"].contains(name) ? 1 : 0))
     }
 
-    @Test func amountsStayInTheirLine() async throws {
+    @Test(.enabled(if: Reading.isPossible)) func amountsStayInTheirLine() async throws {
         let read = await TextReader.read(try paper("tankstelle"))
         #expect(read.text.split(separator: "\n").contains { $0.hasPrefix("GESAMT EUR") && $0.hasSuffix("76,76") }, "\(read.text)")
     }

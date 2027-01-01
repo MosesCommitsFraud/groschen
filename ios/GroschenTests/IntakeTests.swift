@@ -69,7 +69,7 @@ private let samples = URL(filePath: #filePath).appending(path: "../../../crates/
         store.inbox.remove(place)
     }
 
-    @Test func amountsAreReadOnTheDevice() async throws {
+    @Test(.enabled(if: Reading.isPossible)) func amountsAreReadOnTheDevice() async throws {
         try sample("tankstelle").write(to: folder.appending(path: "a.jpg"))
         let file = try await Intake.prepare(.init(name: "a.jpg", path: "a.jpg"), in: folder)
         #expect(file.text.contains("76,76") && file.text.contains("12,26"), "\(file.text)")

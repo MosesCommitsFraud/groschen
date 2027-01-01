@@ -48,14 +48,15 @@ func part(_ long: CGImage, from top: Int, height: Int, hand: CGFloat) async thro
         let whole = try #require(Stitcher.join(parts))
         let page = try #require(PageMaker.render(whole))
         look(page, "long")
+        let (want, have) = (Double(long.height) / Double(long.width), Double(page.height) / Double(page.width))
+        #expect(abs(have / want - 1) < 0.1, "\(have) instead of \(want)")
+        guard Reading.isPossible else { return }
         let text = await TextReader.read(page).text
         // every line once, none cut and none twice
         for line in ["43,45", "Textmarker 4er", "Brezel 1,10", "Kaffee groß", "9,20", "TOTAL CHF", "24.50", "Scheibenreiniger", "76,76", "64,50", "Beleg 20931", "Umtausch nur mit Beleg"] {
             let n = text.components(separatedBy: line).count - 1
             #expect(n == (["43,45"].contains(line) ? 2 : 1), "\(line) is there \(n) times in:\n\(text)")
         }
-        let (want, have) = (Double(long.height) / Double(long.width), Double(page.height) / Double(page.width))
-        #expect(abs(have / want - 1) < 0.1, "\(have) instead of \(want)")
     }
 
     @Test func whatDoesNotBelongTogetherStaysApart() async throws {
