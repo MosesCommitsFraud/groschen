@@ -40,6 +40,8 @@ final class Questions: NSObject, UNUserNotificationCenterDelegate {
 
     /// Asked for when it makes sense: as soon as the first receipt is on its way to somebody who may have a question.
     func askOnce() {
+        // not over another app; the next receipt asks again
+        guard UIApplication.shared.applicationState == .active else { return }
         Task { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) }
     }
 
