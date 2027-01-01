@@ -359,7 +359,7 @@ pub fn apply_trip(action: &Action, old: Option<&Trip>, actor: Actor, at: i64, pr
                         log.push(LogLine::new(what, a, b));
                     }
                 }
-                if (&o.days, &o.rate) != (&t.days, &t.rate) {
+                if (&o.days, &o.rate, o.no_night) != (&t.days, &t.rate, t.no_night) {
                     log.push(LogLine::new("Verpflegung", "", "geändert"));
                 }
             }

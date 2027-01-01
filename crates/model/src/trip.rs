@@ -17,6 +17,8 @@ pub struct Trip {
     /// Left home or the office, and came back. Local time.
     pub start: NaiveDateTime,
     pub end: NaiveDateTime,
+    /// Back the next day without having slept anywhere, such as after an evening event.
+    pub no_night: bool,
     pub project: String,
     pub cost_center: String,
     /// Only days that differ from the ordinary, by date.
@@ -48,7 +50,7 @@ pub struct Day {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Rate {
-    /// "", "FR", "FR-PARIS": stays the same over the years.
+    /// "", "FR", "FR-PARIS": stays the same over the years. See [`crate::rates`].
     pub place: String,
     /// "Deutschland", "Frankreich – Paris"
     pub name: String,
