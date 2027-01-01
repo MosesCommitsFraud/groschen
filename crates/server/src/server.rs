@@ -1,5 +1,6 @@
 //! Answers the devices. Log lines carry time, device, request and duration, never contents.
 
+use crate::backup;
 use crate::config::Config;
 use crate::reading::{self, Reader};
 use crate::store::{Marks, Refused, Store};
@@ -137,6 +138,10 @@ pub async fn start(config: Config, store: Arc<Store>, reader: Arc<dyn Reader>) -
         }
     }));
     tokio::spawn(endpoint.closed().run_until(reading::run(Arc::downgrade(&server), reader)));
+    if server.config.exchange_rates {
+        tokio::spawn(endpoint.closed().run_until(reading::exchange(Arc::downgrade(&server))));
+    }
+    tokio::spawn(endpoint.closed().run_until(backup::nightly(Arc::downgrade(&server))));
     let s = Arc::downgrade(&server);
     tokio::spawn(endpoint.closed().run_until(async move {
         loop {

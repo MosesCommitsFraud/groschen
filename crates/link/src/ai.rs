@@ -100,6 +100,27 @@ fn cause(e: &reqwest::Error) -> String {
     e.to_string()
 }
 
+/// Unencrypted requests stay in one's own network: what an address says is not enough, where it leads counts.
+pub async fn http_client(base: &str, ca_cert: &str, timeout: Duration) -> Result<reqwest::Client, String> {
+    crate::net::init_tls();
+    let mut b = reqwest::Client::builder().timeout(timeout).connect_timeout(Duration::from_secs(15)).redirect(reqwest::redirect::Policy::none());
+    if !ca_cert.trim().is_empty() {
+        let own = certificates(ca_cert).ok_or_else(|| "Das eigene Zertifikat ist nicht lesbar. Es muss mit -----BEGIN CERTIFICATE----- beginnen.".to_string())?;
+        b = b.tls_certs_merge(own);
+    }
+    if !is_safe_address(base) {
+        let url = reqwest::Url::parse(base).map_err(|e| e.to_string())?;
+        let host = url.host_str().unwrap_or_default().trim_matches(['[', ']']).to_string();
+        let addrs: Vec<_> = tokio::net::lookup_host((host.as_str(), url.port_or_known_default().unwrap_or(80))).await.map_err(|e| format!("{base} ist nicht erreichbar ({e})."))?.collect();
+        if url.scheme() != "http" || !addrs.iter().all(|a| is_own_network(a.ip())) {
+            return Err(format!("{base} liegt außerhalb deines Netzes und wäre unverschlüsselt. Bitte eine Adresse mit https:// eintragen."));
+        }
+        // exactly the ones just looked at
+        b = b.resolve_to_addrs(&host, &addrs);
+    }
+    b.build().map_err(|e| cause(&e))
+}
+
 impl AiServer {
     fn base(&self) -> Result<String, String> {
         let base = llm::normalize_base_url(&self.base_url);
@@ -111,25 +132,8 @@ impl AiServer {
         self.base().is_ok_and(|b| b.starts_with("http://"))
     }
 
-    /// Unencrypted requests stay in one's own network: what an address says is not enough, where it leads counts.
     async fn client(&self, base: &str, timeout: Duration) -> Result<reqwest::Client, String> {
-        crate::net::init_tls();
-        let mut b = reqwest::Client::builder().timeout(timeout).connect_timeout(Duration::from_secs(15)).redirect(reqwest::redirect::Policy::none());
-        if !self.ca_cert.trim().is_empty() {
-            let own = certificates(&self.ca_cert).ok_or_else(|| "Das eigene Zertifikat ist nicht lesbar. Es muss mit -----BEGIN CERTIFICATE----- beginnen.".to_string())?;
-            b = b.tls_certs_merge(own);
-        }
-        if !is_safe_address(base) {
-            let url = reqwest::Url::parse(base).map_err(|e| e.to_string())?;
-            let host = url.host_str().unwrap_or_default().trim_matches(['[', ']']).to_string();
-            let addrs: Vec<_> = tokio::net::lookup_host((host.as_str(), url.port_or_known_default().unwrap_or(80))).await.map_err(|e| format!("{base} ist nicht erreichbar ({e})."))?.collect();
-            if url.scheme() != "http" || !addrs.iter().all(|a| is_own_network(a.ip())) {
-                return Err(format!("{base} liegt außerhalb deines Netzes und wäre unverschlüsselt. Bitte eine Adresse mit https:// eintragen."));
-            }
-            // exactly the ones just looked at
-            b = b.resolve_to_addrs(&host, &addrs);
-        }
-        b.build().map_err(|e| cause(&e))
+        http_client(base, &self.ca_cert, timeout).await
     }
 
     async fn send(&self, req: reqwest::RequestBuilder, base: &str) -> Result<(u16, String), String> {

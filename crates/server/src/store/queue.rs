@@ -3,30 +3,18 @@
 use super::{AI, Result, Store, lists, local_date, note, receipts};
 use chrono::NaiveDate;
 use groschen_model::rules::{self, Found};
-use groschen_model::{FileRef, Lists, Reading, Receipt, Status, Trip};
+use groschen_model::{FileRef, Reading, Receipt, Status};
+use groschen_reading::Context;
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use std::collections::BTreeSet;
 
 /// How long to wait after a failure: doubling, in seconds.
 const FIRST: i64 = 30;
 const LONGEST: i64 = 1_800;
+/// Where the exchange rates are kept.
+pub const EXCHANGE: &str = "exchange";
 /// How many earlier receipts of the same person are looked at for habits and duplicates.
 const EARLIER: usize = 400;
-
-/// What is known besides the receipt itself. Everything in it is the person's own, except `elsewhere`.
-#[derive(Debug, Clone, Default)]
-pub struct Context {
-    pub today: NaiveDate,
-    pub name: String,
-    pub lists: Lists,
-    pub trips: Vec<Trip>,
-    /// Customers and projects that were entered before, the latest first.
-    pub projects: Vec<String>,
-    /// Newest first.
-    pub earlier: Vec<Receipt>,
-    /// Files of this receipt that are also on the receipt of somebody else. Not whose.
-    pub elsewhere: Vec<String>,
-}
 
 /// A receipt to read, as it was when the reading began.
 #[derive(Debug, Clone)]
@@ -71,21 +59,17 @@ fn context(c: &Connection, r: &Receipt, today: NaiveDate) -> Result<Context> {
     for v in q.query_map([&r.person], |r| r.get::<_, String>(0))? {
         trips.push(serde_json::from_str(&v?)?);
     }
-    let mut seen = BTreeSet::new();
-    let projects = earlier.iter().map(|e| e.fields.project.trim().to_string()).filter(|p| !p.is_empty() && seen.insert(p.to_lowercase())).take(50).collect();
-    let mut elsewhere = vec![];
+    // that the same file is there is said, but not with whom
+    let mut same_files = false;
     for f in &r.files {
-        let other: bool = c.query_row(
-            "SELECT EXISTS(SELECT 1 FROM receipt_files f JOIN receipts r ON r.id=f.receipt WHERE f.file=?1 AND f.current AND r.person<>?2 AND r.deleted IS NULL)",
-            [&f.id, &r.person],
+        same_files |= c.query_row::<bool, _, _>(
+            "SELECT EXISTS(SELECT 1 FROM receipt_files f JOIN receipts r ON r.id=f.receipt WHERE f.file=?1 AND f.current AND r.id<>?2 AND r.deleted IS NULL)",
+            [&f.id, &r.id],
             |r| r.get(0),
         )?;
-        if other {
-            elsewhere.push(f.id.clone());
-        }
     }
-    let name = super::person(c, &r.person)?.map(|p| p.name).unwrap_or_default();
-    Ok(Context { today, name, lists: lists(c)?, trips, projects, earlier, elsewhere })
+    let person = super::person(c, &r.person)?.map(|p| p.name).unwrap_or_default();
+    Ok(Context { lists: lists(c)?, trips, earlier, same_files, person, today, rates: super::meta(c, EXCHANGE)?.unwrap_or_default() })
 }
 
 impl Store {
