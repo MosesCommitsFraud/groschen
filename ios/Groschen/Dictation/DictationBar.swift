@@ -37,7 +37,11 @@ struct DictationBar: View {
                     .contentShape(.circle)
                 Spacer(minLength: 0)
                 if dictation.phase != .editing {
-                    LevelBars(levels: dictation.levels, isOn: dictation.phase == .recording)
+                    if dictation.phase == .finishing {
+                        TurningCoin(size: 24, ink: .actionText)
+                    } else {
+                        LevelBars(levels: dictation.levels, isOn: dictation.phase == .recording)
+                    }
                     Text(Duration.seconds(dictation.seconds), format: .time(pattern: .minuteSecond))
                         .font(.text(.footnote, .medium))
                         .monospacedDigit()

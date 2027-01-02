@@ -3,9 +3,9 @@
 use crate::backup;
 use crate::config::Config;
 use crate::reading::{self, Reader};
-use crate::store::{Marks, Refused, Store};
+use crate::store::{MODEL, Marks, Refused, Store};
 use anyhow::{Context, Result};
-use groschen_link::proto::{self, ALPN, Admin, ErrorCode, Event, MAX_AUDIO, Reply, Request, VERSION};
+use groschen_link::proto::{self, ALPN, Admin, AiState, ErrorCode, Event, MAX_AUDIO, Reply, Request, VERSION};
 use groschen_link::{Address, Ticket, net};
 use groschen_model::Access;
 use iroh::Endpoint;
@@ -209,7 +209,13 @@ impl Server {
                 Reply::Piece { size, data }
             }
             Request::Log { id } => Reply::Log(s.log_for(device, &id)?),
+            Request::Account => Reply::Account(s.account(device)?),
+            Request::NewRecoveryKey => code(s.new_recovery_key(device)?, false, 0)?,
+            Request::DeleteAll => s.delete_all(device).map(done)?,
+            Request::SetAi { on } => s.set_ai(device, on).map(done)?,
+            Request::AddCategories { categories } => s.add_categories(device, categories).map(done)?,
             Request::Admin(a) => match a {
+                Admin::SetModel { model } => s.set_model(device, &model).map(done)?,
                 Admin::People => Reply::People(s.people_for(device)?),
                 Admin::Accept { person } => s.accept(device, &person).map(done)?,
                 Admin::Reject { person } => s.reject(device, &person).map(done)?,
@@ -227,8 +233,26 @@ impl Server {
                 }
                 Admin::Withdraw { person } => s.withdraw(device, &person).map(done)?,
             },
-            Request::Watch | Request::Transcribe { .. } => return Err(Refused(ErrorCode::Internal, "answered elsewhere".into())),
+            Request::Watch | Request::Transcribe { .. } | Request::Ai => return Err(Refused(ErrorCode::Internal, "answered elsewhere".into())),
         })
+    }
+
+    /// Asks the AI for its models: if it knows them, it is there.
+    async fn ai(&self, device: &str) -> Result<Reply, Refused> {
+        let (w, on) = (self.store.who(device)?, self.store.uses_ai(device)?);
+        if !self.config.has_ai() {
+            return Ok(Reply::Ai(AiState::default()));
+        }
+        let (mut models, problem) = match self.config.ai.models().await {
+            Ok(m) => (m, String::new()),
+            Err(e) => (vec![], e),
+        };
+        let chosen = self.store.meta::<String>(MODEL)?.filter(|m| !m.is_empty()).unwrap_or_else(|| self.config.ai.model.clone());
+        let model = if chosen.is_empty() { models.first().cloned().unwrap_or_default() } else { chosen };
+        if !w.person.admin {
+            models.clear();
+        }
+        Ok(Reply::Ai(AiState { there: true, on, model, models, problem }))
     }
 
     /// The recording is passed on and forgotten: it is neither stored nor logged.
@@ -277,6 +301,7 @@ impl Server {
                 r = self.transcribe(&device, &audio, language.as_deref()) => r,
                 _ = tx.stopped() => { log(format_args!("{} {name} cancelled", short(&device))); return Ok(()) }
             },
+            Request::Ai => self.ai(&device).await,
             req => {
                 let (s, d) = (self.clone(), device.clone());
                 tokio::task::spawn_blocking(move || {

@@ -52,11 +52,14 @@ final class Store {
         return Store(core: try Core.demo(folder: folder.path(percentEncoded: false), ai: !UserDefaults.standard.bool(forKey: "noAI"), observer: changes, secrets: NoSecrets()), changes: changes, inbox: Inbox(folder: .temporaryDirectory.appending(path: "Vorschau-Eingang")))
     }
 
+    /// The receipts here can be seen and added to, with a server or without one.
+    private var isOwn: Bool { home.demo || home.alone && !Launch.isRemoved || home.standing == .ready || home.standing == .waiting }
+
     private func refresh() {
-        let now = core.home(), wasReady = home.standing == .ready
+        let now = core.home(), was = isOwn
         if now != home { home = now }
         revision += 1
-        if !wasReady, home.standing == .ready { takeIn() }
+        if !was, isOwn { takeIn() }
         guard !home.demo else { return }
         Questions.shared.tell(self)
         leaveSnapshot()
@@ -64,21 +67,21 @@ final class Store {
 
     /// For the widget. Whoever locks the app does not want the sum on the home screen either.
     func leaveSnapshot() {
-        let isHidden = home.standing != .ready || UserDefaults.standard.bool(forKey: AppLock.key)
+        let isHidden = !isOwn || UserDefaults.standard.bool(forKey: AppLock.key)
         Snapshot(open: isHidden ? "" : home.open, questions: isHidden ? 0 : home.questions.count).write()
     }
 
     /// Everything there is to do with the server, once.
     func exchange() async {
-        if home.standing == .ready { await importer.run(self) }
-        try? await core.sync()
+        if isOwn { await importer.run(self) }
+        if !home.alone { try? await core.sync() }
         refresh()
     }
 
     /// Turns what waits in the inbox into receipts.
     func takeIn() {
-        // without a server nobody would read them; they wait
-        guard home.demo || home.standing == .ready else { return }
+        // a device that was removed keeps them until it is connected again
+        guard isOwn else { return }
         Task { await importer.run(self) }
     }
 
@@ -100,6 +103,23 @@ final class Store {
     func trip(_ id: String) -> TripInfo? {
         _ = revision
         return core.trip(id: id)
+    }
+
+    /// The month this day is in.
+    func calendar(_ day: String) -> CalendarMonth? {
+        _ = revision
+        return core.calendar(day: day)
+    }
+
+    var categories: [GroschenCore.Category] {
+        _ = revision
+        return core.categories()
+    }
+
+    /// What the receipts take on this iPhone; looks at every file.
+    func room() async -> Room {
+        let core = core
+        return await Task.detached { core.room() }.value
     }
 
     var choices: Choices {
@@ -152,6 +172,16 @@ final class Store {
         }
     }
 
+    /// What does not have to be kept goes from the server, and everything from here.
+    func deleteAll() async {
+        do {
+            try await core.deleteAll()
+            for old in inbox.waiting() { inbox.remove(old.folder) }
+        } catch {
+            failure = message(of: error)
+        }
+    }
+
     /// What no server has yet, with what still waits in the inbox.
     var unsent: Int { Int(home.unsent) + inbox.waiting().count }
 
@@ -167,6 +197,7 @@ final class Store {
 
     /// For pull to refresh. Being offline is shown in the list and needs no alert.
     func sync() async {
+        guard !home.alone else { return }
         do {
             try await core.sync()
         } catch CoreError.Offline {

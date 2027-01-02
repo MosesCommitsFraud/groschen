@@ -88,7 +88,7 @@ pub fn month() -> (Selection, Store) {
     let mut store = Store::new();
     let lists = Lists {
         cost_centers: [("k1", "1000", "Vertrieb"), ("k2", "2000", "Entwicklung")].map(|(id, number, name)| CostCenter { id: id.into(), number: number.into(), name: name.into(), retired: false }).into(),
-        projects: vec![Item { id: "m".into(), name: "Messe Musterstadt".into(), retired: false }],
+        projects: vec![Item { id: "m".into(), name: "Messe Musterstadt".into(), ..Default::default() }],
         ..Lists::preset()
     };
     let person = |id: &str, name: &str| Person { id: id.into(), name: name.into(), ..Default::default() };

@@ -2,18 +2,26 @@
 
 [Deutsch](HELP.de.md)
 
-Groschen needs a server that your company runs itself. How to set one up is in the [guide](GUIDE.md). If you only want to see what the app looks like, tap “Ansehen ohne Server” on the first page. All receipts there are made up.
+Groschen belongs to a server that your company runs itself. How to set one up is in the [guide](GUIDE.md). Until the iPhone is paired it keeps your expenses to itself and sends them afterwards. If you only want to see what the app looks like with something in it, switch on “Vorschau mit Beispielen” in the settings. All receipts there are made up.
 
 The app is in German. Its labels are quoted here as they appear on screen.
 
 ## First steps on the iPhone
 
 1. **Get the code.** Your admin gives you a code, as a QR code or as text. It is either an invitation meant only for you or the company code for everybody.
-2. **Connect.** Tap “Code scannen” and point the camera at the QR code. If you have the code as text, copy it and tap “Code einfügen”. Then enter your first and last name and tap “Verbinden”.
-3. **Wait, if necessary.** With an invitation you are in at once. With the company code “Gleich geht es los” appears with a six-digit number, and an admin has to approve you once. The admin sees the same number and recognizes your iPhone by it. After that it carries on by itself, you do not have to tap anything.
-4. **Take the first receipt.** Plus at the bottom right, then “Foto”. Hold the iPhone over the receipt, the camera triggers by itself. If the receipt has several pages, take them one after the other. “Fertig” sends it to the server.
+2. **Connect.** Open the settings (gear icon), then “Geräte”. Tap “Code scannen” and point the camera at the QR code. If you have the code as text, copy it and tap “Code einfügen”. Then enter your first and last name and tap “Verbinden”.
+3. **Wait, if necessary.** With an invitation you are in at once. With the company code an admin has to approve you once. Until then it says “Wartet auf Freigabe” with a six-digit number: the admin sees the same one and recognizes your iPhone by it. You can already enter expenses. After that it carries on by itself, you do not have to tap anything.
+4. **Take the first receipt.** The plus in the middle of the bar, then “Scannen”. Hold the iPhone over the receipt, the camera triggers by itself. If the receipt has several pages, take them one after the other. “Fertig” sends it to the server.
 
-The plus also offers “Datei” (file), “Diktat” (dictation) and “Ohne Beleg” (without a receipt) for expenses that have no paper.
+Without paper, type the amount and tap “Weiter”. Dictation is behind the microphone at the top, “Datei” (file) in the menu beside it.
+
+## Recovery key
+
+In the settings under “Geräte” you create a recovery key. If you lose all your devices, you paste it on a new one instead of a code and have your receipts back. Keep it like a password, and not only on the iPhone. If somebody else has seen it, renew it: the old one is then worth nothing.
+
+## Categories of your own
+
+In the settings under “Kategorien”, tap the plus, enter a name and pick an icon. Everybody in your company then sees the category. Only an admin can change or hide it.
 
 ## Sharing from other apps
 
@@ -24,8 +32,8 @@ In Mail, Files, Photos or another app, select the picture or PDF, tap “Share�
 **The overview says “Keine Verbindung”.**
 The iPhone cannot reach the server at the moment. Your receipts are safe on the iPhone and are sent as soon as it works again. Check whether you have a connection. Pull the overview down, and the app tries again at once. If it stays that way, ask your admin whether the server is running.
 
-**It stays at “Gleich geht es los”.**
-If it says “Wartet auf Freigabe” below, no admin has approved you yet. If it says “Keine Verbindung”, the iPhone cannot reach the server.
+**It stays at “Wartet auf Freigabe”.**
+No admin has approved you yet.
 
 **It says “Kein Zugang”.**
 An admin has blocked your access. Ask them.
@@ -53,7 +61,7 @@ Groschen needs permission for notifications. The iPhone asks the server itself, 
 
 ## More devices and Windows
 
-You connect a second device of your own in the settings under “Weiteres Gerät verbinden”. What to do about a lost device and how to install the app on Windows is in the [guide](GUIDE.md).
+You connect a second device of your own in the settings under “Geräte”, “Gerät hinzufügen”. What to do about a lost device and how to install the app on Windows is in the [guide](GUIDE.md).
 
 ## Reporting problems
 

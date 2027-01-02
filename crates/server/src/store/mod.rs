@@ -3,6 +3,7 @@
 //! Every function for a device looks up who is asking in the same step in which it answers, so that there is no moment
 //! in which somebody who was just shut out still gets something.
 
+mod account;
 mod files;
 mod keep;
 mod people;
@@ -10,6 +11,7 @@ mod queue;
 mod receipts;
 mod snapshot;
 
+pub use account::MODEL;
 pub use files::ROOM;
 pub use keep::{Purged, kept_until};
 pub use people::CODE_MINUTES;
@@ -67,6 +69,10 @@ CREATE TABLE IF NOT EXISTS persons(id TEXT PRIMARY KEY, name TEXT NOT NULL, acce
 CREATE TABLE IF NOT EXISTS devices(id TEXT PRIMARY KEY, person TEXT NOT NULL REFERENCES persons(id) ON DELETE CASCADE, name TEXT NOT NULL, kind TEXT NOT NULL, added INTEGER NOT NULL, seen INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS devices_person ON devices(person);
 CREATE TABLE IF NOT EXISTS codes(hash TEXT PRIMARY KEY, person TEXT NOT NULL REFERENCES persons(id) ON DELETE CASCADE, expires INTEGER NOT NULL);
+-- With these somebody gets back in who has lost all devices.
+CREATE TABLE IF NOT EXISTS recovery(person TEXT PRIMARY KEY REFERENCES persons(id) ON DELETE CASCADE, hash TEXT NOT NULL UNIQUE, made INTEGER NOT NULL) WITHOUT ROWID;
+-- Who does not want the AI to read their receipts.
+CREATE TABLE IF NOT EXISTS without_ai(person TEXT PRIMARY KEY REFERENCES persons(id) ON DELETE CASCADE) WITHOUT ROWID;
 -- `closed`: the last year in which it was checked or whose date it bears; it has to be kept from then on.
 -- `due`: when the AI should look at it, NULL = it does not have to.
 CREATE TABLE IF NOT EXISTS receipts(id TEXT PRIMARY KEY, person TEXT NOT NULL REFERENCES persons(id), rev INTEGER NOT NULL, status TEXT NOT NULL, deleted INTEGER, closed INTEGER, due INTEGER, v TEXT NOT NULL);
@@ -245,7 +251,9 @@ impl Store {
             tx.execute_batch(SCHEMA)?;
             if tx.execute("INSERT OR IGNORE INTO state VALUES(1,1,1,1,1,1,?1)", [new_id()])? > 0 {
                 set_meta(tx, "lists", &Lists::preset())?;
+                set_meta(tx, CATEGORIES, &PRESET_CATEGORIES)?;
             }
+            new_categories(tx)?;
             new_rates(tx, groschen_model::rates::preset())
         })?;
         Ok(s)
@@ -322,6 +330,23 @@ impl Store {
             Ok(())
         })
     }
+}
+
+const CATEGORIES: &str = "categories_preset";
+/// To be raised when [`Lists::preset`] gets more categories.
+const PRESET_CATEGORIES: u32 = 2;
+
+/// Takes over the categories that came with a newer version of the server, once. What was changed stays.
+fn new_categories(tx: &Transaction) -> Result<()> {
+    if meta::<u32>(tx, CATEGORIES)?.is_some_and(|n| n >= PRESET_CATEGORIES) {
+        return Ok(());
+    }
+    let mut l = lists(tx)?;
+    if l.add_categories(&Lists::preset().categories) {
+        set_meta(tx, "lists", &l)?;
+        touch(tx, "lists")?;
+    }
+    set_meta(tx, CATEGORIES, &PRESET_CATEGORIES)
 }
 
 /// Takes over the rates that came with a newer version of the server. What the operator has changed stays.

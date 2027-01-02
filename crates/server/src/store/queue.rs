@@ -72,7 +72,8 @@ fn context(c: &Connection, r: &Receipt, today: NaiveDate) -> Result<Context> {
         )?;
     }
     let person = super::person(c, &r.person)?.map(|p| p.name).unwrap_or_default();
-    Ok(Context { lists: lists(c)?, trips, earlier, same_files, person, today, rates: super::meta(c, EXCHANGE)?.unwrap_or_default() })
+    let (without_ai, model) = (!super::account::uses_ai(c, &r.person)?, super::meta(c, super::MODEL)?.unwrap_or_default());
+    Ok(Context { without_ai, model, lists: lists(c)?, trips, earlier, same_files, person, today, rates: super::meta(c, EXCHANGE)?.unwrap_or_default() })
 }
 
 impl Store {

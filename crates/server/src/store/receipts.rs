@@ -136,7 +136,7 @@ fn pay(tx: &Transaction, w: &Who, action: &Action, now: i64) -> Result<std::resu
 }
 
 /// What a single action does. The outer error is the server's own, the inner one is for the person.
-fn apply(tx: &Transaction, w: &Who, action: &Action, now: i64) -> Result<std::result::Result<(), Refusal>> {
+pub(super) fn apply(tx: &Transaction, w: &Who, action: &Action, now: i64) -> Result<std::result::Result<(), Refusal>> {
     if action.is_payout() {
         return pay(tx, w, action, now);
     }
@@ -335,5 +335,7 @@ fn me(c: &Connection, w: Option<&Who>, ai: bool, dictation: bool) -> Result<Me> 
     // a stranger learns nothing, not even whose server this is
     let Some(w) = w else { return Ok(Me::default()) };
     let active = w.person.access == Access::Active;
+    // for them it is as if there was none
+    let ai = ai && super::account::uses_ai(c, &w.person.id)?;
     Ok(Me { person: Some(w.person.clone()), company: meta(c, "company")?.unwrap_or_default(), ai: active && ai, dictation: active && dictation, version: env!("CARGO_PKG_VERSION").into() })
 }

@@ -45,10 +45,10 @@ Beleg,Quittung,Reisekosten,Rechnung,Abrechnung,Auslagen,Kassenbon,Scanner,Dienst
 
 ## Beschreibung (4000)
 
-2173 Zeichen.
+2209 Zeichen.
 
 ```text
-Groschen ist eine Spesen-App für Firmen, die ihre Belege auf einem eigenen Server behalten. Diesen Server betreibt deine Firma selbst. Ohne ihn kannst du nichts einreichen. Ansehen kannst du die App trotzdem: „Ansehen ohne Server“ auf der ersten Seite zeigt sie mit erfundenen Belegen.
+Groschen ist eine Spesen-App für Firmen, die ihre Belege auf einem eigenen Server behalten. Diesen Server betreibt deine Firma selbst. Ohne ihn sammelst du deine Ausgaben auf dem iPhone, und sie werden gesendet, sobald es gekoppelt ist. „Vorschau mit Beispielen“ in den Einstellungen zeigt die App mit erfundenen Belegen.
 
 Verbinden
 Deine Firma gibt dir einen Code, als QR-Code oder als Text. Du scannst ihn oder fügst ihn ein und gibst deinen Namen an. Ein Admin gibt dich einmal frei. Ein Konto oder ein Passwort gibt es nicht.
@@ -101,6 +101,6 @@ Das sind Vorschläge. Du gibst diese Erklärungen gegenüber Apple ab, also lies
 
 ## Was vor dem Einreichen noch fehlt
 
-- Bildschirmfotos. Am besten aus „Ansehen ohne Server“, dann sind nur erfundene Belege zu sehen. `ios/walk.py "iPhone 18 Pro" <Ordner>` legt welche ab. Englisch nimmt die deutschen, wenn es keine eigenen hat.
+- Bildschirmfotos. Am besten mit eingeschalteter „Vorschau mit Beispielen“, dann sind nur erfundene Belege zu sehen. `ios/walk.py "iPhone 18 Pro" <Ordner>` legt welche ab. Englisch nimmt die deutschen, wenn es keine eigenen hat.
 - Ein hochgeladener Build, siehe [`TESTFLIGHT.de.md`](TESTFLIGHT.de.md).
 - Verlangt Apple trotz der Hinweise einen Zugang, braucht es für die Dauer der Prüfung einen erreichbaren Server mit Firmencode. Der Code kommt dann nur in App Store Connect, nie in dieses Repo.

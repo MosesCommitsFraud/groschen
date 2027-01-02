@@ -123,7 +123,7 @@ What is not reimbursed gets “Ablehnen” and a reason, which the person sees.
 
 ## Lost device
 
-An admin removes it under “Personen”, or you do it yourself in the settings of another device of yours. For the new device the admin opens the person and picks “Neuer Code”: with it, it belongs to the same person at once. If they sign in with the company code instead, the admin assigns it to the existing person (“Ist schon dabei”).
+An admin removes it under “Personen”, or you do it yourself in the settings of another device of yours. For the new device the admin opens the person and picks “Neuer Code”: with it, it belongs to the same person at once. If they sign in with the company code instead, the admin assigns it to the existing person (“Ist schon dabei”). Whoever has made a recovery key on the iPhone (settings, “Geräte”) pastes it instead of a code and needs no admin.
 
 ## Who sees what
 

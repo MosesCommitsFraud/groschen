@@ -5,51 +5,24 @@ struct SettingsScreen: View {
     @Environment(Session.self) private var session
     @Environment(Store.self) private var store
     @AppStorage(AppLock.key) private var isLocked = false
-    @State private var devices: [DeviceInfo]?
-    @State private var problem: String?
-    @State private var connects = false
-    @State private var leaves = false
+    @State private var room: Room?
 
     var body: some View {
         let home = store.home
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: 0) {
-                    ValueRow(label: "Name", text: home.name, action: nil)
-                    if !home.company.isEmpty { ValueRow(label: "Firma", text: home.company, action: nil) }
+            VStack(alignment: .leading, spacing: 20) {
+                Panel {
+                    PageRow(title: "Geräte", glyph: .phoneDevice, text: home.connection, route: .devices)
+                    PageRow(title: "KI", glyph: .reader, text: home.alone ? "" : home.ai ? "An" : "Aus", route: .ai)
+                    PageRow(title: "Speicher", glyph: .storage, text: room?.all.size ?? "", route: .storage)
+                    PageRow(title: "Kategorien", glyph: .categories, text: "\(store.choices.categories.count)", route: .categories)
                 }
-
-                SectionHead(text: "Geräte")
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(devices ?? [], id: \.id) { device in DeviceRow(device: device) { remove(device) } }
-                    if let problem { Text(problem).font(.text(.subheadline)).foregroundStyle(.muted).padding(.horizontal, Metrics.margin - Metrics.edge).padding(.vertical, 12) }
-                    ActionRow(title: "Weiteres Gerät verbinden", glyph: .plus) { connects = true }
+                Panel {
+                    if let name = AppLock.name { SwitchRow(title: "Mit \(name) sperren", glyph: .lock, isOn: $isLocked) }
+                    SwitchRow(title: "Vorschau mit Beispielen", glyph: .preview, isOn: Binding { home.demo } set: { $0 ? session.startPreview() : session.endPreview() })
                 }
-
-                VStack(alignment: .leading, spacing: 0) {
-                    if let name = AppLock.name {
-                        Toggle("Mit \(name) sperren", isOn: $isLocked)
-                            .tint(.done)
-                            .padding(.horizontal, Metrics.margin - Metrics.edge)
-                            .frame(minHeight: 52)
-                    }
-                    if home.demo {
-                        ActionRow(title: "Vorschau beenden", glyph: .leave) { session.endPreview() }
-                    } else {
-                        ActionRow(title: "Verbindung trennen", glyph: .leave, isDangerous: true) { leaves = true }
-                    }
-                }
-                .padding(.top, 22)
-                NavigationLink(value: Route.licences) {
-                    Text("Version \(Bundle.main.version)  Lizenzen")
-                        .frame(minHeight: 44)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .font(.text(.footnote))
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 16)
+                if home.demo { Note(text: "Deine eigenen Belege bleiben, wie sie sind.").padding(.top, -12) }
+                Panel { PageRow(title: "Version \(Bundle.main.version)", glyph: .document, text: "Lizenzen", route: .licences) }
             }
             .padding(.horizontal, Metrics.edge)
             .padding(.top, 8)
@@ -58,35 +31,77 @@ struct SettingsScreen: View {
         .background(Color.paper)
         .navigationTitle("Einstellungen")
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: connects) { await load() }
-        .refreshable { await load() }
-        .sheet(isPresented: $connects) { NewDeviceSheet() }
-        .modifier(LeaveDialog(isPresented: $leaves))
-        .onAppear {
-            #if DEBUG
-            if UserDefaults.standard.bool(forKey: "new") { connects = true }
-            #endif
-        }
+        .task(id: store.revision) { room = await store.room() }
     }
+}
 
-    private func load() async {
-        do {
-            devices = try await store.core.devices()
-            problem = nil
-        } catch {
-            problem = message(of: error)
-        }
-    }
-
-    private func remove(_ device: DeviceInfo) {
-        Task {
-            do { try await store.core.removeDevice(id: device.id) } catch { store.failure = message(of: error) }
-            await load()
+extension Home {
+    /// Where this iPhone stands with the server, in a word or two.
+    var connection: String {
+        if alone, !demo { return "Nicht gekoppelt" }
+        switch standing {
+        case .waiting: return "Wartet auf Freigabe"
+        case .blocked: return "Gesperrt"
+        case .new, .ready: return online || demo ? "Verbunden" : "Keine Verbindung"
         }
     }
 }
 
-private struct ActionRow: View {
+/// Leads to a page of its own; on the right what stands there.
+struct PageRow: View {
+    @Environment(\.dynamicTypeSize) private var size
+    let title: String
+    let glyph: Glyph
+    var text = ""
+    let route: Route
+    @ScaledMetric(relativeTo: .body) private var column = 30
+
+    var body: some View {
+        NavigationLink(value: route) {
+            HStack(spacing: 12) {
+                glyph.image.frame(width: column).accessibilityHidden(true)
+                let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 12))
+                layout {
+                    Text(title).fontWeight(.semibold).frame(maxWidth: .infinity, alignment: .leading)
+                    if !text.isEmpty { Text(text).foregroundStyle(.muted).monospacedDigit() }
+                }
+                Glyph.forward.image.font(.text(.footnote)).foregroundStyle(.muted).accessibilityHidden(true)
+            }
+            .foregroundStyle(.ink)
+            .rowInset()
+            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.pressed)
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel(title)
+        .accessibilityValue(text)
+    }
+}
+
+struct SwitchRow: View {
+    let title: String
+    var glyph: Glyph?
+    @Binding var isOn: Bool
+    @ScaledMetric(relativeTo: .body) private var column = 30
+
+    var body: some View {
+        Toggle(isOn: $isOn) {
+            HStack(spacing: 12) {
+                if let glyph { glyph.image.frame(width: column).accessibilityHidden(true) }
+                Text(title).fontWeight(.semibold)
+            }
+        }
+        .tint(.done)
+        .foregroundStyle(.ink)
+        .rowInset()
+        .frame(minHeight: 56)
+    }
+}
+
+/// Does something at once, or after a question.
+struct ActionRow: View {
     let title: String
     let glyph: Glyph
     var isDangerous = false
@@ -100,7 +115,7 @@ private struct ActionRow: View {
                 Text(title).fontWeight(.semibold)
             }
             .foregroundStyle(isDangerous ? Color.danger : .actionText)
-            .padding(.horizontal, Metrics.margin - Metrics.edge)
+            .rowInset()
             .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
             .contentShape(.rect)
         }
@@ -108,83 +123,35 @@ private struct ActionRow: View {
     }
 }
 
-private struct DeviceRow: View {
-    let device: DeviceInfo
-    let remove: () -> Void
-    /// Room for the wider of the two symbols.
-    @ScaledMetric(relativeTo: .body) private var column = 30
+/// What one should know about the rows above.
+struct Note: View {
+    let text: String
 
     var body: some View {
-        HStack(spacing: 12) {
-            (device.isPhone ? Glyph.phoneDevice : .desktop).image.frame(width: column).foregroundStyle(.secondary).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(device.name)
-                Text(device.this ? "Dieses Gerät" : "Zuletzt \(formatDay(seconds: device.seen))").font(.text(.subheadline)).foregroundStyle(.secondary)
-            }
+        Text(text)
+            .font(.text(.subheadline))
+            .foregroundStyle(.muted)
+            .padding(.horizontal, Metrics.margin - Metrics.edge)
+            .padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            if !device.this {
-                Menu {
-                    Button("Entfernen", glyph: .trash, role: .destructive) { remove() }
-                } label: {
-                    Glyph.more.image.frame(width: 44, height: 44, alignment: .trailing).contentShape(.rect)
-                }
-                .padding(.vertical, -6)
-                .accessibilityLabel("Mehr zu \(device.name)")
-            }
-        }
-        .padding(.vertical, 9)
-        .padding(.horizontal, Metrics.margin - Metrics.edge)
     }
 }
 
-/// A code for one more device, new as soon as it has run out.
-private struct NewDeviceSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    @Environment(Store.self) private var store
-    @State private var code: PairingCode?
-    @State private var problem: String?
+/// A page of the settings.
+struct SettingsPage<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: Content
 
     var body: some View {
-        NavigationStack {
-            FullPage {
-                VStack(spacing: 22) {
-                    if let code, let picture = QRCode.picture(code.link) {
-                        Image(uiImage: picture)
-                            .interpolation(.none)
-                            .resizable()
-                            .scaledToFit()
-                            .frame(maxWidth: 240)
-                            .padding(18)
-                            .background(.white, in: .rect(cornerRadius: Metrics.key))
-                            .accessibilityLabel("QR-Code zum Verbinden")
-                        Text("Mit Groschen auf dem anderen Gerät scannen.").foregroundStyle(.secondary).multilineTextAlignment(.center)
-                        ShareLink(item: code.text) { Text("Code teilen").frame(minWidth: 44, minHeight: 44).contentShape(.rect) }.fontWeight(.medium)
-                    } else if let problem {
-                        Text(problem).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                    } else {
-                        ProgressView()
-                    }
-                }
-                .padding(Metrics.margin)
-            }
-            .navigationTitle("Gerät verbinden")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Schließen", glyph: .close, role: .cancel) { dismiss() } }
-            }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) { content }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Metrics.edge)
+                .padding(.top, 8)
+                .padding(.bottom, 24)
         }
-        .calmSheet([.medium, .large])
-        .task {
-            while !Task.isCancelled {
-                do {
-                    let new = try await store.core.newCode()
-                    (code, problem) = (new, nil)
-                    try? await Task.sleep(for: .seconds(max(30, Double(new.seconds) - 20)))
-                } catch {
-                    (code, problem) = (nil, message(of: error))
-                    try? await Task.sleep(for: .seconds(5))
-                }
-            }
-        }
+        .background(Color.paper)
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

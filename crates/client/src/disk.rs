@@ -1,6 +1,7 @@
 //! What is kept on the device: a database next to a folder with files.
 
 use crate::{Failure, Inner};
+use groschen_link::proto::Stored;
 use groschen_model::id::{is_file_id, is_id};
 use groschen_model::{Op, Receipt, Trip, file_id};
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
@@ -116,6 +117,7 @@ impl Disk {
             ops,
             taken,
             failures: self.json("failures")?,
+            own_categories: self.json("own_categories")?,
             ..Default::default()
         })
     }
@@ -207,6 +209,32 @@ impl Disk {
             room += size;
             if room > CACHE {
                 std::fs::remove_file(path).ok();
+            }
+        }
+        Ok(())
+    }
+
+    /// Number and size of the files here, and of those among them that are not in `keep`.
+    pub fn room(&self, keep: &BTreeSet<String>) -> Result<(Stored, Stored)> {
+        let (mut all, mut free) = (Stored::default(), Stored::default());
+        for f in std::fs::read_dir(self.dir.join("files"))? {
+            let f = f?;
+            let size = f.metadata()?.len();
+            let others = if keep.contains(&*f.file_name().to_string_lossy()) { None } else { Some(&mut free) };
+            for s in [Some(&mut all), others].into_iter().flatten() {
+                s.files += 1;
+                s.bytes += size;
+            }
+        }
+        Ok((all, free))
+    }
+
+    /// Removes all files but those in `keep`.
+    pub fn empty(&self, keep: &BTreeSet<String>) -> Result<()> {
+        for f in std::fs::read_dir(self.dir.join("files"))? {
+            let f = f?;
+            if !keep.contains(&*f.file_name().to_string_lossy()) {
+                std::fs::remove_file(f.path())?;
             }
         }
         Ok(())

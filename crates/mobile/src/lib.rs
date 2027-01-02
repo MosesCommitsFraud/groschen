@@ -8,7 +8,7 @@ mod edit;
 mod trips;
 mod view;
 
-pub use crate::core::{CodeInfo, Core, CoreError, DeviceInfo, HistoryLine, NewFile, Observer, PairingCode, Secrets};
+pub use crate::core::{AccountInfo, AiInfo, CodeInfo, Core, CoreError, DeviceInfo, HistoryLine, NewFile, Observer, PairingCode, Room, Secrets, Stored};
 pub use edit::{FieldText, TaxEntry, format_amount, split_tax};
 pub use trips::{DayDraft, TripDay, TripDraft, TripInfo, TripRow};
-pub use view::{Choice, Choices, FailureInfo, Field, FieldInfo, FileInfo, HintInfo, Home, Month, Overview, Payment, Query, ReceiptInfo, ReceiptRow, Source, Standing, Status, TaxInfo, Total};
+pub use view::{CalendarDay, CalendarMonth, Category, Choice, Choices, FailureInfo, Field, FieldInfo, FileInfo, HintInfo, Home, Month, Overview, Payment, Query, ReceiptInfo, ReceiptRow, Share, Source, Standing, Status, TaxInfo, Total};

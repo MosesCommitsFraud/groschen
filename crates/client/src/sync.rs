@@ -1,7 +1,7 @@
 //! The exchange with the server: first everything this device has done, then everything that is new there.
 
 use crate::disk::{put_json, settle};
-use crate::{Client, ClientError, DEVICE_KEY, Failure, Inner, broken, lock, now, runtime};
+use crate::{Client, ClientError, DEVICE_KEY, Failure, RECOVERY_KEY, Inner, broken, lock, now, runtime};
 use groschen_link::proto::{Changes, ErrorCode, Event, MAX_OPS, Me, PIECE, files_of, pieces};
 use groschen_link::{Link, LinkError, Ticket, net};
 use groschen_model::{Access, Action, FileRef, Op, Outcome, Person, file_id};
@@ -108,8 +108,9 @@ pub async fn join(c: &Arc<Client>, ticket: Ticket, name: &str) -> Result<(), Cli
     }
     {
         let mut i = lock(&c.inner);
-        // what was made for another server stays with it, and what somebody else has made is not sent in this name
-        let same = i.server.as_ref().is_some_and(|s| s.id == ticket.server.id);
+        // what was made for another server stays with it, and what somebody else has made is not sent in this name.
+        // What was made before there was any server comes along
+        let same = i.server.as_ref().is_none_or(|s| s.id == ticket.server.id);
         // whoever still waits under another name is the same person, who has found a better code
         let other = matches!((&i.me.person, &me.person), (Some(a), Some(b)) if a.id != b.id && a.access != Access::Waiting);
         if !same || other {
@@ -146,6 +147,7 @@ pub async fn leave(c: &Arc<Client>) -> Result<(), ClientError> {
         *i = Inner::default();
     }
     c.config.secrets.write(DEVICE_KEY, None);
+    c.config.secrets.write(RECOVERY_KEY, None);
     c.redraw();
     Ok(())
 }
@@ -175,6 +177,9 @@ pub async fn round(c: &Arc<Client>) -> Result<(), ClientError> {
     {
         let mut i = lock(&c.inner);
         i.syncing = false;
+        if result.is_ok() {
+            i.synced = Some(now());
+        }
         i.online = !matches!(result, Err(LinkOr::Link(LinkError::Offline(_))));
     }
     c.redraw();
@@ -218,6 +223,7 @@ async fn exchange(c: &Arc<Client>) -> Result<(), LinkOr> {
         lock(&c.inner).me = me;
     }
     let result = async {
+        send_categories(c, &l).await?;
         send(c, &l).await?;
         if fetch_changes(c, &l).await? {
             send(c, &l).await?;
@@ -261,8 +267,34 @@ fn files(i: &Inner) -> BTreeSet<String> {
 }
 
 /// Files the server may not have yet.
-fn only_here(i: &Inner) -> BTreeSet<String> {
+pub fn only_here(i: &Inner) -> BTreeSet<String> {
     i.ops.iter().flat_map(|(o, _)| files_of(o.action.files())).map(|(f, _)| f).chain(i.taken.iter().cloned()).collect()
+}
+
+/// Before the receipts that use them. They go from here once the server's lists have come back with them.
+async fn send_categories(c: &Arc<Client>, l: &Link) -> Result<(), LinkOr> {
+    let own = lock(&c.inner).own_categories.clone();
+    if own.is_empty() {
+        return Ok(());
+    }
+    match l.add_categories(own.clone()).await {
+        // an older server: they stay here until it is a newer one
+        Err(e) if e.code() == Some(ErrorCode::Version) => return Ok(()),
+        // will not be taken next time either
+        Err(LinkError::Refused { code: ErrorCode::Invalid | ErrorCode::Limit, text }) => {
+            let mut i = lock(&c.inner);
+            i.failures.push(Failure { id: groschen_model::new_id(), target: String::new(), text, at: now() });
+            i.own_categories.retain(|o| !own.contains(o));
+            lock(&c.disk)
+                .write(|tx| {
+                    put_json(tx, "failures", &i.failures)?;
+                    put_json(tx, "own_categories", &i.own_categories)
+                })
+                .map_err(broken)?;
+        }
+        r => r?,
+    }
+    Ok(())
 }
 
 /// Everything this device has done and the server does not have, in order.
@@ -445,6 +477,8 @@ fn store(c: &Client, n: Changes, all: bool) -> Result<bool, Box<dyn std::error::
     let before = files(&i);
     // always all there are: who was turned away is not among them
     let people: BTreeMap<String, Person> = n.people.into_iter().map(|p| (p.id.clone(), p)).collect();
+    // those the server has by now
+    let own_categories: Vec<_> = i.own_categories.iter().filter(|o| n.lists.as_ref().is_none_or(|l| l.category(&o.id).is_none())).cloned().collect();
     lock(&c.disk).write(|tx| {
         if n.reset {
             tx.execute_batch("DELETE FROM receipts; DELETE FROM trips;")?;
@@ -469,6 +503,7 @@ fn store(c: &Client, n: Changes, all: bool) -> Result<bool, Box<dyn std::error::
         put_json(tx, "people", &people)?;
         if let Some(l) = &n.lists {
             put_json(tx, "lists", l)?;
+            put_json(tx, "own_categories", &own_categories)?;
         }
         if let Some(r) = &n.rates {
             put_json(tx, "rates", r)?;
@@ -491,7 +526,7 @@ fn store(c: &Client, n: Changes, all: bool) -> Result<bool, Box<dyn std::error::
     i.seen = seen;
     (i.upto, i.epoch, i.me) = (n.upto, n.epoch, n.me);
     if let Some(l) = n.lists {
-        i.lists = l;
+        (i.lists, i.own_categories) = (l, own_categories);
     }
     if let Some(r) = n.rates {
         i.rates = r;

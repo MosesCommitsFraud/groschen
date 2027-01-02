@@ -14,6 +14,8 @@ nonisolated enum Glyph: String, CaseIterable, Sendable {
     case send = "arrow-up"
     case erase = "backspace"
     case search = "magnifying-glass"
+    case forward = "caret-right"
+    case calendar = "calendar-dots"
 
     // adding and changing
     case plus
@@ -53,6 +55,11 @@ nonisolated enum Glyph: String, CaseIterable, Sendable {
     case phoneDevice = "device-mobile"
     case desktop
     case leave = "sign-out"
+    case storage = "hard-drives"
+    case reader = "cpu"
+    case categories = "shapes"
+    case lock = "shield-check"
+    case preview = "eye"
 
     // what is the matter
     case warning
@@ -76,29 +83,75 @@ nonisolated enum Glyph: String, CaseIterable, Sendable {
     case post = "envelope-simple"
     case phone
     case learning = "graduation-cap"
+    case plane = "airplane"
+    case car = "car-simple"
+    case taxi
+    case bus
+    case bicycle
+    case boat
+    case truck
+    case ticket
+    case gift
+    case flower
+    case cake
+    case wine
+    case bag = "shopping-bag"
+    case basket = "shopping-cart"
+    case book = "book-open"
+    case newspaper
+    case wrench
+    case hammer
+    case brush = "paint-brush"
+    case shirt = "t-shirt"
+    case washing = "washing-machine"
+    case health = "first-aid-kit"
+    case heart
+    case house
+    case buildings
+    case globe
+    case megaphone
+    case printer
+    case monitor
+    case headset
+    case idea = "lightbulb"
+    case plugs
+    case key
+    case star
+    case trophy
+    case music = "music-notes"
+    case baby
+    case dog
+    case leaf
+    case badge = "identification-card"
+    case scales
 
     var image: Image { Image(rawValue) }
     /// Filled, as it lies on a coin. Only those in ios/Icons/fill have this.
     var solid: Image { Image("\(rawValue)-fill") }
 
-    /// What stands for a category; those an admin has added get the tag.
-    static func category(_ id: String) -> Glyph {
-        switch id {
-        case "fahrt": .ride
-        case "uebernachtung": .bed
-        case "bewirtung": .meal
-        case "verpflegung": .food
-        case "tanken": .fuel
-        case "parken": .parking
-        case "buero": .office
-        case "technik": .tech
-        case "porto": .post
-        case "telefon": .phone
-        case "weiterbildung": .learning
-        case "": .receipt
-        default: .tag
-        }
-    }
+    /// What stands for a category: the name of its icon, as the core has it. One that only a newer version knows gets the tag.
+    static func category(_ icon: String) -> Glyph { Glyph(rawValue: icon) ?? .tag }
+
+    /// What a category of one's own can have, in the order in which they are offered, and what VoiceOver calls it. All of
+    /// them are in ios/Icons/fill.
+    static let forCategories: [(glyph: Glyph, name: String)] = [
+        (.ride, "Zug"), (.plane, "Flugzeug"), (.car, "Auto"), (.taxi, "Taxi"),
+        (.bus, "Bus"), (.bicycle, "Fahrrad"), (.boat, "Schiff"), (.truck, "Lastwagen"),
+        (.bed, "Bett"), (.suitcase, "Koffer"), (.ticket, "Eintrittskarte"), (.globe, "Weltkugel"),
+        (.fuel, "Zapfsäule"), (.parking, "Parkplatz"), (.house, "Haus"), (.buildings, "Gebäude"),
+        (.meal, "Besteck"), (.food, "Tasse"), (.wine, "Weinglas"), (.cake, "Torte"),
+        (.basket, "Einkaufswagen"), (.bag, "Einkaufstasche"), (.merchant, "Laden"), (.gift, "Geschenk"),
+        (.office, "Paket"), (.tech, "Laptop"), (.monitor, "Bildschirm"), (.printer, "Drucker"),
+        (.headset, "Headset"), (.camera, "Kamera"), (.phone, "Telefon"), (.post, "Brief"),
+        (.book, "Buch"), (.newspaper, "Zeitung"), (.learning, "Doktorhut"), (.idea, "Glühbirne"),
+        (.megaphone, "Megafon"), (.guests, "Personen"), (.project, "Aktentasche"), (.badge, "Ausweis"),
+        (.wrench, "Schraubenschlüssel"), (.hammer, "Hammer"), (.brush, "Pinsel"), (.plugs, "Stecker"),
+        (.key, "Schlüssel"), (.shirt, "T-Shirt"), (.washing, "Waschmaschine"), (.leaf, "Blatt"),
+        (.health, "Verbandskasten"), (.heart, "Herz"), (.baby, "Baby"), (.dog, "Hund"),
+        (.flower, "Blume"), (.music, "Noten"), (.trophy, "Pokal"), (.star, "Stern"),
+        (.cash, "Geldschein"), (.bank, "Bank"), (.percent, "Prozent"), (.tip, "Hand mit Münzen"),
+        (.scales, "Waage"), (.receipt, "Beleg"), (.tag, "Etikett"),
+    ]
 }
 
 /// A page with nothing to show, and why.

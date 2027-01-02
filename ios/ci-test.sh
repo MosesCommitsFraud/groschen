@@ -50,7 +50,7 @@ run() {
     -destination "id=$device" -parallel-testing-enabled NO -collect-test-diagnostics never ARCHS=arm64
 }
 
-run "$1" "$2" "$3" 3
+run "$1" "$2" "$3" 1
 code=$?
 # 75: it was stopped before a test had begun. Whatever fails or hangs in a test stays a failure, and so does what happens twice.
 if [ $code = 75 ]; then

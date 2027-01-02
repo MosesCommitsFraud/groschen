@@ -7,7 +7,7 @@ struct ValueRow: View {
     let label: String
     let text: String
     /// What stands there while there is no value.
-    var prompt = "Leer"
+    var prompt = "Hinzufügen"
     /// Somebody has to look at this one.
     var isNeeded = false
     /// nil = it cannot be changed.
@@ -24,7 +24,7 @@ struct ValueRow: View {
     private var content: some View {
         let isLarge = size.isAccessibilitySize
         let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 20))
-        return layout {
+        let words = layout {
             Text(label).foregroundStyle(.muted)
             Text(text.isEmpty ? (action == nil ? "–" : prompt) : text)
                 .fontWeight(text.isEmpty && !isNeeded ? .regular : .semibold)
@@ -33,7 +33,11 @@ struct ValueRow: View {
                 .multilineTextAlignment(isLarge ? .leading : .trailing)
                 .frame(maxWidth: .infinity, alignment: isLarge ? .leading : .trailing)
         }
-        .padding(.horizontal, Metrics.margin - Metrics.edge)
+        return HStack(spacing: 10) {
+            words
+            if action != nil { Glyph.forward.image.font(.text(.footnote)).foregroundStyle(.muted) }
+        }
+        .rowInset()
         .padding(.vertical, 14)
         .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
         .contentShape(.rect)

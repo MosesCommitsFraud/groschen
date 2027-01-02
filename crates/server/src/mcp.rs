@@ -256,7 +256,7 @@ impl Tools {
         let gone = || crate::store::Refused(groschen_link::proto::ErrorCode::Invalid, "Diesen Eintrag gibt es nicht mehr.".into());
         let item = |l: &mut Vec<Item>| {
             if id.is_empty() {
-                l.push(Item { id: new_id(), name: name.unwrap_or("").into(), retired: false });
+                l.push(Item { id: new_id(), name: name.unwrap_or("").into(), ..Default::default() });
                 return Ok(());
             }
             let i = l.iter_mut().find(|i| i.id == id).ok_or_else(gone)?;

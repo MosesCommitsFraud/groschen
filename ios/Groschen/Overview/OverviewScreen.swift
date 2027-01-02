@@ -14,8 +14,7 @@ struct OverviewScreen: View {
         let overview = store.overview(filters.query), needed = overview.months.flatMap(\.rows).filter { $0.coin == .needed }
         List {
             Group {
-                // while somebody searches, the sum is that of what was found
-                OpenTotal(total: overview.total, home: store.home, isPart: !filters.isEmpty)
+                OpenTotal(home: store.home, found: filters.isEmpty ? nil : overview.total)
                 ForEach(store.home.failures, id: \.id) { FailureRow(failure: $0) }
                 if store.importer.count > 0 { ImportRow(count: store.importer.count) }
                 ForEach(needed, id: \.id) { row in
@@ -28,7 +27,7 @@ struct OverviewScreen: View {
                     let rest = month.rows.filter { $0.coin != .needed }
                     if !rest.isEmpty { ReceiptRows(name: month.name, rows: rest, open: open) }
                 }
-                if overview.months.isEmpty { EmptyOverview(any: overview.any) { filters.clear() } }
+                if overview.months.isEmpty { EmptyOverview(any: overview.any, connect: store.home.alone && !store.home.demo ? { navigator.open(.devices) } : nil) { filters.clear() } }
             }
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
@@ -37,7 +36,7 @@ struct OverviewScreen: View {
         .scrollContentBackground(.hidden)
         .environment(\.defaultMinListRowHeight, 0)
         .scrollDismissesKeyboard(.immediately)
-        .refreshable { await store.sync() }
+        .modifier(Pull { await store.sync() })
         .background(Color.paper.ignoresSafeArea())
         // for the way back; the sum says well enough what this is
         .navigationTitle("Belege")
@@ -73,40 +72,60 @@ struct OverviewScreen: View {
     }
 }
 
-/// What the person still gets, large.
+/// What the person still gets, large and always there. Below it everything that was spent, or what a search has found.
 private struct OpenTotal: View {
-    let total: Total
+    @Environment(\.dynamicTypeSize) private var size
     let home: Home
-    /// Of what was found, not of everything.
-    let isPart: Bool
+    /// nil = nobody searches.
+    let found: Total?
     /// For a while, not only while the app starts or the iPhone changes from one network to another.
     @State private var isOffline = false
 
     /// Only what is not as usual.
-    private var state: String? {
+    private var state: (text: String, glyph: Glyph)? {
+        if home.demo { return ("Vorschau mit Beispielen", .preview) }
+        if home.alone { return nil }
+        if home.standing == .waiting { return ("Wartet auf Freigabe", .waiting) }
+        guard isOffline else { return nil }
         let waiting = home.unsent == 1 ? "1 Änderung nicht gesendet" : "\(home.unsent) Änderungen nicht gesendet"
-        switch (!isOffline, home.unsent) {
-        case (true, _): return nil
-        case (false, 0): return "Keine Verbindung"
-        case (false, _): return "Keine Verbindung, \(waiting)"
-        }
+        return (home.unsent == 0 ? "Keine Verbindung" : "Keine Verbindung, \(waiting)", .offline)
     }
 
     var body: some View {
-        let amount = isPart || total.open.isEmpty ? total.euro : total.open
+        let amount = home.open.isEmpty ? "0 €" : home.open
+        let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(alignment: .top, spacing: 28))
         VStack(alignment: .leading, spacing: 0) {
-            Text(amount)
-                .font(.figure(60))
-                .tracking(-2)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .contentTransition(.numericText())
-                .animation(.snappy, value: amount)
-            Text(isPart ? "gefunden" : total.open.isEmpty ? "nichts mehr offen" : "noch offen").foregroundStyle(.muted)
-            if let state { Label(state, glyph: .offline).foregroundStyle(.actionText).padding(.top, 6) }
+            VStack(alignment: .leading, spacing: 0) {
+                Text(amount)
+                    .font(.figure(60))
+                    .tracking(-2)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .contentTransition(.numericText())
+                    .animation(.snappy, value: amount)
+                Text("noch offen").foregroundStyle(.muted)
+            }
+            .accessibilityElement(children: .combine)
+            layout {
+                if let found {
+                    sum(found.euro, found.count == 1 ? "1 Beleg gefunden" : "\(found.count) Belege gefunden")
+                } else {
+                    sum(home.month.euro, "im \(home.monthName)")
+                    sum(home.total.euro, "insgesamt")
+                }
+            }
+            .padding(.top, 14)
+            if let state {
+                HStack(spacing: 8) {
+                    state.glyph.image.accessibilityHidden(true)
+                    Text(state.text)
+                }
+                .foregroundStyle(home.demo ? .muted : Color.actionText)
+                .padding(.top, 14)
+                .padding(.bottom, 2)
+            }
         }
         .foregroundStyle(.ink)
-        .accessibilityElement(children: .combine)
         .task(id: home.online || home.demo) {
             if home.online || home.demo {
                 isOffline = false
@@ -116,6 +135,14 @@ private struct OpenTotal: View {
         }
         .listRowInsets(EdgeInsets(top: 4, leading: Metrics.margin, bottom: 14, trailing: Metrics.margin))
     }
+
+    private func sum(_ amount: String, _ name: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(amount).font(.figure(.title3)).contentTransition(.numericText()).animation(.snappy, value: amount)
+            Text(name).font(.text(.subheadline)).foregroundStyle(.muted)
+        }
+        .accessibilityElement(children: .combine)
+    }
 }
 
 /// What was just taken or shared, until its pages are ready.
@@ -124,7 +151,7 @@ private struct ImportRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            ProgressView()
+            TurningCoin(size: 24)
             Text(count == 1 ? "Beleg wird übernommen" : "\(count) Belege werden übernommen").foregroundStyle(.secondary)
         }
         .font(.text(.subheadline))
@@ -173,7 +200,7 @@ private struct TodoCard: View {
         let isLarge = size.isAccessibilitySize
         let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 13))
         layout {
-            Coin(glyph: .category(row.category), state: .needed)
+            Coin(glyph: .category(row.icon), state: .needed)
             VStack(alignment: .leading, spacing: 1) {
                 Text(text).fontWeight(.semibold).lineLimit(isLarge ? 6 : 3)
                 if text != row.title { Text(row.title).font(.text(.subheadline)).foregroundStyle(.muted).lineLimit(isLarge ? 3 : 1) }
@@ -247,7 +274,7 @@ struct ReceiptRowView: View {
         // and the coin stands above, or long words break in the middle
         let outer = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(alignment: .center, spacing: 10))
         outer {
-            Coin(glyph: .category(row.category), state: row.coin, isInColumn: true)
+            Coin(glyph: .category(row.icon), state: row.coin, isInColumn: true)
             layout {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(row.title).fontWeight(.semibold).lineLimit(isLarge ? 4 : 1)
@@ -277,6 +304,8 @@ struct ReceiptRowView: View {
 
 private struct EmptyOverview: View {
     let any: Bool
+    /// nil = there is a server.
+    let connect: (() -> Void)?
     let clear: () -> Void
 
     var body: some View {
@@ -284,6 +313,8 @@ private struct EmptyOverview: View {
             Text(any ? "Dazu gibt es keinen Beleg." : "Noch keine Ausgaben.").foregroundStyle(.muted)
             if any {
                 Button("Filter entfernen", action: clear).buttonStyle(.word)
+            } else if let connect {
+                Button("Mit einem Server koppeln", action: connect).buttonStyle(.word)
             }
         }
         .frame(maxWidth: .infinity)

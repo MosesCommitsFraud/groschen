@@ -10,7 +10,7 @@ struct ReceiptHead: View {
     var body: some View {
         let isOpen = !receipt.closed
         VStack(spacing: 16) {
-            Head(coin: Coin(glyph: .category(receipt.field(.category).raw), state: receipt.coin, size: 92)) {
+            Head(coin: Coin(glyph: .category(receipt.icon), state: receipt.coin, size: 92)) {
                 Tappable(isEnabled: isOpen) { change(.text(.what)) } label: { title }
             } amount: {
                 amount
@@ -35,9 +35,8 @@ struct ReceiptHead: View {
                 VStack(spacing: 0) {
                     HeadAmount(text: gross.text.isEmpty ? "0 €" : gross.text)
                         .opacity(gross.text.isEmpty ? 0.4 : 1)
-                        // that it can be changed shows nowhere else
-                        .overlay(alignment: .trailing) { if isOpen { Glyph.pencil.image.font(.system(size: 17)).foregroundStyle(.muted).offset(x: 28) } }
-                        .padding(.horizontal, 32)
+                        .overlay(alignment: .trailing) { if isOpen { Glyph.pencil.image.roundKey().offset(x: 46) } }
+                        .padding(.horizontal, 50)
                     if receipt.foreign, !euro.isEmpty { Text(euro).monospacedDigit().foregroundStyle(.muted) }
                 }
             }
