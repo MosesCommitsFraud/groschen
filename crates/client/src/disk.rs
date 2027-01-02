@@ -10,11 +10,13 @@ use serde::de::DeserializeOwned;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{File, TryLockError};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
 /// Files that can be fetched again may take this much.
 const CACHE: u64 = 500 * 1024 * 1024;
+const DAY: Duration = Duration::from_secs(24 * 3600);
 
 /// What an older version has stored may lack what this one knows: then everything is fetched once more.
 const APP: &str = env!("CARGO_PKG_VERSION");
@@ -136,6 +138,11 @@ impl Disk {
         Ok(rows.iter().filter_map(|v| serde_json::from_str(v).ok()).collect())
     }
 
+    /// Actions nobody wants any more.
+    pub fn drop_ops(&mut self, ids: &[String]) -> Result<()> {
+        self.write(|tx| ids.iter().try_for_each(|id| tx.execute("DELETE FROM ops WHERE id=?1", [id]).map(|_| ())).map_err(Into::into))
+    }
+
     /// The server has done it.
     pub fn sent(&self, id: &str) -> Result<()> {
         self.db.execute("UPDATE ops SET sent=1 WHERE id=?1", [id])?;
@@ -165,8 +172,15 @@ impl Disk {
         is_file_id(id).then(|| self.dir.join("files").join(id))
     }
 
+    /// For somebody who opens it, which [`Disk::tidy`] goes by.
     pub fn file(&self, id: &str) -> Option<PathBuf> {
-        self.path(id).filter(|p| p.exists())
+        let path = self.path(id)?;
+        let m = path.metadata().ok()?;
+        // not every system notes down when something was read, and once a day is enough
+        if m.modified().is_ok_and(|t| t.elapsed().is_ok_and(|e| e > DAY)) {
+            File::options().append(true).open(&path).and_then(|f| f.set_modified(SystemTime::now())).ok();
+        }
+        Some(path)
     }
 
     /// Complete or not at all.
@@ -194,21 +208,24 @@ impl Disk {
         Ok(path)
     }
 
-    /// Makes room: the files not looked at for the longest time go first. `keep` is not at the server yet.
-    pub fn tidy(&self, keep: &BTreeSet<String>) -> Result<()> {
+    /// Makes room: the files not looked at for the longest time go first, and all that nobody has opened for so many
+    /// days. `keep` is not at the server yet.
+    pub fn tidy(&self, keep: &BTreeSet<String>, days: Option<u16>) -> Result<()> {
+        let oldest = days.and_then(|d| SystemTime::now().checked_sub(DAY * u32::from(d)));
         let mut files = vec![];
         for f in std::fs::read_dir(self.dir.join("files"))? {
             let f = f?;
             let (name, m) = (f.file_name().to_string_lossy().into_owned(), f.metadata()?);
             if !keep.contains(&name) {
-                files.push((m.accessed().or(m.modified())?, m.len(), f.path()));
+                let used = m.accessed().ok().max(m.modified().ok()).ok_or("no times")?;
+                files.push((used, m.len(), f.path()));
             }
         }
         files.sort_by_key(|f| std::cmp::Reverse(f.0));
         let mut room = 0;
-        for (_, size, path) in files {
+        for (used, size, path) in files {
             room += size;
-            if room > CACHE {
+            if room > CACHE || oldest.is_some_and(|o| used < o) {
                 std::fs::remove_file(path).ok();
             }
         }

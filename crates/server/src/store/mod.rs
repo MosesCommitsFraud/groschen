@@ -19,7 +19,7 @@ pub use queue::{EXCHANGE, Job};
 pub use snapshot::make_valid;
 
 use groschen_link::proto::{DeviceKind, ErrorCode};
-use groschen_model::{Access, Lists, LogLine, Person, Rate, new_id};
+use groschen_model::{Access, Lists, LogLine, Person, Policy, Rate, new_id};
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -215,6 +215,10 @@ fn hex(b: &[u8]) -> String {
 
 fn lists(c: &Connection) -> Result<Lists> {
     Ok(meta(c, "lists")?.unwrap_or_default())
+}
+
+fn policy(c: &Connection) -> Result<Policy> {
+    Ok(meta(c, "policy")?.unwrap_or_default())
 }
 
 /// The device and its person, whatever their standing.

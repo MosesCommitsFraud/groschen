@@ -248,6 +248,7 @@ impl Server {
                 Admin::PutLists { lists } => s.put_lists(device, lists).map(done)?,
                 Admin::SetRate { rate } => s.set_rate(device, rate).map(done)?,
                 Admin::RemoveRate { place, from } => s.remove_rate(device, &place, from).map(done)?,
+                Admin::SetPolicy { policy } => s.set_policy(device, policy).map(done)?,
                 Admin::CompanyCode => {
                     s.is_admin(device)?;
                     code(s.company_code()?, true, 0)?

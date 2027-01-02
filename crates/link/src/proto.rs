@@ -1,7 +1,7 @@
 //! The messages between device and server: CBOR, each with its length in front. Every request has its own stream.
 
 use chrono::NaiveDate;
-use groschen_model::{Access, FileRef, Item, Lists, LogLine, Op, Outcome, Person, Rate, Receipt, Trip};
+use groschen_model::{Access, FileRef, Item, Lists, LogLine, Op, Outcome, Person, Policy, Rate, Receipt, Trip};
 use iroh::endpoint::{RecvStream, SendStream};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
@@ -72,13 +72,14 @@ pub enum Request {
     Account,
     /// A new key with which the person gets back in when all devices are lost. The one before no longer works.
     NewRecoveryKey,
-    /// Deletes everything of this person that does not have to be kept, and removes all of their devices.
+    /// Deletes everything of this person that may be deleted, and removes all of their devices. For admins, and for
+    /// everybody where the [`Policy`] allows it.
     DeleteAll,
     /// How the AI is doing, and whether this person uses it.
     Ai,
     /// Whether the AI reads this person's receipts.
     SetAi { on: bool },
-    /// New categories for everybody. Those whose id is there already stay as they are.
+    /// New categories for everybody, from admins only. Those whose id is there already stay as they are.
     AddCategories { categories: Vec<Item> },
     Admin(Admin),
 }
@@ -123,6 +124,8 @@ pub enum Admin {
     /// A per diem rate, new or in place of the one for the same place from the same day on.
     SetRate { rate: Rate },
     RemoveRate { place: String, from: NaiveDate },
+    /// What everybody else may delete, and when the devices free storage.
+    SetPolicy { policy: Policy },
     /// The company's code as [`crate::Ticket`] text.
     CompanyCode,
     /// A code with which one device gets in without waiting. `person`: who it is for, such as somebody with a new phone;
@@ -214,6 +217,8 @@ pub struct Me {
     pub company: String,
     pub ai: bool,
     pub dictation: bool,
+    /// What the admins allow everybody else.
+    pub policy: Policy,
     /// Version of the server.
     pub version: String,
 }
@@ -331,6 +336,7 @@ impl Request {
                 Admin::PutLists { .. } => "put-lists",
                 Admin::SetRate { .. } => "set-rate",
                 Admin::RemoveRate { .. } => "remove-rate",
+                Admin::SetPolicy { .. } => "set-policy",
                 Admin::CompanyCode => "company-code",
                 Admin::Invite { .. } => "invite",
                 Admin::Withdraw { .. } => "withdraw",

@@ -10,7 +10,7 @@ use crate::update::Update;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use groschen_client::link::proto::{Account, Admin, AiState, Device, Stored};
-use groschen_model::{format, rates};
+use groschen_model::{Deletable, Policy, format, rates};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Part {
@@ -90,6 +90,8 @@ pub struct Settings {
 }
 
 const THEMES: [Choice; 3] = [Choice::System, Choice::Light, Choice::Dark];
+/// After how long devices let go of what the server has.
+const FREE: [(&str, Option<u16>); 4] = [("Nie", None), ("7 Tage", Some(7)), ("30 Tage", Some(30)), ("90 Tage", Some(90))];
 const PROJECT: &str = "https://github.com/MosesCommitsFraud/groschen";
 /// The widest a part gets; the one with the chart gets more.
 const COLUMN: f32 = 860.;
@@ -107,6 +109,12 @@ fn setting(name: impl Into<SharedString>, note: impl Into<SharedString>, control
         .py(px(9.))
         .child(div().flex_1().min_w_0().child(name).when(!note.is_empty(), |d| d.child(div().small().text_color(cx.look().muted).child(note))))
         .child(div().flex().flex_shrink_0().max_w(relative(0.62)).items_center().gap(px(8.)).child(control))
+}
+
+/// With a wide switch, which goes below the words where there is no room beside them.
+fn setting_or_below(name: &'static str, note: &'static str, control: impl IntoElement, cx: &App) -> Div {
+    let words = div().flex_1().flex_basis(px(240.)).min_w_0().child(name).child(div().small().text_color(cx.look().muted).child(note));
+    div().flex().flex_wrap().items_center().gap_x(px(24.)).gap_y(px(10.)).min_h(px(52.)).px(px(16.)).py(px(9.)).child(words).child(div().flex_shrink_0().child(control))
 }
 
 /// Something that can only be read.
@@ -145,6 +153,11 @@ fn switch(id: &'static str, name: &'static str, on: bool, cx: &App) -> Stateful<
 
 fn many(n: usize, one: &str, more: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { more })
+}
+
+/// "30 Tagen"
+fn days(n: u16) -> String {
+    many(n.into(), "Tag", "Tagen")
 }
 
 /// "Vor 5 Minuten"
@@ -477,13 +490,22 @@ impl Desk {
             };
             this.confirm("Dieses Gerät trennen?", text, "Trennen", |this, w, cx| this.leave(w, cx), w, cx)
         }));
-        let delete = button("delete-all", Kind::Plain, cx).text_color(t.danger).child("Alles löschen").on_click(cx.listener(|this, _, w, cx| {
-            this.confirm("Alles auf dem Server löschen?", "Deine Belege und Reisen verschwinden, und alle deine Geräte werden getrennt. Was schon geprüft ist, muss die Firma aufbewahren und bleibt dort. Das lässt sich nicht rückgängig machen.", "Löschen", |this, w, cx| this.delete_everything(w, cx), w, cx)
+        let text = if me.admin {
+            "Deine Belege und Reisen verschwinden, und alle deine Geräte werden getrennt. Was schon geprüft ist, muss die Firma aufbewahren und bleibt dort. Das lässt sich nicht rückgängig machen."
+        } else {
+            "Deine Belege und Reisen verschwinden, soweit du sie löschen darfst, und alle deine Geräte werden getrennt. Der Rest bleibt auf dem Server. Das lässt sich nicht rückgängig machen."
+        };
+        let delete = button("delete-all", Kind::Plain, cx).text_color(t.danger).child("Alles löschen").on_click(cx.listener(move |this, _, w, cx| {
+            this.confirm("Alles auf dem Server löschen?", text, "Löschen", |this, w, cx| this.delete_everything(w, cx), w, cx)
         }));
+        let mut out = vec![setting("Dieses Gerät trennen", "", leave, cx)];
+        if self.state.may_delete_all() {
+            out.push(setting("Meine Daten auf dem Server", "", delete, cx));
+        }
         vec![
             section("", rows, cx),
             section("Wiederherstellung", vec![setting("Wiederherstellungsschlüssel", note, keys, cx)], cx),
-            section("Abmelden", vec![setting("Dieses Gerät trennen", "", leave, cx), setting("Meine Daten auf dem Server", "", delete, cx)], cx),
+            section("Abmelden", out, cx),
         ]
     }
 
@@ -571,7 +593,11 @@ impl Desk {
         }
         if let Some((here, free)) = &self.settings.room {
             let mut rows = rows(here, cx);
-            if free.bytes > 0 {
+            if let Some(n) = self.state.policy.free_after {
+                rows.push(fact("Freigeben, was ungeöffnet bleibt", format!("Nach {}", days(n)), cx));
+            }
+            // everybody else's devices do it by themselves, if the admins want that
+            if free.bytes > 0 && self.state.me.admin {
                 let b = disabled(button("free-room", Kind::Plain, cx), self.settings.busy).child(format!("{} freigeben", format::size(free.bytes))).on_click(cx.listener(|this, _, _, cx| this.free_room(cx)));
                 rows.push(setting("Platz schaffen", "Was auf dem Server liegt, wird beim Öffnen wieder geladen", b, cx));
             }
@@ -597,12 +623,44 @@ impl Desk {
             let b = button(("to-list", i), Kind::Plain, cx).child("Bearbeiten").on_click(cx.listener(move |this, _, w, cx| this.show_list(i, w, cx)));
             setting(name, n.to_string(), b, cx)
         }).collect();
-        let mut all = vec![section("Personen", people, cx), section("Listen", lists, cx)];
+        let mut all = vec![section("Personen", people, cx), section("Listen", lists, cx), section("Löschen und Speicher", self.policy_rows(cx), cx)];
         if let Some(f) = rates::find(&s.rates, "", self.today()) {
             let money = |c| format::money(c, "EUR");
             all.push(section("Tagegeld in Deutschland", vec![fact("Ganzer Tag", money(f.rate.full), cx), fact("An- und Abreise", money(f.rate.part), cx), fact("Nacht ohne Beleg", money(f.rate.night), cx)], cx));
         }
         all
+    }
+
+    /// What everybody but the admins may do.
+    fn policy_rows(&self, cx: &mut Context<Self>) -> Vec<Div> {
+        let (me, now) = (cx.entity(), self.state.policy);
+        let set = move |change: &dyn Fn(&mut Policy), cx: &mut App| {
+            me.update(cx, |this, cx| {
+                let client = this.client.clone();
+                // all three go together: what was changed just before must not be undone with this one
+                let mut policy = client.state().policy;
+                change(&mut policy);
+                this.at_server("", async move {
+                    client.admin(Admin::SetPolicy { policy }).await?;
+                    client.sync().await
+                }, cx);
+            })
+        };
+        let at = |found: Option<usize>| found.unwrap_or(usize::MAX);
+        let delete = segments("may-delete", &Deletable::ALL.map(Deletable::label), at(Deletable::ALL.iter().position(|d| *d == now.delete)), {
+            let set = set.clone();
+            move |i, _, cx| set(&|p| p.delete = Deletable::ALL[i], cx)
+        }, cx);
+        let free = segments("free-after", &FREE.map(|f| f.0), at(FREE.iter().position(|f| f.1 == now.free_after)), {
+            let set = set.clone();
+            move |i, _, cx| set(&|p| p.free_after = FREE[i].1, cx)
+        }, cx);
+        let clear = switch("may-delete-all", "Alles auf einmal löschen", now.delete_all, cx).when(self.settings.busy, |d| d.opacity(0.5)).on_click(move |_, _, cx| set(&|p| p.delete_all ^= true, cx));
+        vec![
+            setting_or_below("Eigene Belege und Reisen löschen", "Geprüftes bleibt immer, Admins dürfen den Rest löschen", delete, cx),
+            setting("Alles auf einmal löschen", "Trennt auch alle Geräte der Person", clear, cx),
+            setting_or_below("Platz auf Geräten freigeben", "Was so lange ungeöffnet blieb und auf dem Server liegt", free, cx),
+        ]
     }
 
     fn part_keys(&self, cx: &mut Context<Self>) -> Vec<Div> {

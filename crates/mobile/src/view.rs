@@ -181,6 +181,8 @@ pub struct ReceiptRow {
     /// In euros, only for another currency.
     pub euro: String,
     pub status: Status,
+    /// Whether the person may delete it: the admins decide that.
+    pub deletable: bool,
     pub status_label: String,
     pub unsent: bool,
     /// There are doubtful values or something odd.
@@ -242,6 +244,8 @@ pub struct ReceiptInfo {
     /// Checked or refunded: the person can no longer change it.
     pub closed: bool,
     pub status: Status,
+    /// Whether the person may delete it: the admins decide that.
+    pub deletable: bool,
     pub status_label: String,
     /// Name of the Phosphor icon that stands for its category.
     pub icon: String,
@@ -420,22 +424,6 @@ pub fn calendar(s: &State, day: NaiveDate) -> CalendarMonth {
     }
 }
 
-/// A category as it is edited.
-#[derive(Debug, Clone, PartialEq, uniffi::Record)]
-pub struct Category {
-    pub id: String,
-    pub name: String,
-    pub icon: String,
-    /// No longer offered.
-    pub retired: bool,
-    /// By this person: an admin may change all of them, everybody those they have just made.
-    pub editable: bool,
-}
-
-pub fn categories(s: &State) -> Vec<Category> {
-    s.lists.categories.iter().map(|c| Category { id: c.id.clone(), name: c.name.clone(), icon: s.lists.icon(&c.id).into(), retired: c.retired, editable: s.me.admin || s.own_categories.contains(&c.id) }).collect()
-}
-
 fn total(s: &Sum) -> Total {
     Total { euro: format::money(s.euro, "EUR"), open: if s.open == 0 { String::new() } else { format::money(s.open, "EUR") }, count: s.count as u32, unknown: s.unknown as u32 }
 }
@@ -476,6 +464,7 @@ pub(crate) fn row(s: &State, r: &Receipt) -> ReceiptRow {
     let amount = r.fields.gross.map(|g| format::money(g, r.currency())).unwrap_or_default();
     ReceiptRow {
         id: r.id.clone(),
+        deletable: s.may_delete(r),
         to_fill: r.is_to_fill(),
         title: title(r),
         merchant: if r.fields.what.is_empty() { String::new() } else { r.fields.merchant.clone() },
@@ -527,6 +516,7 @@ pub fn receipt(s: &State, r: &Receipt) -> ReceiptInfo {
     let c = r.currency();
     ReceiptInfo {
         id: r.id.clone(),
+        deletable: s.may_delete(r),
         to_fill: r.is_to_fill(),
         title: title(r),
         closed: r.status.is_closed(),

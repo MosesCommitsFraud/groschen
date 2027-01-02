@@ -59,7 +59,7 @@ $views = @(
     @("schmal-nutzung", "person", "light", "480x760", "usage"),
     @("ki", "admin", "dark", "1200x800", "ai"),
     @("speicher", "admin", "light", "1200x800", "storage"),
-    @("verwaltung", "admin", "light", "1200x800", "company"),
+    @("verwaltung", "admin", "light", "1200x1000", "company"),
     @("tastatur", "admin", "dark", "1200x800", "keys"),
     @("ueber", "person", "light", "1200x800", "about"),
     @("laden", "person", "light", "1200x800", "busy"),

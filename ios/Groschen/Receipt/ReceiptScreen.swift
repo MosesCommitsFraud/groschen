@@ -47,6 +47,8 @@ struct ReceiptScreen: View {
                             if store.home.ai && receipt.status != .reading && !(receipt.files.isEmpty && receipt.spoken.isEmpty) {
                                 Button("Neu lesen", glyph: .again) { store.attempt { try store.core.readAgain(receipt: id) } }
                             }
+                        }
+                        if receipt.deletable {
                             Divider()
                             Button("Löschen", glyph: .trash, role: .destructive) {
                                 if store.delete(id) { dismiss() }

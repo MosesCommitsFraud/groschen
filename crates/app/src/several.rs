@@ -90,7 +90,7 @@ impl Desk {
         if self.state.me.admin && all.iter().any(|r| !r.status.is_closed()) {
             c.push(Choice::new("reject", "Ablehnen").icon("x").line());
         }
-        if all.iter().any(|r| !r.status.is_closed()) {
+        if all.iter().any(|r| self.state.may_delete(r)) {
             c.push(Choice::new("delete", "Löschen").icon("trash").detail("Entf").danger().line());
         }
         self.choose(

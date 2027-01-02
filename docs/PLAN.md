@@ -41,7 +41,17 @@ A device's key lives in the system's keychain.
 
 Both codes are random and long, and they name the server and its key. Without one nobody reaches the sign-in, so no e-mail address and no password are needed.
 
-The iPhone app also works without a server: receipts stay on the device and are sent once it is paired. On the iPhone a person deletes single receipts and trips that have not been checked. Clearing the server or freeing storage is not offered there: an admin is to decide what may go.
+The iPhone app also works without a server: receipts stay on the device and are sent once it is paired. Until then everything on it may be deleted, and what was deleted is never sent.
+
+**Deleting and storage** are a matter for admins. They set for the whole company, in the desktop app under “Verwaltung”:
+
+| | At first | Choices |
+|---|---|---|
+| Which of their own receipts and trips people may delete | open ones: no admin has asked about them or rejected them | open, all that were not checked, none |
+| Whether people may clear everything of theirs on the server | no | no, yes |
+| After how long devices let go of originals that are on the server and were not opened | never | never, 7, 30 or 90 days |
+
+Admins may always delete what was not checked. What was checked stays, whatever is set. The server enforces the first two, every device gets all three with the exchange and offers only what is allowed. Without a setting, a device still keeps no more than 500 MB that it can fetch again. The iPhone follows the rules and has no options for them.
 
 | | Employee | Admin |
 |---|---|---|
@@ -49,12 +59,13 @@ The iPhone app also works without a server: receipts stay on the device and are 
 | View and download other people's receipts | no | yes, only in the desktop app |
 | Check, ask a question, reject, pay out, compile | no | yes |
 | Invite and confirm people, block devices | no | yes |
+| Add and change categories, set what may be deleted | no | yes |
 
 The server checks on **every** request who a receipt belongs to. Only the admin page hands out admin rights. The admin area additionally asks for Windows Hello or Touch ID, if set up, and once confirmed not again for a week on this computer.
 
 ## Receipt
 
-**Fields:** what, who, occasion, merchant, date, gross, net and tax per rate, currency, payment method, category, trip, customer or project, cost center. The AI suggests everything, everything can be changed. Categories and cost centers come from lists the admin maintains. Categories are a matter for admins: the iPhone only shows them. The cost center is preset per person and is a matter for whoever checks the receipt: the iPhone does not ask for it and shows it only when something is odd about it.
+**Fields:** what, who, occasion, merchant, date, gross, net and tax per rate, currency, payment method, category, trip, customer or project, cost center. The AI suggests everything, everything can be changed. Categories and cost centers come from lists the admin maintains. Only admins add, change or hide categories: the server refuses everybody else, and the iPhone only shows them. If an older app still sends one of its own, the person is told, and the receipt arrives without a category. The cost center is preset per person and is a matter for whoever checks the receipt: the iPhone does not ask for it and shows it only when something is odd about it.
 
 **Status:** `reading → open → checked → refunded`, plus `question` and `rejected`, each with a text. In the apps: “wird gelesen”, “offen”, “geprüft”, “erstattet”, “Rückfrage”, “Abgelehnt”.
 
@@ -89,7 +100,7 @@ The server checks on **every** request who a receipt belongs to. Only the admin 
 - It starts on the **overview**: on top the figures that matter, each leading to what it is made of: still open, to pay out (admins), whose turn it is, to check. Below them what was spent in the month or year, as bars with a table by category, trip or person in the same card. Beside it what waits for the person, first what there is to do and then for what, and the latest receipts; in a smaller window these stand one below the other.
 - On the left a bar that leads to the overview and to the receipts: by what has to be done (“Du bist dran”, your turn; “Zu prüfen”, to check; “Auszahlen”, pay out; “Erledigt”, done), by trip and, for admins, by person. The headings “Reisen” (trips) and “Personen” (people) open their pages. It takes the whole height: at the top the name of the app as a wordmark, then the company name, under which admins choose between everybody's receipts and their own, and the search, at the bottom the settings. It folds down to its icons, with the button above the page or Ctrl+B, and glides while it does. In a narrow window it turns into a menu in the title bar.
 - The strip above the page does not name the page again: it folds the bar, says what is going on and has “Neuer Beleg” (new receipt).
-- **Settings:** their parts stand in the bar in place of the pages, Esc leads back. General (colors, animations, start, checking, compiling), access (recovery key, disconnecting, deleting everything), devices, usage, AI, storage, for admins the company (people, lists, per diem), keyboard, about.
+- **Settings:** their parts stand in the bar in place of the pages, Esc leads back. General (colors, animations, start, checking, compiling), access (recovery key, disconnecting, deleting everything where it is allowed), devices, usage, AI, storage, for admins the company (people, lists, deleting and storage, per diem), keyboard, about.
 - **Usage** (“Nutzung”) shows for 30 days or 12 months how many receipts were entered, as a photo, PDF or e-invoice, who filled in the fields and what space they take, broken down by person or model.
 - **While something loads,** a piece of a thin ring runs around. What is faster shows none.
 - Ctrl+K opens a **command menu** that finds receipts, trips, people, pages and commands.
@@ -232,7 +243,7 @@ In order. Each one ends runnable, with tests, a new version and an updated plan.
 - [x] The installer opens a setup window of its own, drawn by the app: falling coins are the progress, at the end they form the row of the icon. Every merge that changes the desktop app publishes its version as a release on GitHub
 - [x] iPhone: usable without a server, devices, recovery key, AI, storage and categories in the settings, calendar
 - [x] iPhone: light or dark and “Über Groschen” in the settings, categories and storage only to look at, dictation as a sheet
-- [ ] Desktop and server: only admins add categories (the server still accepts new ones from everybody), and admins set what may be deleted and when devices free storage. Until then the desktop still offers both to everybody
+- [x] Only admins add categories, and they set what may be deleted and when devices free storage: enforced by the server, set in the desktop app, followed by the iPhone
 - [x] Desktop: recovery key, AI, storage and usage in the settings
 - [ ] Desktop: show the icons of the categories and pick them, calendar
 - [x] Desktop: another typeface, more room used, lists and rates as tables, a fuller chat, a wordmark, Windows Hello only once a week

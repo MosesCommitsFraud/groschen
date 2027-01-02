@@ -173,7 +173,7 @@ mod tests {
     use super::*;
     use crate::id::new_id;
     use crate::receipt::{Fields, Payment};
-    use crate::{Lists, rates, rules, settlement};
+    use crate::{Lists, Policy, rates, rules, settlement};
     use chrono::NaiveDate;
 
     fn receipt(person: &str, status: Status, cents: Cents, payment: Payment) -> Receipt {
@@ -185,7 +185,7 @@ mod tests {
         Trip { id: new_id(), person: person.into(), start: at(from, 7), end: at(to, 20), status, ..Default::default() }
     }
 
-    const CHIEF: Actor = Actor { person: "C", admin: true };
+    const CHIEF: Actor = Actor { person: "C", admin: true, policy: Policy::ALONE };
 
     #[test]
     fn only_what_was_checked_is_due() {
@@ -211,7 +211,7 @@ mod tests {
         let (lr, tr, rates) = (l.iter().collect::<Vec<_>>(), t.iter().collect::<Vec<_>>(), rates::preset());
         let p = Payout { id: new_id(), ..due(&l, &tr, &rates)["A"].payout.clone() };
         let pay = Action::Pay(p.clone());
-        assert!(apply(&pay, &lr, &tr, &rates, Actor { person: "A", admin: false }, 9).is_err());
+        assert!(apply(&pay, &lr, &tr, &rates, Actor { person: "A", admin: false, policy: Policy::ALONE }, 9).is_err());
         // an amount was corrected, a receipt reopened, or one is in it twice
         let other = Receipt { fields: Fields { gross: Some(1001), ..l[0].fields.clone() }, ..l[0].clone() };
         let open = Receipt { status: Status::Open, ..l[0].clone() };
@@ -254,7 +254,7 @@ mod tests {
         assert!(set(&r, Status::Rejected, " ").is_err());
         let (no, log) = set(&r, Status::Rejected, "Privat").unwrap();
         assert_eq!((no.status, no.reason.as_str(), log[0].new.as_str()), (Status::Rejected, "Privat", "Abgelehnt: Privat"));
-        let own = Actor { person: "A", admin: false };
+        let own = Actor { person: "A", admin: false, policy: Policy::ALONE };
         let act = |a: Action| rules::apply(&a, Some(&no), own, 2, &Lists::default(), "");
         assert!(act(Action::Edit { receipt: r.id.clone(), changes: vec![] }).is_err());
         assert!(act(Action::Delete { receipt: r.id.clone() }).is_ok(), "it never got into the books");

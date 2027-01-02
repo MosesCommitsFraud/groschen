@@ -293,7 +293,7 @@ impl Desk {
                     .when(sum.by_company != 0, |d| d.child(line("davon Firma bezahlt".into(), sum.by_company)))
                     .when(!selection.trips.is_empty(), |d| d.child(line(format!("Pauschalen für {}", n(selection.trips.len(), "Reise", "Reisen")), sum.allowance)))
                     .child(div().flex().items_baseline().strong().child(div().flex_1().child("Erstattung")).child(div().digits().child(format::money(sum.refund, "EUR"))));
-                let forms = segments("export-form", &if wide < 540. { ["PDF", "ZIP", "Excel"] } else { Form::ALL.map(Form::label) }, e.form, move |i, _, cx| me.update(cx, |this, cx| {
+                let forms = segments("export-form", &if wide < 660. { ["PDF", "ZIP", "Excel"] } else { Form::ALL.map(Form::label) }, e.form, move |i, _, cx| me.update(cx, |this, cx| {
                     if let Some(e) = this.export.as_mut() {
                         e.form = i;
                     }
@@ -344,7 +344,7 @@ impl Desk {
                         .id("export")
                         .track_focus(&e.focus)
                         .occlude()
-                        .w(px(520f32.min(wide - 32.)))
+                        .w(px(620f32.min(wide - 32.)))
                         .p(px(EDGE))
                         .gap(px(6.))
                         .key_context("Dialog")
