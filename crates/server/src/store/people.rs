@@ -1,6 +1,7 @@
 //! People, their devices, and the codes with which they get in.
 
 use super::{By, OPERATOR, Result, Refused, Store, Who, admin, invalid, known, line, lists, meta, not_allowed, note, person, person_row, set_meta, touch, unword, who, word};
+use chrono::NaiveDate;
 use groschen_link::proto::{Device, ErrorCode, NewDevice, PersonDevices};
 use groschen_model::id::to_text;
 use groschen_model::{Access, CostCenter, Item, Lists, Person, Rate, new_id};
@@ -263,6 +264,42 @@ pub(super) fn put_lists(tx: &Transaction, at: i64, by: By, mut new: Lists) -> Re
     note(tx, "lists", at, by, &lines)
 }
 
+fn change_rates(tx: &Transaction, at: i64, by: By, change: impl FnOnce(&mut Vec<Rate>)) -> Result<()> {
+    let old: Vec<Rate> = meta(tx, "rates")?.unwrap_or_default();
+    let mut rates = old.clone();
+    change(&mut rates);
+    if rates.len() > 5_000 || rates.iter().any(|r| r.name.is_empty() || r.place.len() > 64 || r.until.is_some_and(|u| u < r.from) || [r.full, r.part, r.night].iter().any(|v| !(0..=1_000_000).contains(v))) {
+        return invalid("Ein Satz hat keinen Namen, endet vor seinem Beginn oder ist zu hoch.");
+    }
+    if old == rates {
+        return Ok(());
+    }
+    let show = |r: &Rate| format!("{} ab {}: {} / {} / {}", r.name, groschen_model::format::date(r.from), groschen_model::format::money(r.full, "EUR"), groschen_model::format::money(r.part, "EUR"), groschen_model::format::money(r.night, "EUR"));
+    let gone = old.iter().filter(|r| !rates.contains(r)).map(|r| line("Spesensatz", show(r), ""));
+    let new = rates.iter().filter(|r| !old.contains(r)).map(|r| line("Spesensatz", "", show(r)));
+    let lines: Vec<_> = gone.chain(new).take(500).collect();
+    set_meta(tx, "rates", &rates)?;
+    touch(tx, "rates")?;
+    note(tx, "rates", at, by, &lines)
+}
+
+/// Puts a rate in its place: the one before ends the day before, and it ends itself before the next one begins.
+fn put_rate(all: &mut Vec<Rate>, mut new: Rate) {
+    if let Some(r) = all.iter_mut().find(|r| (&r.place, r.from) == (&new.place, new.from)) {
+        *r = new;
+        return;
+    }
+    for r in all.iter_mut().filter(|r| r.place == new.place && r.from < new.from && r.until.is_none_or(|u| u >= new.from)) {
+        r.until = new.from.pred_opt();
+    }
+    if let Some(next) = all.iter().filter(|r| r.place == new.place && r.from > new.from).map(|r| r.from).min()
+        && new.until.is_none_or(|u| u >= next)
+    {
+        new.until = next.pred_opt();
+    }
+    all.push(new);
+}
+
 impl Store {
     /// The person of a device, whatever their standing; None for strangers.
     pub fn person_of(&self, device: &str) -> Result<Option<Person>> {
@@ -494,6 +531,18 @@ impl Store {
         self.as_admin(device, |tx, at, w| put_lists(tx, at, w.by(), l))
     }
 
+    pub fn set_rate(&self, device: &str, new: Rate) -> Result<()> {
+        let new = Rate { place: new.place.trim().to_uppercase(), name: clean(&new.name, 200), ..new };
+        if !new.place.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+            return invalid("Das Kürzel darf nur Buchstaben, Ziffern und Striche enthalten.");
+        }
+        self.as_admin(device, |tx, at, w| change_rates(tx, at, w.by(), |all| put_rate(all, new)))
+    }
+
+    pub fn remove_rate(&self, device: &str, place: &str, from: NaiveDate) -> Result<()> {
+        self.as_admin(device, |tx, at, w| change_rates(tx, at, w.by(), |all| all.retain(|r| (r.place.as_str(), r.from) != (place, from))))
+    }
+
     // ---- the administration page and the command line
 
     pub fn everybody(&self) -> Result<Vec<PersonDevices>> {
@@ -514,15 +563,6 @@ impl Store {
 
     pub fn operator_remove_device(&self, device: &str) -> Result<()> {
         self.write(|tx| remove(tx, self.now(), OPERATOR, device))
-    }
-
-    /// Changes the lists as they are at this moment, so that nothing an admin does at the same time gets lost.
-    pub fn operator_lists(&self, change: impl FnOnce(&mut Lists) -> Result<()>) -> Result<()> {
-        self.write(|tx| {
-            let mut l = lists(tx)?;
-            change(&mut l)?;
-            put_lists(tx, self.now(), OPERATOR, l)
-        })
     }
 
     /// Somebody who does not have to wait; the code is for their first device. For the command line.
@@ -562,27 +602,6 @@ impl Store {
             }
             save(tx, &mut p)?;
             note(tx, id, self.now(), OPERATOR, &lines)
-        })
-    }
-
-    pub fn change_rates(&self, change: impl FnOnce(&mut Vec<Rate>) -> Result<()>) -> Result<()> {
-        self.write(|tx| {
-            let old: Vec<Rate> = meta(tx, "rates")?.unwrap_or_default();
-            let mut rates = old.clone();
-            change(&mut rates)?;
-            if rates.len() > 5_000 || rates.iter().any(|r| r.name.trim().is_empty() || r.place.len() > 64 || r.until.is_some_and(|u| u < r.from) || [r.full, r.part, r.night].iter().any(|v| !(0..=1_000_000).contains(v))) {
-                return invalid("Ein Satz hat keinen Namen, endet vor seinem Beginn oder ist zu hoch.");
-            }
-            if old == rates {
-                return Ok(());
-            }
-            let show = |r: &Rate| format!("{} ab {}: {} / {} / {}", r.name, groschen_model::format::date(r.from), groschen_model::format::money(r.full, "EUR"), groschen_model::format::money(r.part, "EUR"), groschen_model::format::money(r.night, "EUR"));
-            let gone = old.iter().filter(|r| !rates.contains(r)).map(|r| line("Spesensatz", show(r), ""));
-            let new = rates.iter().filter(|r| !old.contains(r)).map(|r| line("Spesensatz", "", show(r)));
-            let lines: Vec<_> = gone.chain(new).take(500).collect();
-            set_meta(tx, "rates", &rates)?;
-            touch(tx, "rates")?;
-            note(tx, "rates", self.now(), OPERATOR, &lines)
         })
     }
 

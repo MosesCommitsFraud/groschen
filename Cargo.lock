@@ -4214,6 +4214,7 @@ name = "groschen-link"
 version = "0.1.46"
 dependencies = [
  "base64 0.22.1",
+ "chrono",
  "ciborium",
  "getrandom 0.4.4",
  "groschen-model",

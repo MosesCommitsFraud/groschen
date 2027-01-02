@@ -1,5 +1,6 @@
 //! The messages between device and server: CBOR, each with its length in front. Every request has its own stream.
 
+use chrono::NaiveDate;
 use groschen_model::{Access, FileRef, Item, Lists, LogLine, Op, Outcome, Person, Rate, Receipt, Trip};
 use iroh::endpoint::{RecvStream, SendStream};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -119,6 +120,9 @@ pub enum Admin {
     SetPerson { person: String, name: Option<String>, cost_center: Option<String>, access: Option<Access> },
     RemoveDevice { device: String },
     PutLists { lists: Lists },
+    /// A per diem rate, new or in place of the one for the same place from the same day on.
+    SetRate { rate: Rate },
+    RemoveRate { place: String, from: NaiveDate },
     /// The company's code as [`crate::Ticket`] text.
     CompanyCode,
     /// A code with which one device gets in without waiting. `person`: who it is for, such as somebody with a new phone;
@@ -325,6 +329,8 @@ impl Request {
                 Admin::SetPerson { .. } => "set-person",
                 Admin::RemoveDevice { .. } => "remove-any-device",
                 Admin::PutLists { .. } => "put-lists",
+                Admin::SetRate { .. } => "set-rate",
+                Admin::RemoveRate { .. } => "remove-rate",
                 Admin::CompanyCode => "company-code",
                 Admin::Invite { .. } => "invite",
                 Admin::Withdraw { .. } => "withdraw",

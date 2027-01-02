@@ -7,99 +7,92 @@
 <!-- Shown by the platform in a frame without network (MCP Apps). Names come from outside: everything goes into the page
      as text, never as HTML. -->
 <style>
-/* The platform passes its main colours; the steps between them are mixed from the text colour, so they fit any ground. */
+/* One surface, hairlines instead of boxes, small controls: like the platform around it. It passes its main colours; the
+   steps between them are mixed from the text colour, so they fit any ground. */
 :root {
   color-scheme: light dark;
-  --fg: var(--color-text-primary, light-dark(#1b1f1d, #eceeed));
-  --muted: var(--color-text-secondary, light-dark(#5d6461, #a3aaa7));
-  --accent: light-dark(#006d41, #57da98);
-  --on-accent: light-dark(#fff, #10201b);
+  --fg: var(--color-text-primary, light-dark(#161616, #fafafa));
+  --muted: var(--color-text-secondary, light-dark(#5c5c5c, #aeaeae));
+  --faint: light-dark(#767676, #8a8a8a);
+  --ring: var(--color-ring-primary, light-dark(#006d41, #57da98));
+  --good: light-dark(#007e3b, #57da98);
   --bad: var(--color-text-danger, light-dark(#a8322b, #ee8a80));
   --warn: light-dark(#8a5a00, #e6b860);
-  --line: color-mix(in srgb, var(--fg) 11%, transparent);
-  --edge: color-mix(in srgb, var(--fg) 24%, transparent);
-  --hover: color-mix(in srgb, var(--fg) 6%, transparent);
-  --field: light-dark(#fff, rgb(255 255 255 / 5%));
+  --hover: color-mix(in srgb, var(--fg) 5%, transparent);
+  --line: color-mix(in srgb, var(--fg) 10%, transparent);
+  --edge: color-mix(in srgb, var(--fg) 20%, transparent);
+  --plate: light-dark(#fff, rgb(255 255 255 / 3%));
+  --button: light-dark(#fff, rgb(255 255 255 / 6%));
+  --main: light-dark(#242424, #dbdbdb);
+  --on-main: light-dark(#fff, #161616);
 }
 * { box-sizing: border-box }
 html { background: transparent }
-body { margin: 0; padding: 4px; color: var(--fg); font: 14px/20px var(--font-sans, "Segoe UI", -apple-system, system-ui, sans-serif); -webkit-font-smoothing: antialiased }
+body { margin: 0; padding: 2px; color: var(--fg); font: 13px/20px var(--font-sans, "Segoe UI", -apple-system, system-ui, sans-serif); -webkit-font-smoothing: antialiased }
 button, input, select { font: inherit; color: inherit; margin: 0 }
-p, h2, h3 { margin: 0 }
-h2 { font-size: 15px; font-weight: 600 }
-h3 { font-size: 14px; font-weight: 600 }
-button { height: 30px; padding: 0 11px; border: 1px solid var(--edge); border-radius: 7px; background: transparent; white-space: nowrap; cursor: pointer }
-button:hover { background: var(--hover) }
+p, h1, h2 { margin: 0 }
+h1 { font-size: 15px; font-weight: 640; overflow-wrap: anywhere }
+h2 { font-size: 13px; font-weight: 560 }
+:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px }
+button { display: inline-flex; align-items: center; justify-content: center; height: 28px; padding: 0 11px; border: 0; border-radius: 6px; background: var(--button); box-shadow: 0 0 0 1px var(--edge); font-weight: 530; white-space: nowrap; flex: none; cursor: pointer }
+button:hover:not(:disabled) { background: linear-gradient(var(--hover), var(--hover)), var(--button) }
 button:disabled { opacity: .5; cursor: default }
-button.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 550 }
-button.main:hover { background: color-mix(in srgb, var(--accent) 88%, var(--fg)) }
+button.main { background: var(--main); color: var(--on-main); box-shadow: none }
+button.main:hover:not(:disabled) { background: var(--main); opacity: .9 }
+button.quiet { background: none; box-shadow: none; color: var(--muted) }
+button.quiet:hover:not(:disabled) { background: var(--hover); color: var(--fg) }
 button.bad { color: var(--bad) }
-button.link { border-color: transparent; color: var(--muted) }
-input, select { height: 30px; width: 100%; padding: 0 8px; border: 1px solid var(--edge); border-radius: 7px; background: var(--field); min-width: 0 }
-select option { color: #1b1f1d; background: #fff }
-input[type=checkbox] { width: 16px; height: 16px; padding: 0; accent-color: var(--accent); flex: none }
-input.sum { text-align: right }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
-label { display: grid; gap: 4px; min-width: 0 }
-label > span { color: var(--muted); font-size: 13px }
-label.check { display: flex; align-items: center; gap: 8px; height: 30px }
-label.check > span { color: var(--fg); font-size: 14px }
-.top { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 22px }
-.top nav { display: flex; flex: 1; gap: 18px; overflow-x: auto; scrollbar-width: none }
-.top nav button { height: 38px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--muted); border-bottom: 2px solid transparent }
-.top nav button:hover { color: var(--fg) }
-.top nav button:focus-visible { outline-offset: -3px }
-.top nav button[aria-selected=true] { color: var(--fg); font-weight: 600; border-color: var(--accent) }
-.stack { display: grid; gap: 34px }
-.head { display: flex; align-items: center; gap: 12px; min-height: 30px; margin-bottom: 6px }
-.head h2 { flex: 1 }
-.rows > * { border-top: 1px solid var(--line) }
-.rows.first > :first-child { border-top: 0 }
-.line { display: grid; align-items: center; gap: 4px 16px; min-height: 46px; padding: 7px 0 }
-.heads { min-height: 0; padding: 5px 0; color: var(--muted); font-size: 13px; border-top: 0 }
-.people { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) 96px }
-.wait { grid-template-columns: minmax(0, 1fr) auto }
-.item, .device { grid-template-columns: minmax(0, 1fr) 96px }
-.center { grid-template-columns: 90px minmax(0, 1fr) 96px }
-.rate { grid-template-columns: minmax(0, 1fr) 76px 76px 76px 96px }
-.fact { grid-template-columns: 130px minmax(0, 1fr) auto }
-.line > :last-child:is(button) { justify-self: end }
-.num { text-align: right; font-variant-numeric: tabular-nums }
-.tab-num { font-variant-numeric: tabular-nums }
+input, select { width: 100%; min-width: 0; height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: var(--button); box-shadow: 0 0 0 1px var(--edge) }
+input::placeholder { color: var(--faint) }
+select option { background: light-dark(#fff, #242424); color: var(--fg) }
 .muted { color: var(--muted) }
-.small { font-size: 13px }
-.cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.name { font-weight: 550 }
-.mark { color: var(--accent); font-size: 13px; margin-left: 8px; font-weight: 550 }
-.mark.warn, .warn { color: var(--warn) }
-.mark.bad, .bad { color: var(--bad) }
-.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
-.grow { flex: 1 }
-.edit { padding: 4px 0 18px; display: grid; gap: 14px }
-.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; align-items: end }
-.ask { padding: 10px 0 14px }
-.ask p { margin-bottom: 10px }
-.note { padding: 8px 12px; margin-bottom: 18px; border-radius: 7px; background: var(--hover) }
-.note.bad { color: var(--bad) }
-.code { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 18px; align-items: start; padding: 6px 0 4px }
-.code img { display: block; width: 190px; border-radius: 6px }
-.code code { display: block; font: 12px/18px ui-monospace, Consolas, monospace; overflow-wrap: anywhere; margin-bottom: 12px; user-select: all }
-.none { padding: 12px 0; color: var(--muted) }
-@media (max-width: 560px) {
-  .people { grid-template-columns: minmax(0, 1fr) 96px }
-  .people > :nth-child(2), .people > :nth-child(3) { grid-column: 1; grid-row: auto }
-  .people > :last-child { grid-column: 2; grid-row: 1 }
-  .people.heads { display: none }
-  .wait { grid-template-columns: 1fr; padding: 10px 0 }
-  .rate { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 10px 0 }
-  .rate > :first-child { grid-column: 1 / 3 }
-  .rate > :last-child { grid-column: 3; grid-row: 1 }
-  .rate.heads > :first-child, .rate.heads > :last-child { display: none }
-  .rate .num { text-align: left }
-  .fact { grid-template-columns: 76px minmax(0, 1fr) auto }
-  .top nav { gap: 15px; justify-content: space-between }
-  .top > button { display: none }
-  .code { grid-template-columns: 1fr }
+.small { font-size: 12px; line-height: 16px }
+.good { color: var(--good) } .warn { color: var(--warn) } .bad { color: var(--bad) }
+.cut { overflow-wrap: anywhere; min-width: 0 }
+.row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 20px }
+.stack > * + * { margin-top: 28px }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; min-height: 28px; margin-bottom: 8px }
+.foot { margin-top: 10px }
+/* tabs: a track with the active one raised */
+.seg { display: inline-flex; padding: 2px; border-radius: 7px; background: var(--hover); box-shadow: 0 0 0 1px var(--line) }
+.seg button { height: 26px; border-radius: 5px; background: none; box-shadow: none; color: var(--muted) }
+.seg button:hover:not(:disabled) { background: none; color: var(--fg) }
+.seg button[aria-selected=true] { background: light-dark(#fff, #4a4a4a); color: var(--fg); box-shadow: 0 0 0 1px var(--edge) }
+/* a list: one plate, rows divided by hairlines */
+.plate { border-radius: 8px; background: var(--plate); box-shadow: 0 0 0 1px var(--line); overflow: hidden }
+.plate > * + * { border-top: 1px solid var(--line) }
+.line { display: grid; align-items: center; gap: 4px 16px; min-height: 48px; padding: 8px 14px; width: 100% }
+.heads { min-height: 30px; padding-block: 4px; color: var(--muted); font-size: 12px }
+button.line { height: auto; border-radius: 0; background: none; box-shadow: none; font-weight: inherit; text-align: left; justify-content: normal; white-space: normal }
+button.line:hover:not(:disabled) { background: var(--hover) }
+button.line:focus-visible { outline-offset: -2px }
+.go::after { content: ""; width: 6px; height: 6px; border: solid var(--faint); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); justify-self: end; margin-right: 2px }
+.back::before { content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 0 0 1.5px 1.5px; transform: rotate(45deg); margin-right: 8px }
+.c-person { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 130px 10px }
+.c-two { grid-template-columns: minmax(0, 1fr) auto }
+.c-fact { grid-template-columns: 110px minmax(0, 1fr) auto }
+.name { font-weight: 560 }
+.badge { display: inline-block; padding: 0 6px; border-radius: 4px; background: color-mix(in srgb, currentColor 12%, transparent); font-size: 11px; line-height: 18px; font-weight: 560; margin-left: 8px }
+.pad { padding: 14px; display: grid; gap: 14px }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; align-items: end }
+label > span { display: block; margin-bottom: 4px; font-size: 12px; line-height: 16px; color: var(--muted) }
+.ask { padding: 12px 14px; background: color-mix(in srgb, var(--bad) 7%, transparent) }
+.ask .row { margin-top: 10px }
+[data-say]:empty { display: none }
+.code { display: flex; flex-wrap: wrap; gap: 20px; padding: 16px 14px }
+.code img { align-self: flex-start; width: 190px; border-radius: 4px }
+.code > div { flex: 1; min-width: 220px }
+.code code { display: block; margin-bottom: 12px; padding: 10px; border-radius: 6px; background: var(--hover); font: 12px/18px var(--font-mono, ui-monospace, Consolas, monospace); overflow-wrap: anywhere; user-select: all }
+.none { padding: 20px 14px; color: var(--muted) }
+@media (pointer: coarse) { button, input, select { height: 36px } .seg button { height: 32px } }
+@media (max-width: 600px) {
+  .heads { display: none }
+  .c-person { grid-template-columns: minmax(0, 1fr) 10px }
+  .c-person > * { grid-column: 1 }
+  .c-person.go::after { grid-column: 2; grid-row: 1 / span 3 }
+  .c-wait { grid-template-columns: minmax(0, 1fr) }
+  .c-fact { grid-template-columns: minmax(0, 1fr) auto } .c-fact > :nth-child(-n+2) { grid-column: 1 } .c-fact > button { grid-column: 2; grid-row: 1 / span 2 }
 }
 </style>
 </head>
@@ -111,9 +104,12 @@ label.check > span { color: var(--fg); font-size: 14px }
 const waiting = new Map();
 let nextId = 1;
 const post = m => parent.postMessage({ jsonrpc: '2.0', ...m }, '*');
+/** Silence counts as a failure, so that nobody waits in front of a button that does nothing. */
+const PATIENCE = 30_000;
 const ask = (method, params) => new Promise((resolve, reject) => {
   const id = nextId++;
-  waiting.set(id, { resolve, reject });
+  const late = setTimeout(() => { waiting.delete(id); reject(new Error('Keine Antwort vom Server. Lade neu und sieh nach, ob es angekommen ist.')); }, PATIENCE);
+  waiting.set(id, { resolve: r => { clearTimeout(late); resolve(r); }, reject: e => { clearTimeout(late); reject(e); } });
   post({ id, method, params });
 });
 addEventListener('message', e => {
@@ -154,8 +150,6 @@ function h(tag, props, ...children) {
 }
 const DAY = 86400;
 const count = (n, one, many) => `${n.toLocaleString('de')} ${n === 1 ? one : many}`;
-const euro = c => (c / 100).toLocaleString('de', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const date = d => d.split('-').reverse().join('.');
 const moment = s => new Intl.DateTimeFormat('de', { dateStyle: 'medium', timeStyle: 'short' }).format(s * 1000);
 function bytes(n) {
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -171,47 +165,53 @@ function ago(s) {
   const [unit, size] = [['year', 365 * DAY], ['month', 30 * DAY], ['day', DAY], ['hour', 3600], ['minute', 60]].find(u => past >= u[1]);
   return new Intl.RelativeTimeFormat('de', { numeric: 'auto' }).format(-Math.floor(past / size), unit);
 }
-/** "1.234,50" in cents */
-function cents(text) {
-  const t = text.trim().replace(/\s|€/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.');
-  if (!/^\d+(\.\d{1,2})?$/.test(t)) throw new Error(`„${text}“ ist kein Betrag.`);
-  return Math.round(Number(t) * 100);
-}
 const field = (label, input) => h('label', null, h('span', null, label), input);
-const check = (label, input) => h('label', { class: 'check' }, input, h('span', null, label));
 const btn = (label, onclick, cls, more) => h('button', { type: 'button', class: cls, disabled: state.busy, onclick, ...more }, label);
 const select = (options, value, onchange, more) => {
-  const s = h('select', { ...more, onchange: e => onchange?.(e.target.value) }, options.map(([v, l]) => h('option', { value: v }, l)));
+  const s = h('select', { ...more, onchange }, options.map(([v, l]) => h('option', { value: v }, l)));
   s.value = value;
   return s;
 };
+const badge = (text, cls) => h('span', { class: `badge ${cls}` }, text);
 const section = (title, body, action) => h('section', null, h('div', { class: 'head' }, h('h2', null, title), action), body);
-/** Enter saves. */
-const form = (save, ...children) => h('form', { class: 'edit', onsubmit: e => { e.preventDefault(); if (!state.busy) save(); } }, children);
-const submit = label => h('button', { class: 'main', disabled: state.busy }, label);
+/** Where the answer to a button appears: beside it. */
+const say = at => h('span', { 'data-say': at, role: 'status' });
+/** Fields with one button; Enter presses it. No <form>: the platform's frame does not allow any, and then nothing happens at all. */
+const group = (button, ...children) => h('div', { class: 'pad', onkeydown: e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && !e.isComposing) button.click(); } }, children);
 
 // --- state ---
-const state = { tab: 'people', data: null, status: null, rates: null, code: null, open: null, ask: null, error: '', note: '', busy: false, q: '', year: '' };
+const state = { tab: 'people', data: null, status: null, code: null, person: null, open: null, ask: null, said: null, busy: false };
 
 async function load() {
   state.data = (await call('groschen_admin')).structuredContent;
-  if (state.tab === 'rates') state.rates = (await call('list_rates')).structuredContent.rates;
+  if (!state.data.people.some(p => p.id === state.person && p.access !== 'waiting')) state.person = null;
 }
 async function look() {
   state.status = await call('groschen_status').then(r => r.structuredContent, () => null);
-  if (!state.busy && !state.open && !state.ask) render();
+  if (state.tab === 'server' && idle()) render();
 }
-/** One change at a time, then the current state. What was typed stays when it fails. */
-async function run(work, note = '') {
+/** Nobody is in the middle of something a new page would take away. */
+const idle = () => !state.busy && !state.open && !state.ask && !state.person;
+/** One change at a time, then the current state. What was typed stays when it fails. `at`: where the answer appears,
+ * `after`: where it does when it worked. */
+async function run(at, work, note = '', button, doing, after = at) {
   if (state.busy) return;
-  Object.assign(state, { busy: true, error: '', note: '' });
-  document.querySelectorAll('#app button').forEach(b => b.disabled = true);
+  Object.assign(state, { busy: true, said: null });
+  message();
+  const buttons = [...document.querySelectorAll('#app button')].filter(b => !b.disabled), label = button?.textContent;
+  buttons.forEach(b => b.disabled = true);
+  if (doing) button.textContent = doing;
   let done = false;
-  try { await work(); done = true; } catch (e) { state.error = e.message; }
-  if (done) Object.assign(state, { open: null, ask: null, note });
-  try { await load(); } catch (e) { state.error ||= e.message; }
+  try { await work(); done = true; } catch (e) { state.said = { at, text: e.message, bad: true }; }
+  if (done) Object.assign(state, { open: null, ask: null, said: note && { at: after, text: note } });
+  try { await load(); } catch (e) { state.said ??= { at, text: e.message, bad: true }; }
   state.busy = false;
-  if (done || !state.open) render(); else { message(); document.querySelectorAll('#app button').forEach(b => b.disabled = false); }
+  if (done) render();
+  else {
+    buttons.forEach(b => b.disabled = false);
+    if (doing) button.textContent = label;
+    message();
+  }
   if (state.data?.backup?.wanted) follow();
 }
 /** A backup takes as long as it takes. */
@@ -221,147 +221,114 @@ async function follow() {
   following = true;
   for (let i = 0; i < 100 && state.data?.backup?.wanted; i++) {
     await new Promise(r => setTimeout(r, 3000));
-    if (state.busy || state.open || state.ask) continue;
-    try { await load(); render(); } catch { break; }
+    if (!idle()) continue;
+    try { await load(); if (idle()) render(); } catch { break; }
   }
   following = false;
 }
-function go(tab) {
-  Object.assign(state, { tab, open: null, ask: null, error: '', note: '', code: null });
+const go = (tab, person = null) => {
+  Object.assign(state, { tab, person, open: null, ask: null, said: null, code: null });
   render();
-  load().then(() => { if (!state.busy && !state.open && !state.ask) render(); }, e => { state.error = e.message; message(); });
-}
-const open = id => () => { Object.assign(state, { open: state.open === id ? null : id, ask: null, error: '', note: '' }); render(); };
-const wantsTo = id => () => { state.ask = id; render(); };
-const question = (id, text, label, work, note) => state.ask === id && h('div', { class: 'ask', role: 'alertdialog', 'aria-label': text }, h('p', null, text),
-  h('div', { class: 'row' }, btn(label, () => run(work, note), 'bad'), btn('Abbrechen', () => { state.ask = null; render(); }, 'cancel')));
-const toggle = id => btn(state.open === id ? 'Schließen' : 'Ändern', open(id), '', { 'aria-expanded': String(state.open === id), 'data-k': id });
+  if (!person) load().then(() => { if (idle()) render(); }, e => { state.said = { at: 'top', text: e.message, bad: true }; message(); });
+};
+const open = id => () => { Object.assign(state, { open: state.open === id ? null : id, ask: null, said: null }); render(); };
+const wantsTo = id => () => { Object.assign(state, { ask: id, said: null }); render(); };
+/** The question stands under what it is about, and so does the answer if it fails. */
+const question = (id, text, label, at, work, note) => state.ask === id && h('div', { class: 'ask', role: 'alertdialog', 'aria-label': text }, h('p', null, text),
+  h('div', { class: 'row' }, btn(label, e => run(id, work, note, e.target, 'Moment …', at), 'bad'), btn('Abbrechen', () => { state.ask = null; render(); }, 'quiet cancel'), say(id)));
 
 // --- people ---
-const centers = () => [['', 'Keine'], ...state.data.lists.cost_centers.filter(c => !c.retired).map(c => [c.id, [c.number, c.name].filter(Boolean).join(' ')])];
-const centerOf = p => { const c = state.data.lists.cost_centers.find(c => c.id === p.cost_center); return c ? [c.number, c.name].filter(Boolean).join(' ') : ''; };
-
 function waits(p) {
-  const known = state.data.people.filter(o => o.access !== 'waiting');
-  return [h('div', { class: 'line wait' },
-    h('div', null, h('div', { class: 'name cut' }, p.name), h('div', { class: 'muted small cut' }, [p.devices[0]?.name, ago(p.created)].filter(Boolean).join(', '))),
-    h('div', { class: 'row' }, btn('Bestätigen', () => run(() => call('accept_person', { person: p.id }), `${p.name} ist dabei.`), 'main'),
-      known.length > 0 && btn('Zuordnen', open(`a${p.id}`)), btn('Ablehnen', wantsTo(`r${p.id}`), 'bad'))),
-    question(`r${p.id}`, `${p.name} ablehnen? Das Gerät muss den Firmencode dann neu eingeben.`, 'Ablehnen', () => call('reject_person', { person: p.id })),
+  const known = state.data.people.filter(o => o.access === 'active'), at = `w${p.id}`;
+  return [h('div', { class: 'line c-two c-wait' },
+    h('div', { class: 'cut' }, h('div', { class: 'name' }, p.name), h('div', { class: 'muted small' }, [p.devices[0]?.name, ago(p.created)].filter(Boolean).join(', '))),
+    h('div', { class: 'row' }, say(at), btn('Ablehnen', wantsTo(`r${p.id}`), 'quiet'), known.length > 0 && btn('Ist schon dabei', open(`a${p.id}`), 'quiet'),
+      btn('Bestätigen', e => run('people', () => call('accept_person', { person: p.id }), `${p.name} ist dabei.`, e.target, 'Bestätigt …'), 'main'))),
+    question(`r${p.id}`, `${p.name} ablehnen? Das Gerät muss den Firmencode dann neu eingeben.`, 'Ablehnen', 'people', () => call('reject_person', { person: p.id }), `${p.name} ist abgelehnt.`),
     state.open === `a${p.id}` && assign(p, known)];
 }
 function assign(p, known) {
   const to = select(known.map(o => [o.id, o.name]), known.find(o => o.name.toLowerCase() === p.name.toLowerCase())?.id ?? known[0].id);
-  return form(() => run(() => call('assign_person', { waiting: p.id, person: to.value }), 'Zugeordnet.'), h('div', { class: 'fields' }, field('Das Gerät gehört', to), h('div', null, submit('Zuordnen'))));
+  const save = btn('Zuordnen', e => run('people', () => call('assign_person', { waiting: p.id, person: to.value }), 'Das Gerät ist zugeordnet.', e.target, 'Ordnet zu …'), 'main');
+  return group(save, h('div', { class: 'fields' }, field('Das Gerät gehört', to), h('div', null, save)));
 }
-function known(p) {
-  const seen = Math.max(0, ...p.devices.map(d => d.seen ?? 0));
-  return [h('div', { class: 'line people' },
-    h('div', { class: 'cut' }, h('span', { class: 'name' }, p.name), p.admin && h('span', { class: 'mark' }, 'Admin'), p.access === 'blocked' && h('span', { class: 'mark bad' }, 'Gesperrt')),
-    h('div', { class: 'muted cut' }, centerOf(p)),
-    h('div', { class: 'muted cut' }, p.devices.length ? `${count(p.devices.length, 'Gerät', 'Geräte')}, ${ago(seen)}` : 'Kein Gerät'),
-    toggle(p.id)),
-    state.open === p.id && editPerson(p)];
-}
-function editPerson(p) {
-  const blocked = p.access === 'blocked';
-  const name = h('input', { value: p.name, maxlength: 100 }), center = select(centers(), p.cost_center ?? ''), admin = h('input', { type: 'checkbox', checked: p.admin, disabled: blocked });
-  // one that is no longer offered stays selected
-  if (p.cost_center && center.value !== p.cost_center) center.append(h('option', { value: p.cost_center }, centerOf(p))), center.value = p.cost_center;
-  const save = () => run(() => call('set_person', { person: p.id, name: name.value, cost_center: center.value, ...(admin.checked !== p.admin && { admin: admin.checked }) }), 'Gespeichert.');
-  const id = `b${p.id}`;
-  return h('div', null, form(save, h('div', { class: 'fields' }, field('Name', name), field('Kostenstelle', center), check('Admin: sieht und prüft alle Belege', admin)),
-    h('div', { class: 'row' }, submit('Speichern'), blocked ? btn('Entsperren', () => run(() => call('set_person', { person: p.id, blocked: false }), `${p.name} hat wieder Zugang.`)) : btn('Sperren', wantsTo(id), 'bad'))),
-    question(id, `${p.name} sperren? Alle Geräte verlieren sofort den Zugang. Die Belege bleiben.`, 'Sperren', () => call('set_person', { person: p.id, blocked: true }), `${p.name} ist gesperrt.`),
-    p.devices.length > 0 && h('div', { class: 'rows', style: 'margin-bottom:18px' }, p.devices.map(d => [h('div', { class: 'line device' }, h('div', { class: 'cut' }, d.name, h('span', { class: 'muted' }, ` · ${d.kind === 'Phone' ? 'Telefon' : 'Computer'}, ${ago(d.seen)}`)), btn('Entfernen', wantsTo(`d${d.id}`), 'bad')),
-      question(`d${d.id}`, `„${d.name}“ entfernen? Es verliert sofort den Zugang.`, 'Entfernen', () => call('remove_device', { device: d.id }), 'Entfernt.')])));
+const marks = p => [p.admin && badge('Admin', 'good'), p.access === 'blocked' && badge('Gesperrt', 'bad')];
+const known = p => h('button', { type: 'button', class: 'line c-person go', 'data-k': p.id, onclick: () => go('people', p.id) },
+  h('span', { class: 'cut' }, h('span', { class: 'name' }, p.name), marks(p)),
+  h('span', { class: 'muted cut' }, p.devices.length ? p.devices.map(d => d.name).join(', ') : 'Kein Gerät'),
+  h('span', { class: 'muted' }, p.devices.length ? ago(Math.max(...p.devices.map(d => d.seen ?? 0))) : ''));
+
+/** One person: name and role, and below them the devices that belong to them. */
+function person(p) {
+  const blocked = p.access === 'blocked', id = `b${p.id}`, role = p.admin ? 'admin' : 'person';
+  const name = h('input', { value: p.name, maxlength: 100, oninput: () => changed() });
+  const as = select([['person', 'Mitarbeiter'], ['admin', 'Admin']], role, () => changed(), { disabled: blocked });
+  const save = btn('Speichern', e => {
+    const admin = as.value === 'admin', turned = as.value !== role, called = name.value.trim();
+    run('person', () => call('set_person', { person: p.id, name: called, ...(turned && { admin }) }), !turned ? 'Gespeichert.' : admin ? `Gespeichert. ${called} ist jetzt Admin.` : `Gespeichert. ${called} ist kein Admin mehr.`, e.target, 'Speichert …');
+  }, 'main');
+  const changed = () => { save.disabled = state.busy || !name.value.trim() || name.value.trim() === p.name && as.value === role; if (state.said?.at === 'person') state.said = null, message(); };
+  save.disabled = true;
+  return h('div', { class: 'stack' },
+    h('section', null, h('div', { class: 'head' }, h('div', null, h('h1', null, p.name, marks(p))), btn('Alle Personen', () => go('people'), 'quiet back')),
+      h('div', { class: 'plate' }, group(save, h('div', { class: 'fields' }, field('Name', name), field('Rolle', as)),
+        h('div', { class: 'muted small' }, 'Admins sehen und prüfen in der Desktop-App die Belege aller.'), h('div', { class: 'row' }, save, say('person'))))),
+    section('Geräte', p.devices.length ? h('div', { class: 'plate' }, p.devices.map(d => [h('div', { class: 'line c-two' }, h('div', { class: 'cut' }, h('div', null, d.name), h('div', { class: 'muted small' }, `${d.kind === 'Phone' ? 'Telefon' : 'Computer'}, ${ago(d.seen)}`)), btn('Entfernen', wantsTo(`d${d.id}`), 'quiet')),
+      question(`d${d.id}`, `„${d.name}“ entfernen? Es verliert sofort den Zugang.`, 'Entfernen', 'devices', () => call('remove_device', { device: d.id }), `„${d.name}“ ist entfernt.`)])) : h('div', { class: 'plate' }, h('p', { class: 'none' }, 'Kein Gerät gekoppelt.')), say('devices')),
+    section('Zugang', h('div', { class: 'plate' }, h('div', { class: 'line c-two' }, h('div', null, blocked ? 'Gesperrt. Die Belege sind noch da.' : 'Aktiv', ' ', say('access')),
+      blocked ? btn('Entsperren', e => run('access', () => call('set_person', { person: p.id, blocked: false }), 'Hat wieder Zugang.', e.target, 'Entsperrt …')) : btn('Sperren', wantsTo(id), 'bad')),
+      question(id, `${p.name} sperren? Alle Geräte verlieren sofort den Zugang. Die Belege bleiben.`, 'Sperren', 'access', () => call('set_person', { person: p.id, blocked: true })))));
 }
 function people() {
-  const all = state.data.people, w = all.filter(p => p.access === 'waiting'), rest = all.filter(p => p.access !== 'waiting');
+  const all = state.data.people, one = all.find(p => p.id === state.person);
+  if (one) return person(one);
+  const w = all.filter(p => p.access === 'waiting'), rest = all.filter(p => p.access !== 'waiting');
   const show = r => { state.code = { text: r.structuredContent.code, png: r.content.find(c => c.type === 'image').data }; };
-  const reveal = async () => { try { show(await call('show_company_code')); state.error = ''; } catch (e) { state.error = e.message; } render(); };
+  const code = state.code, copied = h('span', { role: 'status', class: 'good' });
   return h('div', { class: 'stack' },
-    w.length > 0 && section('Warten auf Bestätigung', h('div', { class: 'rows' }, w.map(waits))),
-    section('Personen', rest.length ? h('div', { class: 'rows' }, h('div', { class: 'line heads people', 'aria-hidden': 'true' }, h('span', null, 'Name'), h('span', null, 'Kostenstelle'), h('span', null, 'Zuletzt aktiv'), h('span')), rest.map(known)) : h('p', { class: 'none' }, 'Noch niemand. Mit dem Firmencode melden sich die Ersten an.')),
-    section('Firmencode', h('div', null, state.code ? h('div', { class: 'code' }, h('img', { src: `data:image/png;base64,${state.code.png}`, alt: 'Firmencode als QR-Code' }),
-      h('div', null, h('code', null, state.code.text), h('div', { class: 'row' }, btn('Kopieren', e => copy(state.code.text, e.target)), btn('Erneuern', wantsTo('renew'), 'bad')))) : h('p', { class: 'muted' }, 'Ein Code für alle. Wer ihn eingibt, wartet hier auf Bestätigung.'),
-      question('renew', 'Firmencode erneuern? Der alte gilt dann nicht mehr. Wer schon dabei ist, bleibt.', 'Erneuern', async () => show(await call('renew_company_code')), 'Der neue Code gilt ab jetzt.')),
-      btn(state.code ? 'Verbergen' : 'Anzeigen', state.code ? () => { state.code = null; state.ask = null; render(); } : reveal)));
+    w.length > 0 && section('Warten auf Bestätigung', h('div', { class: 'plate' }, w.map(waits))),
+    section('Personen', h('div', { class: 'plate' }, rest.length ? [h('div', { class: 'line heads c-person', 'aria-hidden': 'true' }, h('span', null, 'Name'), h('span', null, 'Geräte'), h('span', null, 'Zuletzt aktiv')), rest.map(known)] : h('p', { class: 'none' }, 'Noch niemand. Mit dem Firmencode melden sich die Ersten an.')), say('people')),
+    section('Firmencode', h('div', { class: 'plate' }, code ? h('div', { class: 'code' }, h('img', { src: `data:image/png;base64,${code.png}`, alt: 'Firmencode als QR-Code' }),
+      h('div', null, h('code', null, code.text), h('div', { class: 'row' }, btn('Kopieren', async () => { copied.textContent = await copy(code.text) ? 'Kopiert.' : 'Bitte von Hand markieren und kopieren.'; }), btn('Erneuern', wantsTo('renew'), 'quiet'), copied, say('code')))) : h('p', { class: 'none' }, 'Ein Code für alle. Wer ihn eingibt, wartet hier auf Bestätigung. ', say('code')),
+      question('renew', 'Firmencode erneuern? Der alte gilt dann nicht mehr. Wer schon dabei ist, bleibt.', 'Erneuern', 'code', async () => show(await call('renew_company_code')), 'Der neue Code gilt ab jetzt.')),
+      code ? btn('Verbergen', () => { Object.assign(state, { code: null, ask: null, said: null }); render(); }) : btn('Anzeigen', e => run('code', async () => show(await call('show_company_code')), '', e.target, 'Lädt …'))),
+    h('p', { class: 'muted small' }, 'Belege, Kostenstellen, Listen und Spesensätze verwalten Admins in der Desktop-App.'));
 }
-async function copy(text, button) {
-  try { await navigator.clipboard.writeText(text); } catch {
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch {
     // frames may not use the clipboard directly
-    const t = h('textarea', { style: 'position:fixed;opacity:0' }, text);
-    document.body.append(t); t.select(); document.execCommand('copy'); t.remove();
+    const t = h('textarea', { style: 'position:fixed;opacity:0' });
+    t.value = text;
+    document.body.append(t); t.select();
+    const done = document.execCommand('copy');
+    t.remove();
+    return done;
   }
-  button.textContent = 'Kopiert';
-}
-
-// --- lists ---
-function list(kind, title, one) {
-  const numbered = kind === 'cost_centers', items = state.data.lists[kind], id = `new-${kind}`;
-  const edit = i => {
-    const name = h('input', { value: i?.name ?? '', maxlength: 100 }), number = numbered && h('input', { value: i?.number ?? '', maxlength: 40 });
-    const save = () => run(() => call('change_list', { list: kind, id: i?.id ?? '', name: name.value, ...(numbered && { number: number.value }) }), 'Gespeichert.');
-    return form(save, h('div', { class: 'fields' }, numbered && field('Nummer', number), field('Name', name),
-      h('div', { class: 'row' }, submit('Speichern'), i && btn(i.retired ? 'Wieder anbieten' : 'Nicht mehr anbieten', () => run(() => call('change_list', { list: kind, id: i.id, retired: !i.retired }), 'Gespeichert.')))));
-  };
-  return section(title, h('div', null, state.open === id && edit(null), items.length ? h('div', { class: 'rows' }, [...items].sort((a, b) => a.retired - b.retired).map(i => [
-    h('div', { class: `line ${numbered ? 'center' : 'item'}` }, numbered && h('div', { class: 'tab-num cut' }, i.number), h('div', { class: `cut${i.retired ? ' muted' : ''}` }, i.name, i.retired && h('span', { class: 'small' }, ' · nicht mehr angeboten')), toggle(i.id)),
-    state.open === i.id && edit(i)])) : state.open !== id && h('p', { class: 'none' }, `Noch ${one}.`)), btn(state.open === id ? 'Abbrechen' : 'Hinzufügen', open(id)));
-}
-const lists = () => h('div', { class: 'stack' }, list('categories', 'Kategorien', 'keine Kategorie'), list('cost_centers', 'Kostenstellen', 'keine Kostenstelle'), list('projects', 'Projekte und Kunden', 'kein Projekt'));
-
-// --- rates ---
-function rates() {
-  if (!state.rates) return h('p', { class: 'muted' }, 'Lädt …');
-  const years = [...new Set(state.rates.map(r => r.from.slice(0, 4)))].sort().reverse(), now = new Date(state.data.now * 1000).getFullYear().toString();
-  const year = state.year || (years.includes(now) ? now : years[0] ?? now);
-  const body = h('div');
-  const edit = r => {
-    const inputs = { name: h('input', { value: r?.name ?? '', maxlength: 100 }), place: h('input', { value: r?.place ?? '', maxlength: 64, placeholder: 'FR-PARIS', disabled: !!r }), from: h('input', { type: 'date', value: r?.from ?? `${year}-01-01` }), until: h('input', { type: 'date', value: r?.until ?? '' }) };
-    for (const k of ['full', 'part', 'night']) inputs[k] = h('input', { class: 'sum tab-num', inputmode: 'decimal', value: r ? euro(r[k]) : '' });
-    const save = () => run(() => call('set_rate', { place: inputs.place.value, name: inputs.name.value, from: inputs.from.value, until: inputs.until.value, full: cents(inputs.full.value), part: cents(inputs.part.value), night: cents(inputs.night.value) }), 'Gespeichert.');
-    const id = r && `del-${r.place}-${r.from}`;
-    return h('div', null, form(save, h('div', { class: 'fields' }, field('Ort', inputs.name), field('Kürzel', inputs.place), field('Gilt ab', inputs.from), field('Gilt bis', inputs.until)),
-      h('div', { class: 'fields' }, field('24 Stunden, €', inputs.full), field('Über 8 Stunden, €', inputs.part), field('Übernachtung, €', inputs.night)),
-      h('div', { class: 'row' }, submit('Speichern'), r && btn('Löschen', wantsTo(id), 'bad'))),
-      r && question(id, `Satz für ${r.name} ab ${date(r.from)} löschen?`, 'Löschen', () => call('remove_rate', { place: r.place, from: r.from }), 'Gelöscht.'));
-  };
-  const fill = () => {
-    const q = state.q.trim().toLocaleLowerCase('de');
-    const shown = state.rates.filter(r => r.from <= `${year}-12-31` && (!r.until || r.until >= `${year}-01-01`) && r.name.toLocaleLowerCase('de').includes(q)).sort((a, b) => (a.place !== '') - (b.place !== '') || a.name.localeCompare(b.name, 'de') || a.from.localeCompare(b.from));
-    const twice = new Set(shown.map(r => r.place).filter((p, i, l) => l.indexOf(p) !== i));
-    body.replaceChildren(shown.length ? h('div', { class: 'rows' }, h('div', { class: 'line heads rate' }, h('span', null, 'Ort'), h('span', { class: 'num' }, '24 Std.'), h('span', { class: 'num' }, 'Über 8 Std.'), h('span', { class: 'num' }, 'Nacht'), h('span')),
-      shown.map(r => { const id = `rate-${r.place}-${r.from}`; return [h('div', { class: 'line rate' }, h('div', { class: 'cut' }, r.name, twice.has(r.place) && h('span', { class: 'muted small' }, ` · ab ${date(r.from)}`)), ...['full', 'part', 'night'].map(k => h('div', { class: 'num' }, euro(r[k]))), toggle(id)), state.open === id && edit(r)]; })) : h('p', { class: 'none' }, 'Nichts gefunden.'));
-  };
-  fill();
-  return section('Spesensätze', h('div', null, state.open === 'new-rate' && edit(null),
-    h('div', { class: 'row', style: 'margin-bottom:8px' }, h('input', { type: 'search', class: 'grow', style: 'width:auto', placeholder: 'Ort suchen', 'aria-label': 'Ort suchen', value: state.q, oninput: e => { state.q = e.target.value; fill(); } }),
-      select((years.length ? years : [now]).map(y => [y, y]), year, y => { state.year = y; state.open = null; render(); }, { 'aria-label': 'Jahr', style: 'width:auto' })), body),
-    btn(state.open === 'new-rate' ? 'Abbrechen' : 'Hinzufügen', open('new-rate')));
 }
 
 // --- server ---
 const RUNS = { yes: 'Läuft', starting: 'Startet', elsewhere: 'Läuft in einem anderen Prozess', no: 'Läuft nicht' };
 function server() {
   const d = state.data, s = state.status, b = d.backup;
-  const fact = (label, value, more, action) => h('div', { class: 'line fact' }, h('div', { class: 'muted' }, label), h('div', null, value, more && h('div', { class: 'muted small' }, more)), action);
+  const fact = (label, value, more, action) => h('div', { class: 'line c-fact' }, h('div', { class: 'muted' }, label), h('div', { class: 'cut' }, value, more && h('div', { class: 'muted small' }, more)), action);
+  const toggle = (id, label) => btn(state.open === id ? 'Abbrechen' : label, open(id), '', { 'aria-expanded': String(state.open === id), 'data-k': id });
   const model = (m, hint) => !s ? 'Wird geprüft …' : m.state === 'good' ? [m.text, m.plain && h('span', { class: 'muted' }, ' · ohne HTTPS, im eigenen Netz')] : m.state === 'off' ? h('span', { class: 'warn' }, hint) : h('span', { class: 'bad' }, m.text);
-  const company = () => { const name = h('input', { value: d.company, maxlength: 100 }); return form(() => run(() => call('set_company', { name: name.value }), 'Gespeichert.'), h('div', { class: 'fields' }, field('Name der Firma', name), h('div', null, submit('Speichern')))); };
+  const company = () => {
+    const name = h('input', { value: d.company, maxlength: 100 }), save = btn('Speichern', e => run('company', () => call('set_company', { name: name.value }), 'Gespeichert.', e.target, 'Speichert …'), 'main');
+    return group(save, field('Name der Firma', name), h('div', { class: 'row' }, save, say('company')));
+  };
   const last = !b ? '' : b.wanted ? 'Läuft gerade' : b.done ? moment(b.done) : 'Noch keine';
   return h('div', { class: 'stack' },
-    h('section', null, h('div', { class: 'rows first' },
-      fact('Firma', d.company || h('span', { class: 'warn' }, 'Noch kein Name'), '', toggle('company')), state.open === 'company' && company(),
+    section('Server', h('div', { class: 'plate' },
+      fact('Firma', [d.company || h('span', { class: 'warn' }, 'Noch kein Name'), ' ', state.open !== 'company' && say('company')], '', toggle('company', 'Ändern')), state.open === 'company' && company(),
       fact('Zustand', s ? RUNS[s.running] : 'Wird geprüft …', `Version ${d.version}`),
       fact('KI', model(s?.ai, 'Nicht eingerichtet, Belege werden von Hand ausgefüllt (AI_BASE_URL)'), d.queued > 0 && `${count(d.queued, 'Beleg wird', 'Belege werden')} noch gelesen`),
       fact('Diktat', model(s?.dictation, 'Nicht eingerichtet: DICTATION_BASE_URL fehlt')),
       fact('Speicher', bytes(d.storage.files + d.storage.database), `${count(d.storage.count, 'Datei', 'Dateien')}, Datenbank ${bytes(d.storage.database)}`))),
-    section('Sicherung', h('div', null, b ? h('div', { class: 'rows' },
-      fact('Ziel', h('span', { style: 'overflow-wrap:anywhere' }, [b.url, b.bucket, b.folder].filter(Boolean).join(' / ')), b.fixed && 'Aus den Einstellungen des Servers', toggle('backup')), state.open === 'backup' && target(b),
-      fact('Letzte', last, b.done && count(b.files, 'Datei', 'Dateien'), btn('Jetzt sichern', () => run(() => call('backup_now')), '', b.wanted && { disabled: true })),
-      b.problem && fact('Problem', h('span', { class: 'bad' }, b.problem))) : state.open === 'backup' ? target(null) : h('p', { class: 'warn' }, 'Es wird nichts gesichert.')),
-      !b && btn(state.open === 'backup' ? 'Abbrechen' : 'Einrichten', open('backup'))));
+    section('Sicherung', h('div', { class: 'plate' }, b ? [
+      fact('Ziel', [b.url, b.bucket, b.folder].filter(Boolean).join(' / '), b.fixed && 'Aus den Einstellungen des Servers', toggle('backup', 'Ändern')), state.open === 'backup' && target(b),
+      fact('Letzte', last, b.done && count(b.files, 'Datei', 'Dateien'), btn('Jetzt sichern', e => run('backup', () => call('backup_now'), 'Die Sicherung läuft.', e.target, 'Startet …'), '', b.wanted && { disabled: true })),
+      b.problem && fact('Problem', h('span', { class: 'bad' }, b.problem))] : state.open === 'backup' ? target(null) : h('p', { class: 'none warn' }, 'Es wird nichts gesichert.')), !b && toggle('backup', 'Einrichten')), state.open !== 'backup' && say('backup'));
 }
 function target(b) {
   const i = {};
@@ -372,25 +339,28 @@ function target(b) {
   const s3 = h('div', { class: 'fields' }, field('Bucket', i.bucket), field('Region', i.region), field('Ordner', i.folder));
   const user = h('span'), secret = h('span');
   const kind = select([['webdav', 'WebDAV'], ['s3', 'S3']], b?.kind ?? 'webdav', () => fit());
-  const fit = () => { const s = kind.value === 's3'; s3.hidden = !s; s3.style.display = s ? '' : 'none'; user.textContent = s ? 'Access Key' : 'Name'; secret.textContent = s ? 'Secret Key' : 'Passwort'; };
+  const fit = () => { const s = kind.value === 's3'; s3.style.display = s ? '' : 'none'; user.textContent = s ? 'Access Key' : 'Name'; secret.textContent = s ? 'Secret Key' : 'Passwort'; };
   fit();
-  const save = () => run(() => call('set_backup', { kind: kind.value, url: i.url.value, user: i.user.value, secret: i.secret.value, ...(kind.value === 's3' && { bucket: i.bucket.value, region: i.region.value, folder: i.folder.value }) }), 'Gespeichert. Die erste Sicherung beginnt gleich.');
-  return h('div', null, form(save, h('div', { class: 'fields' }, field('Art', kind), field('Adresse', i.url)), s3, h('div', { class: 'fields' }, h('label', null, user, i.user), h('label', null, secret, i.secret)),
-    h('div', { class: 'row' }, submit('Speichern'), b && !b.fixed && btn('Nicht mehr sichern', wantsTo('no-backup'), 'bad'))),
-    question('no-backup', 'Nicht mehr sichern? Was schon gesichert ist, bleibt am Ziel.', 'Nicht mehr sichern', () => call('remove_backup'), 'Es wird nicht mehr gesichert.'));
+  const save = btn('Speichern', e => run('backup', () => call('set_backup', { kind: kind.value, url: i.url.value, user: i.user.value, secret: i.secret.value, ...(kind.value === 's3' && { bucket: i.bucket.value, region: i.region.value, folder: i.folder.value }) }), 'Gespeichert. Die erste Sicherung beginnt gleich.', e.target, 'Speichert …'), 'main');
+  return [group(save, h('div', { class: 'fields' }, field('Art', kind), field('Adresse', i.url)), s3, h('div', { class: 'fields' }, h('label', null, user, i.user), h('label', null, secret, i.secret)),
+    h('div', { class: 'row' }, save, b && !b.fixed && btn('Nicht mehr sichern', wantsTo('no-backup'), 'bad'), say('backup'))),
+    question('no-backup', 'Nicht mehr sichern? Was schon gesichert ist, bleibt am Ziel.', 'Nicht mehr sichern', 'backup', () => call('remove_backup'), 'Es wird nicht mehr gesichert.')];
 }
 
-const TABS = { people: ['Personen', people], lists: ['Listen', lists], rates: ['Spesensätze', rates], server: ['Server', server] };
+const TABS = { people: ['Personen', people], server: ['Server', server] };
 function message() {
-  document.getElementById('message').replaceChildren(...[state.error && h('div', { class: 'note bad', role: 'alert' }, state.error), state.note && h('div', { class: 'note', role: 'status' }, state.note)].filter(Boolean));
+  for (const el of document.querySelectorAll('[data-say]')) {
+    const s = state.said?.at === el.dataset.say && state.said;
+    el.textContent = s ? s.text : '';
+    el.className = s ? s.bad ? 'bad' : 'good' : '';
+  }
 }
 function render() {
   const app = document.getElementById('app'), had = document.activeElement?.dataset?.k;
   app.replaceChildren(
-    h('div', { class: 'top' }, h('nav', { role: 'tablist' }, Object.entries(TABS).map(([t, [name]]) => h('button', { type: 'button', role: 'tab', 'data-k': `tab-${t}`, 'aria-selected': String(t === state.tab), onclick: () => go(t) }, name))),
-      btn('Neu laden', () => { run(async () => {}); look(); }, 'link', { 'data-k': 'reload' })),
-    h('div', { id: 'message' }),
-    h('div', { role: 'tabpanel', 'aria-label': TABS[state.tab][0] }, state.data ? TABS[state.tab][1]() : !state.error && h('p', { class: 'muted' }, 'Lädt …')));
+    h('div', { class: 'top' }, h('nav', { class: 'seg', role: 'tablist' }, Object.entries(TABS).map(([t, [name]]) => h('button', { type: 'button', role: 'tab', 'data-k': `tab-${t}`, 'aria-selected': String(t === state.tab), onclick: () => go(t) }, name))),
+      h('div', { class: 'row' }, say('top'), btn('Neu laden', e => { run('top', async () => {}, 'Aktuell.', e.target, 'Lädt …').then(look); }, 'quiet', { 'data-k': 'reload' }))),
+    h('div', { role: 'tabpanel', 'aria-label': TABS[state.tab][0] }, state.data ? TABS[state.tab][1]() : h('p', { class: 'muted' }, state.said?.bad ? 'Die Verwaltung ist nicht erreichbar.' : 'Lädt …')));
   message();
   // Enter must not do at once what was only asked
   if (state.ask) document.querySelector('.ask .cancel')?.focus({ preventScroll: true });
@@ -403,7 +373,7 @@ function render() {
   context(r?.hostContext);
   post({ method: 'ui/notifications/initialized' });
   new ResizeObserver(() => post({ method: 'ui/notifications/size-changed', params: { width: document.body.scrollWidth, height: Math.ceil(document.body.getBoundingClientRect().height) } })).observe(document.body);
-  await run(async () => {});
+  await run('top', async () => {});
   look();
 })();
 </script>

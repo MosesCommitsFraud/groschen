@@ -56,6 +56,8 @@ The app is in German. Its labels are quoted here as they appear on screen.
 - [ ] Sign in on another device with the company code: the six digits under “Personen” are the same as on its screen.
 - [ ] “Auszahlen”: pay one person, then “Rückgängig”. Pay again: the person's iPhone notifies them once the app has been in the background for a while.
 - [ ] Reject a receipt with a reason: the iPhone notifies and shows the reason.
+- [ ] “Spesensätze”: change a rate and save. A note confirms it, and a trip in that place counts with the new rate. Put the old one back.
+- [ ] Admin page of the plugin: open a person, choose “Admin” under “Rolle”, save. It says so beside the button, and the admin pages appear in that person's desktop app within a few seconds.
 
 - [ ] “Neuer Beleg” for somebody else, once with a file and once dictated: both belong to that person.
 

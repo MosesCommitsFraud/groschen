@@ -246,6 +246,8 @@ impl Server {
                 Admin::SetPerson { person, name, cost_center, access } => s.set_person(device, &person, name.as_deref(), cost_center.as_deref(), access).map(done)?,
                 Admin::RemoveDevice { device: other } => s.remove_any_device(device, &other).map(done)?,
                 Admin::PutLists { lists } => s.put_lists(device, lists).map(done)?,
+                Admin::SetRate { rate } => s.set_rate(device, rate).map(done)?,
+                Admin::RemoveRate { place, from } => s.remove_rate(device, &place, from).map(done)?,
                 Admin::CompanyCode => {
                     s.is_admin(device)?;
                     code(s.company_code()?, true, 0)?

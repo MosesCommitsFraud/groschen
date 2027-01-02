@@ -25,6 +25,7 @@ mod platform;
 mod popup;
 mod prefs;
 mod preview;
+mod rates;
 mod record;
 mod review;
 mod settings;

@@ -357,6 +357,30 @@ async fn pages_for_admins_are_only_for_them(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+async fn a_rate_stays_open_until_the_server_has_it(cx: &mut TestAppContext) {
+    let a = open(cx, true).await;
+    let day = chrono::NaiveDate::from_ymd_opt(2027, 1, 1).unwrap();
+    cx.update_window(a.window, |_, w, cx| a.desk.update(cx, |d, cx| {
+        d.go(desk::Page::Rates, w, cx);
+        d.open_rate(crate::rates::Open::Known("FR".into(), day), w, cx);
+    })).unwrap();
+    let sum = |a: &App1, text: &str, cx: &mut TestAppContext| {
+        cx.update_window(a.window, |_, w, cx| {
+            let i = a.desk.read(cx).rates.inputs().1[0].clone();
+            i.update(cx, |i, cx| i.set_value(text.to_string(), w, cx));
+        }).unwrap();
+        a.keys(cx, &["enter"]);
+        a.read(cx, |d| d.rates.inputs().2.clone().unwrap_or_default())
+    };
+    assert_eq!(sum(&a, "viel", cx), "24 Stunden: Das ist kein Betrag.");
+    // the preview has no server: it says so, and what was typed is still there
+    assert_eq!(sum(&a, "61,50", cx), "In der Vorschau gibt es keinen Server.");
+    assert!(a.read(cx, |d| d.rates.is_open()));
+    a.keys(cx, &["escape"]);
+    assert!(a.read(cx, |d| !d.rates.is_open() && d.page == desk::Page::Rates));
+}
+
+#[gpui_kit::test]
 async fn the_settings_lead_back_to_where_one_was(cx: &mut TestAppContext) {
     use crate::settings::Part;
     let a = open(cx, true).await;

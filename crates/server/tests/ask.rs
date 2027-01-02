@@ -131,12 +131,9 @@ async fn an_admin_enters_something_for_somebody_else() {
     let s = TestServer::new().await;
     let (anna, ben) = (s.app("Anna", false).await, s.app("Ben", true).await);
     let to = anna.client.state().me.id.clone();
-    s.store
-        .operator_lists(|l| {
-            l.cost_centers.push(groschen_model::CostCenter { id: "k".into(), number: "1".into(), name: "Vertrieb".into(), retired: false });
-            Ok(())
-        })
-        .unwrap();
+    let mut lists = ben.client.state().lists.clone();
+    lists.cost_centers.push(groschen_model::CostCenter { id: "k".into(), number: "1".into(), name: "Vertrieb".into(), retired: false });
+    ben.client.admin(groschen_link::proto::Admin::PutLists { lists }).await.unwrap();
     s.store.operator_set(&to, None, Some("k"), None).unwrap();
     ben.until(|s| s.people.iter().any(|p| p.cost_center == "k")).await;
     let id = ben.client.add(vec![picture(1, 3000)], "", vec![Change::Person(to.clone())]).unwrap();
