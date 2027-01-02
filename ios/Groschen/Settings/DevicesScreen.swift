@@ -56,7 +56,10 @@ private struct Connected: View {
         SettingsPage(title: "Geräte") {
             VStack(alignment: .leading, spacing: 0) {
                 ValueRow(label: "Stand", text: home.connection, isNeeded: isWaiting, action: nil)
-                if isWaiting { Note(text: "Dein Admin muss dich noch freigeben. Bis dahin sammelst du hier schon Belege.") }
+                if isWaiting {
+                    ValueRow(label: "Nummer", text: home.checkNumber, action: nil)
+                    Note(text: "Dein Admin sieht dieselbe Nummer und muss dich noch freigeben. Bis dahin sammelst du hier schon Belege.")
+                }
                 if let synced = home.synced { ValueRow(label: "Zuletzt abgeglichen", text: ago(synced), action: nil) }
                 if home.unsent > 0 { ValueRow(label: "Noch zu senden", text: "\(home.unsent)", action: nil) }
                 if let isDirect { ValueRow(label: "Verbindung", text: isDirect ? "Direkt" : "Über ein Relay", action: nil) }

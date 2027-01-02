@@ -1,5 +1,6 @@
 //! What a person can do to receipts and trips. A device collects actions while it is offline and sends them later.
 
+use crate::payout::Payout;
 use crate::receipt::{Change, FileRef, Status};
 use crate::trip::Trip;
 use serde::{Deserialize, Serialize};
@@ -30,7 +31,7 @@ pub enum Action {
     Restore { receipt: String },
     /// Let the AI read it once more.
     Read { receipt: String },
-    /// Admins only. `text` is the question for [`Status::Question`], otherwise empty.
+    /// Admins only. `text` is the question for [`Status::Question`] and the reason for [`Status::Rejected`], otherwise empty.
     SetStatus { receipt: String, status: Status, text: String },
     /// To the admin's question; the receipt is open again.
     Answer { receipt: String, text: String },
@@ -39,6 +40,10 @@ pub enum Action {
     DeleteTrip { trip: String },
     SetTripStatus { trip: String, status: Status, text: String },
     AnswerTrip { trip: String, text: String },
+    /// Admins only: the money is on its way. All of it or nothing.
+    Pay(Payout),
+    /// Admins only: it was not paid after all; what was in it is checked again.
+    Unpay { payout: String },
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

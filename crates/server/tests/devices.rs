@@ -231,6 +231,19 @@ async fn a_receipt_the_server_dies_of_is_given_up() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_waiting_device_shows_the_number_the_admin_sees() {
+    let s = TestServer::new().await;
+    let chef = s.app("Chef", true).await;
+    let anna = s.join("Anna").await;
+    // a stranger with the same name
+    let eve = s.join("Anna").await;
+    let listed: Vec<_> = chef.client.people().await.unwrap().iter().filter(|p| p.person.access == Access::Waiting).map(|p| (p.person.id.clone(), chef.client.check_number_of(&p.devices[0].id))).collect();
+    let of = |a: &App| listed.iter().find(|(id, _)| *id == a.client.state().me.id).unwrap().1.clone();
+    assert_eq!((of(&anna), of(&eve)), (anna.client.check_number(), eve.client.check_number()));
+    assert!(of(&anna) != of(&eve) && of(&anna).len() == 7);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn what_was_made_without_a_server_comes_along() {
     let s = TestServer::new().await;
     let mut a = App::new(DeviceKind::Phone);

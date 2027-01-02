@@ -6,12 +6,15 @@ use groschen_link::proto::{Account, AiState, Device, DeviceKind, LogEntry, Me, P
 use groschen_link::{Address, Reach, Ticket, net};
 use groschen_model::format::money;
 use groschen_model::receipt::{Hint, HintKind, Reading};
-use groschen_model::{Access, CostCenter, Day, Field, FileRef, Item, Lists, LogLine, Mark, Op, Payment, Person, Receipt, Source, Status, Trip, file_id};
+use groschen_model::{Access, CostCenter, Day, Field, FileRef, Item, Lists, LogLine, Mark, Op, Paid, Payment, Person, Receipt, Source, Status, Trip, file_id};
 use groschen_samples as samples;
 
 const ANNA: &str = "0000000000000000000000ANNA";
 const BEN: &str = "00000000000000000000000BEN";
 const CEM: &str = "00000000000000000000000CEM";
+const PAYOUT: &str = "0000000000000000000000PAY0";
+/// The device that waits to be let in.
+pub const WAITING: &str = "a";
 const TRIP: &str = "000000000000000000000TR1P0";
 
 fn server() -> Address {
@@ -91,7 +94,7 @@ pub fn inner(admin: bool, ai: bool) -> Inner {
         (&samples::TRAIN, ANNA, Status::Checked, "fahrt", true, "Messe"),
         (&samples::OFFICE, ANNA, Status::Refunded, "buero", false, ""),
         (&samples::SWISS, BEN, Status::Open, "verpflegung", false, "Kundenbesuch"),
-        (&samples::PARKING, CEM, Status::Open, "parken", false, "Messebesuch"),
+        (&samples::PARKING, CEM, Status::Checked, "parken", false, "Messebesuch"),
     ]
     .into_iter()
     .enumerate()
@@ -112,6 +115,9 @@ pub fn inner(admin: bool, ai: bool) -> Inner {
             if !r.get(field).is_empty() {
                 r.marks.insert(field, Mark { source: Source::Ai, doubt: String::new() });
             }
+        }
+        if status == Status::Refunded {
+            r.paid = Some(Paid { payout: PAYOUT.into(), at: at(18, 10), cents: r.euro().unwrap_or(0) });
         }
         match s.name {
             "restaurant" => {
@@ -186,8 +192,9 @@ pub fn devices() -> Vec<Device> {
 }
 
 pub fn people(s: &State) -> Vec<PersonDevices> {
-    let mut l: Vec<_> = s.people.iter().map(|p| PersonDevices { person: p.clone(), devices: if p.id == s.me.id { devices() } else { devices().into_iter().take(1).map(|d| Device { name: format!("iPhone von {}", p.name.split(' ').next().unwrap_or("")), this: false, ..d }).collect() } }).collect();
-    l.push(PersonDevices { person: Person { access: Access::Waiting, ..person("0000000000000000000000DANA", "Dana Neu", false, "") }, devices: devices().into_iter().take(1).map(|d| Device { name: "iPhone von Dana".into(), ..d }).collect() });
+    let mut l: Vec<_> = s.people.iter().map(|p| PersonDevices { person: p.clone(), devices: if p.id == s.me.id { devices() } else { devices().into_iter().take(1).map(|d| Device { name: format!("iPhone von {}", p.name.split(' ').next().unwrap_or("")), this: false, ..d }).collect() }, invited: None }).collect();
+    l.push(PersonDevices { person: Person { access: Access::Waiting, ..person("0000000000000000000000DANA", "Dana Neu", false, "") }, devices: devices().into_iter().take(1).map(|d| Device { name: "iPhone von Dana".into(), ..d }).collect(), invited: None });
+    l.push(PersonDevices { person: person("0000000000000000000000EMMA", "Emma Muster", false, ""), devices: vec![], invited: Some(at(27, 9)) });
     l
 }
 

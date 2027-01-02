@@ -4,7 +4,7 @@
 use crate::compose::Purpose;
 use crate::coin::{Face, coins};
 use crate::desk::Desk;
-use crate::fields::{LABEL, parse_date, plain};
+use crate::fields::{LABEL, parse_date, plain, ruling};
 use crate::popup::Choice;
 use crate::theme::{BAR, CONTROL, EDGE, Look as _, Type as _};
 use crate::ui::*;
@@ -139,7 +139,7 @@ impl Desk {
     }
 
     fn may_edit_trip(&self, t: &Trip) -> bool {
-        t.status != Status::Refunded && (t.status != Status::Checked || self.state.me.admin)
+        !t.status.is_settled() && (t.status != Status::Checked || self.state.me.admin)
     }
 
     pub fn show_trip(&mut self, id: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
@@ -492,6 +492,7 @@ impl Desk {
             row(label, div().child(div().flex().gap(px(6.)).child(this.trip_field(day, label, edit, trip, window, cx)).child(div().w(px(84.)).flex().child(this.trip_field(time, "Uhrzeit", edit, trip, window, cx)))).children(wrong(&[day, time])).into_any_element(), cx)
         };
         let question = self.trip_question(trip, window, cx);
+        let ruling = ruling(&trip.reason, trip.paid.as_ref(), cx).map(|d| div().px(px(EDGE)).pt(px(16.)).max_w(WIDTH).child(d));
         let two_days = trip.end.date() == trip.start.date() + Days::new(1);
         let no_night = trip.no_night;
         let mut rows = vec![
@@ -521,6 +522,7 @@ impl Desk {
                 .flex_1()
                 .min_h_0()
                 .overflow_y_scroll()
+                .children(ruling)
                 .children(question)
                 .child(fields.max_w(WIDTH))
                 .child(self.meals(trip, &s, edit, one, cx).max_w(WIDTH))
@@ -709,9 +711,29 @@ impl Desk {
         };
         let d = div().flex().h(px(BAR)).flex_shrink_0().items_center().justify_end().gap(px(8.)).px(px(EDGE)).border_t_1().border_color(t.line);
         Some(match trip.status {
-            Status::Checked => d.child(set("trip-reopen", Kind::Plain, "Wieder öffnen", Status::Open, cx)).child(set("trip-refund", Kind::Primary, "Erstattet", Status::Refunded, cx)),
-            Status::Refunded => d.child(set("trip-reopen", Kind::Plain, "Wieder öffnen", Status::Open, cx)),
+            Status::Checked => {
+                // with its receipts, as far as they are checked too
+                let due = self.due_of(&trip.person).payout;
+                let of_trip = |id: &str| id == trip.id || self.state.receipt(id).is_some_and(|r| r.fields.trip == trip.id);
+                let ids: Vec<String> = due.receipts.iter().chain(&due.trips).map(|(id, _)| id.clone()).filter(|id| of_trip(id)).collect();
+                d.child(set("trip-reopen", Kind::Plain, "Wieder öffnen", Status::Open, cx)).when(!ids.is_empty(), |d| {
+                    d.child(button("trip-refund", Kind::Primary, cx).child("Ausgezahlt").tip("Die Pauschalen und alle geprüften Belege der Reise").on_click(cx.listener(move |this, _, w, cx| {
+                        this.take_trip(w, cx);
+                        this.pay_these(&ids, w, cx)
+                    })))
+                })
+            }
+            Status::Refunded if trip.paid.is_some() => {
+                let id = trip.paid.as_ref().map(|p| p.payout.clone()).unwrap_or_default();
+                d.child(button("trip-unpay", Kind::Plain, cx).child("Auszahlung zurücknehmen").on_click(cx.listener(move |this, _, w, cx| this.unpay(id.clone(), w, cx))))
+            }
+            Status::Refunded | Status::Rejected => d.child(set("trip-reopen", Kind::Plain, "Wieder öffnen", Status::Open, cx)),
             s => d
+                .child({
+                    let id = trip.id.clone();
+                    button("trip-reject", Kind::Quiet, cx).ml(px(-12.)).child("Ablehnen").on_click(cx.listener(move |this, _, w, cx| this.compose(Purpose::RejectTrip(id.clone()), false, w, cx)))
+                })
+                .child(div().flex_1())
                 .when(s != Status::Question, |d| {
                     let id = trip.id.clone();
                     d.child(button("trip-ask", Kind::Plain, cx).child("Rückfrage").on_click(cx.listener(move |this, _, w, cx| this.compose(Purpose::TripQuestion(id.clone()), false, w, cx))))
@@ -726,6 +748,7 @@ fn status(t: &Trip, cx: &App) -> Div {
         Status::Question => ("Rückfrage", Tone::Warn, Face::Act),
         Status::Checked => ("Geprüft", Tone::Plain, Face::Checked),
         Status::Refunded => ("Erstattet", Tone::Good, Face::Refunded),
+        Status::Rejected => ("Abgelehnt", Tone::Bad, Face::Bad),
         _ => ("Offen", Tone::Plain, Face::Pale),
     };
     standing(text, tone, coins(face, 4.5, 0., cx).into_any_element(), false, cx)

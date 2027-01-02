@@ -6,9 +6,9 @@ Groschen gehört zu einem Server, den deine Firma selbst betreibt. Wie man ihn e
 
 ## Erste Schritte auf dem iPhone
 
-1. **Code holen.** Deine Firma gibt dir den Firmencode, als QR-Code oder als Text. Frag deinen Admin danach.
+1. **Code holen.** Dein Admin gibt dir einen Code, als QR-Code oder als Text. Das ist entweder eine Einladung nur für dich oder der Firmencode für alle.
 2. **Verbinden.** Die Einstellungen öffnen (Zahnrad), dann „Geräte“. „Code scannen“ antippen und die Kamera auf den QR-Code halten. Hast du den Code als Text, kopier ihn und tippe auf „Code einfügen“. Danach Vor- und Nachnamen eingeben und „Verbinden“.
-3. **Warten.** Ein Admin muss dich einmal freigeben. Bis dahin steht dort „Wartet auf Freigabe“, und du kannst schon Ausgaben eintragen. Danach geht es von selbst weiter, du musst nichts antippen.
+3. **Warten, falls nötig.** Mit einer Einladung bist du sofort dabei. Mit dem Firmencode muss dich ein Admin einmal freigeben. Bis dahin steht dort „Wartet auf Freigabe“ mit einer sechsstelligen Nummer: Er sieht dieselbe und erkennt daran dein iPhone. Ausgaben eintragen kannst du schon. Danach geht es von selbst weiter, du musst nichts antippen.
 4. **Ersten Beleg aufnehmen.** Das Plus in der Mitte der Leiste, dann „Scannen“. Halte das iPhone über den Beleg, die Kamera löst von selbst aus. Hat der Beleg mehrere Seiten, nimm sie nacheinander auf. Mit „Fertig“ geht er an den Server.
 
 Ohne Papier tippst du den Betrag ein und dann auf „Weiter“. Das Diktat liegt oben hinter dem Mikrofon, „Datei“ im Menü daneben.
@@ -46,13 +46,16 @@ Der Beleg ist angekommen, aber die KI am Server hat ihn noch nicht gelesen. Du k
 Der Server hat eine Änderung abgelehnt. Der Grund steht dabei. Mit „Verstanden“ verschwindet der Hinweis.
 
 **Der Code wird nicht angenommen.**
-Der Code muss vollständig sein. Der Code für ein weiteres eigenes Gerät gilt nur zehn Minuten, danach zeigt das erste Gerät einen neuen.
+Der Code muss vollständig sein. Eine Einladung gilt einmal und sieben Tage lang; ist sie abgelaufen, lass dir eine neue geben. Der Code für ein weiteres eigenes Gerät gilt nur zehn Minuten, danach zeigt das erste Gerät einen neuen.
 
 **Diktat geht nicht.**
 Diktat braucht ein Sprachmodell am Server. Ob eines eingerichtet ist, weiß dein Admin. Außerdem muss Groschen das Mikrofon benutzen dürfen.
 
-**Eine Rückfrage wurde nicht gemeldet.**
-Groschen braucht dafür die Erlaubnis für Mitteilungen. Das iPhone fragt selbst beim Server nach, und wann es das im Hintergrund darf, bestimmt iOS. Es kann also dauern. In der App siehst du Rückfragen sofort.
+**Es steht „Abgelehnt“ da.**
+Ein Admin erstattet diesen Beleg oder diese Reise nicht. Der Grund steht dabei. Ist es ein Irrtum, sprich mit ihm: Er kann es wieder öffnen.
+
+**Es kam keine Mitteilung.**
+Groschen braucht dafür die Erlaubnis für Mitteilungen. Das iPhone fragt selbst beim Server nach, und wann es das im Hintergrund darf, bestimmt iOS. Es kann also dauern. Gemeldet werden Rückfragen, Auszahlungen und Ablehnungen. In der App siehst du das alles sofort.
 
 ## Weitere Geräte und Windows
 

@@ -4,8 +4,8 @@ use super::files::{held, sizes};
 use super::keep::{closed_in, must_stay};
 use super::{By, Result, Refused, Store, Who, digest, lists, mark, meta, next, not_allowed, note, person, queue, who, word};
 use groschen_link::proto::{Changes, ErrorCode, LogEntry, MAX_CHANGES, MAX_OPS, Me};
-use groschen_model::rules;
-use groschen_model::{Access, Action, Actor, FileRef, LogLine, Op, Outcome, Receipt, Refusal, Status, Trip};
+use groschen_model::{payout, rules};
+use groschen_model::{Access, Action, Actor, FileRef, LogLine, Op, Outcome, Rate, Receipt, Refusal, Status, Trip};
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use std::collections::BTreeSet;
 
@@ -44,7 +44,7 @@ pub(super) fn trip(c: &Connection, id: &str) -> Result<Option<Trip>> {
 /// Stores a receipt as it is now. `old` is how it was before.
 pub(super) fn save(tx: &Transaction, r: &mut Receipt, old: Option<&Receipt>, now: i64) -> Result<()> {
     r.rev = next(tx)?;
-    let closed = r.status.is_closed().then(|| closed_in(r.fields.date, now));
+    let closed = r.status.is_booked().then(|| closed_in(r.fields.date, now));
     tx.execute(
         "INSERT INTO receipts(id,person,rev,status,deleted,closed,due,v) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)
          ON CONFLICT(id) DO UPDATE SET person=?2, rev=?3, status=?4, deleted=?5, closed=CASE WHEN ?6 IS NULL THEN closed ELSE max(coalesce(closed,0),?6) END, due=?7, v=?8",
@@ -65,7 +65,7 @@ pub(super) fn save(tx: &Transaction, r: &mut Receipt, old: Option<&Receipt>, now
 
 fn save_trip(tx: &Transaction, t: &mut Trip, now: i64) -> Result<()> {
     t.rev = next(tx)?;
-    let closed = t.status.is_closed().then(|| closed_in(Some(t.end.date()), now));
+    let closed = t.status.is_booked().then(|| closed_in(Some(t.end.date()), now));
     tx.execute(
         "INSERT INTO trips VALUES(?1,?2,?3,?4,?5,?6,?7)
          ON CONFLICT(id) DO UPDATE SET person=?2, rev=?3, status=?4, deleted=?5, closed=CASE WHEN ?6 IS NULL THEN closed ELSE max(coalesce(closed,0),?6) END, v=?7",
@@ -95,8 +95,51 @@ fn refused<T>(text: &str) -> std::result::Result<T, Refusal> {
     Err(Refusal(text.into()))
 }
 
+/// Pays somebody, or takes it back: everything in the payout in one step.
+fn pay(tx: &Transaction, w: &Who, action: &Action, now: i64) -> Result<std::result::Result<(), Refusal>> {
+    const GONE: &str = "Diese Auszahlung gibt es nicht.";
+    let owner: Option<String> = match action {
+        Action::Pay(p) => Some(p.person.clone()),
+        _ => tx
+            .query_row(
+                "SELECT person FROM receipts WHERE json_extract(v,'$.paid.payout')=?1 UNION ALL SELECT person FROM trips WHERE json_extract(v,'$.paid.payout')=?1",
+                [action.target()],
+                |r| r.get(0),
+            )
+            .optional()?,
+    };
+    // on a phone an admin is a person like any other
+    let Some(owner) = owner.filter(|o| w.sees(o)) else { return Ok(refused(GONE)) };
+    fn all<T: serde::de::DeserializeOwned>(c: &Connection, table: &str, person: &str) -> Result<Vec<T>> {
+        let mut q = c.prepare(&format!("SELECT v FROM {table} WHERE person=?1 AND deleted IS NULL"))?;
+        let rows = q.query_map([person], |r| r.get::<_, String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows.iter().map(|v| serde_json::from_str(v)).collect::<serde_json::Result<_>>()?)
+    }
+    let (receipts, trips): (Vec<Receipt>, Vec<Trip>) = (all(tx, "receipts", &owner)?, all(tx, "trips", &owner)?);
+    let rates: Vec<Rate> = meta(tx, "rates")?.unwrap_or_default();
+    let actor = Actor { person: &w.person.id, admin: w.person.admin };
+    let (r, t) = (receipts.iter().collect::<Vec<_>>(), trips.iter().collect::<Vec<_>>());
+    let changed = match payout::apply(action, &r, &t, &rates, actor, now) {
+        Ok(c) => c,
+        Err(r) => return Ok(Err(r)),
+    };
+    for (mut r, lines) in changed.receipts {
+        let old = receipts.iter().find(|o| o.id == r.id);
+        save(tx, &mut r, old, now)?;
+        note(tx, &r.id, now, w.by(), &lines)?;
+    }
+    for (mut t, lines) in changed.trips {
+        save_trip(tx, &mut t, now)?;
+        note(tx, &t.id, now, w.by(), &lines)?;
+    }
+    Ok(Ok(()))
+}
+
 /// What a single action does. The outer error is the server's own, the inner one is for the person.
 pub(super) fn apply(tx: &Transaction, w: &Who, action: &Action, now: i64) -> Result<std::result::Result<(), Refusal>> {
+    if action.is_payout() {
+        return pay(tx, w, action, now);
+    }
     let (id, center) = (action.target(), &w.person.cost_center);
     let actor = Actor { person: &w.person.id, admin: w.person.admin };
     if action.is_trip() {

@@ -12,6 +12,8 @@ enum CoinState: Equatable {
     case checked
     /// Three coins, the row of the icon.
     case refunded
+    /// Crossed out: nothing is paid for it.
+    case rejected
 
     /// Coins that lie behind the first.
     var behind: Int {
@@ -31,6 +33,7 @@ extension ReceiptRow {
         case .open: toFill || attention ? .needed : .open
         case .checked: .checked
         case .refunded: .refunded
+        case .rejected: .rejected
         }
     }
 }
@@ -43,6 +46,7 @@ extension ReceiptInfo {
         case .open: toFill || !taxDoubt.isEmpty || fields.contains { !$0.doubt.isEmpty } || hints.contains(where: \.warning) ? .needed : .open
         case .checked: .checked
         case .refunded: .refunded
+        case .rejected: .rejected
         }
     }
 }
@@ -53,6 +57,7 @@ extension CoinState {
         case .question: .needed
         case .checked: .checked
         case .refunded: .refunded
+        case .rejected: .rejected
         case .open, .reading: .open
         }
     }
@@ -65,6 +70,7 @@ extension CoinState {
         case .needed: "Du bist dran"
         case .checked: "Geprüft"
         case .refunded: "Erstattet"
+        case .rejected: "Abgelehnt"
         }
     }
 }
@@ -103,7 +109,7 @@ struct Coin: View {
             }
             ZStack {
                 Circle().fill(colour(of: state))
-                (state == .reading ? Glyph.receipt.image : glyph.solid).font(.system(size: side * 0.47)).foregroundStyle(mark(of: state))
+                sign(of: state).font(.system(size: side * 0.47)).foregroundStyle(mark(of: state))
             }
             .frame(width: side, height: side)
             .scaleEffect(x: turn, y: 1 + (1 - turn) * 0.06)
@@ -130,6 +136,14 @@ struct Coin: View {
         case (_, .needed): .action
         case (_, .reading): .tile
         default: .coin
+        }
+    }
+
+    private func sign(of state: CoinState) -> Image {
+        switch state {
+        case .reading: Glyph.receipt.image
+        case .rejected: Glyph.close.image
+        default: glyph.solid
         }
     }
 

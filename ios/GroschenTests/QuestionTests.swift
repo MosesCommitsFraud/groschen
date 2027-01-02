@@ -28,3 +28,16 @@ import Testing
         #expect(Questions.route("unsinn") == nil)
     }
 }
+
+@Suite struct NewsTests {
+    private func paid(_ id: String) -> Questions.Question { .init(key: "auszahlung/\(id)", title: "84,20 € ausgezahlt", text: "3 Belege", short: "Ausgezahlt") }
+
+    @Test func aPayoutIsToldOnceAndGoesWhenItIsTakenBack() {
+        #expect(Questions.compare([paid("1"), paid("2")], told: [paid("1").mark]).new == [paid("2")])
+        #expect(Questions.compare([], told: [paid("1").mark]).over == ["auszahlung/1"])
+    }
+
+    @Test func severalAtOnceHaveNoPageOfTheirOwn() {
+        #expect(Questions.route("auszahlung/1") == nil)
+    }
+}

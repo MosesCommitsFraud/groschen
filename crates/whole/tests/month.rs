@@ -9,7 +9,7 @@ use ai::{Fake, Say, copied, date, good};
 use devices::{App, TestServer};
 use groschen_client::{NewFile, Standing, State};
 use groschen_export::{Kind, Selection, export, total};
-use groschen_model::{Action, Day, Field, NewReceipt, Receipt, Status, Trip, new_id};
+use groschen_model::{Action, Day, Field, NewReceipt, Payout, Receipt, Status, Trip, new_id, payout};
 use groschen_reading::{Context, Files};
 use groschen_samples::{FUEL, MEAL, OFFICE, PARKING, Sample, TAXI, text, truth};
 use groschen_server::reading::{Ai, Answer, Reader};
@@ -142,10 +142,12 @@ async fn from_the_picture_to_the_settlement() {
     }
 
     // paid: nothing is open any more, and the people see it
-    for r in s.receipts.iter().filter(|r| r.fields.payment.is_refunded()) {
-        set(&r.id, Status::Refunded, "");
+    let trips: Vec<_> = s.trips.iter().collect();
+    let due = payout::due(&s.receipts, &trips, &s.rates);
+    assert_eq!((due.len(), due.values().map(|d| d.payout.total()).sum::<i64>()), (2, own + allowance));
+    for d in due.into_values() {
+        chief.client.act(Action::Pay(Payout { id: new_id(), ..d.payout })).unwrap();
     }
-    chief.client.act(Action::SetTripStatus { trip: trip.id.clone(), status: Status::Refunded, text: String::new() }).unwrap();
     let s = chief.until(|s| s.unsent.is_empty() && s.trips.iter().all(|t| t.status == Status::Refunded)).await;
     assert_eq!((total(&select(&s)).open, total(&select(&s)).refund), (0, own + allowance));
     anna.until(|s| s.standing == Standing::Ready && status(s, taxi) == Some(Status::Refunded) && s.trips[0].status == Status::Refunded).await;

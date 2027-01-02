@@ -1,7 +1,7 @@
 //! Trips and what the person gets for them.
 
 use crate::core::{Core, CoreError, message};
-use crate::view::{Choice, HintInfo, ReceiptRow, Status, row};
+use crate::view::{Choice, HintInfo, ReceiptRow, Status, paid_day, row};
 use chrono::{Datelike, NaiveDate, NaiveDateTime};
 use groschen_client::State;
 use groschen_client::model::{Action, Day, Receipt, Trip, format, new_id, rates, settlement};
@@ -82,6 +82,10 @@ pub struct TripInfo {
     pub unsent: bool,
     pub question: String,
     pub answer: String,
+    /// Why the allowances were rejected.
+    pub reason: String,
+    /// "18. Januar"; empty while nothing was paid for it.
+    pub paid: String,
     /// "13. bis 15. Januar"
     pub period: String,
     /// Name of the place whose rates apply.
@@ -203,7 +207,7 @@ pub fn rows(s: &State) -> Vec<TripRow> {
         .collect()
 }
 
-fn title(t: &Trip) -> String {
+pub(crate) fn title(t: &Trip) -> String {
     if t.title.is_empty() { if t.place.is_empty() { "Reise".into() } else { t.place.clone() } } else { t.title.clone() }
 }
 
@@ -238,6 +242,8 @@ fn info(s: &State, trip: &Trip) -> TripInfo {
         unsent: !s.alone && s.unsent.contains(&trip.id),
         question: trip.question.clone(),
         answer: trip.answer.clone(),
+        reason: if trip.status == Status::Rejected { trip.reason.clone() } else { String::new() },
+        paid: paid_day(&trip.paid),
         period: period(trip, today),
         rate_name: rates::name(&s.rates, &trip.rate).into(),
         cost_center_name: s.lists.cost_center(&trip.cost_center).unwrap_or_default(),

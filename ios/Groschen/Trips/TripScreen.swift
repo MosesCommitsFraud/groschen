@@ -53,7 +53,7 @@ private struct TripNotes: View {
             if trip.status == .question {
                 Answer(question: trip.question) { text in store.attempt { try store.core.answerTrip(trip: trip.draft.id, text: text) } }
             } else {
-                Steps(state: CoinState(trip: trip.status))
+                if trip.status == .rejected { Rejected(reason: trip.reason) } else { Steps(state: CoinState(trip: trip.status), paid: trip.paid) }
                 if !trip.answer.isEmpty { Answered(question: trip.question, answer: trip.answer) }
             }
             ForEach(trip.hints, id: \.text) { Hint(text: $0.text, isWarning: true) }

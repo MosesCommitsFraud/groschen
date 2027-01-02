@@ -52,7 +52,7 @@ struct Slot<'a> {
 fn slots<'a>(receipts: &[&'a Receipt], span: Span, today: NaiveDate) -> Vec<Slot<'a>> {
     let first = today.with_day(1).unwrap_or(today);
     let slot = |from: NaiveDate, until: NaiveDate, name: String| {
-        let mut of: Vec<&Receipt> = receipts.iter().copied().filter(|r| (from..until).contains(&day_of(r)) && r.euro().is_some()).collect();
+        let mut of: Vec<&Receipt> = receipts.iter().copied().filter(|r| (from..until).contains(&day_of(r)) && r.status != Status::Rejected && r.euro().is_some()).collect();
         of.sort_by_key(|r| (std::cmp::Reverse(r.euro()), &r.id));
         Slot { from, name, euro: of.iter().filter_map(|r| r.euro()).sum(), receipts: of }
     };
@@ -100,11 +100,13 @@ impl Desk {
             _ => format!("noch offen, davon {} geprüft", format::money(checked, "EUR")),
         };
         let queue = self.to_review().len();
+        let pays = self.pages().contains(&Page::Payouts) && !self.dues().is_empty();
         div()
             .flex()
             .items_center()
             .gap(px(12.))
             .child(div().flex_1().min_w_0().child(div().text_size(px(40.)).line_height(px(48.)).strong().child(rolling("open", &format::money(open, "EUR"), 48.))).child(div().digits().text_color(t.muted).child(below)))
+            .when(pays, |d| d.child(button("pay", Kind::Plain, cx).child("Auszahlen").on_click(cx.listener(|this, _, w, cx| this.go(Page::Payouts, w, cx)))))
             .when(queue > 0, |d| d.child(button("review", Kind::Plain, cx).child(format!("{} prüfen", receipts(queue))).on_click(cx.listener(|this, _, w, cx| this.start_review(w, cx)))))
     }
 
@@ -245,7 +247,7 @@ impl Desk {
     fn parts(&self, width: f32, cx: &mut Context<Self>) -> Div {
         let t = cx.look().clone();
         let (from, until) = self.span().days(self.clock);
-        let of: Vec<&Receipt> = self.state.receipts.iter().filter(|r| r.deleted.is_none() && Some(day_of(r)) >= from && Some(day_of(r)) <= until).collect();
+        let of: Vec<&Receipt> = self.state.receipts.iter().filter(|r| r.deleted.is_none() && r.status != Status::Rejected && Some(day_of(r)) >= from && Some(day_of(r)) <= until).collect();
         let total = sum(of.iter().copied()).euro.max(1);
         let many = if self.state.all { 3 } else { 2 };
         let by = self.home.by.min(many - 1);

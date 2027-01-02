@@ -13,14 +13,14 @@ use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use groschen_client::{Client, Standing, State};
-use groschen_model::{Action, Receipt, Status, overview};
+use groschen_model::{Action, Receipt, Status, overview, payout};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-actions!(desk, [Find, Add, Dictate, Files, Paste, Cancel, Remove, Check, TakeBack, All, Up, Down, UpMore, DownMore, PageUp, PageDown, First, Last, NextPage, PreviousPage, Enter, Palette, Skip, Ask]);
+actions!(desk, [Find, Add, Dictate, Files, Paste, Cancel, Remove, Check, TakeBack, All, Up, Down, UpMore, DownMore, PageUp, PageDown, First, Last, NextPage, PreviousPage, Enter, Palette, Skip, Ask, TurnDown]);
 
 /// Strg, and ⌘ on a Mac.
 macro_rules! main_key {
@@ -38,6 +38,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("enter", Check, Some("Review && !Input")),
         KeyBinding::new("right", Skip, Some("Review && !Input")),
         KeyBinding::new("r", Ask, Some("Review && !Input")),
+        KeyBinding::new("a", TurnDown, Some("Review && !Input")),
         KeyBinding::new(main_key!("n"), Add, Some("Desk")),
         KeyBinding::new(main_key!("o"), Files, Some("Desk")),
         KeyBinding::new(main_key!("d"), Dictate, Some("Desk")),
@@ -90,6 +91,7 @@ pub enum Page {
     /// One receipt after the other, for admins.
     Review,
     Trips,
+    Payouts,
     People,
     Lists,
     Settings,
@@ -102,6 +104,7 @@ impl Page {
             Page::Review => "Prüfen",
             Page::Receipts => "Belege",
             Page::Trips => "Reisen",
+            Page::Payouts => "Auszahlen",
             Page::People => "Personen",
             Page::Lists => "Listen",
             Page::Settings => "Einstellungen",
@@ -114,6 +117,7 @@ impl Page {
             Page::Review => "checks",
             Page::Receipts => "receipt",
             Page::Trips => "suitcase-rolling",
+            Page::Payouts => "hand-coins",
             Page::People => "users",
             Page::Lists => "tag",
             Page::Settings => "gear",
@@ -140,6 +144,7 @@ pub struct Desk {
     pub form: Form,
     pub page: Page,
     pub trips: crate::trips::TripForm,
+    pub payouts: crate::payouts::Payouts,
     pub people: crate::people::People,
     pub lists: crate::lists::ListsPage,
     pub settings: crate::settings::Settings,
@@ -227,6 +232,7 @@ impl Desk {
             form: Form::new(window, cx),
             page: Page::default(),
             trips: crate::trips::TripForm::new(window, cx),
+            payouts: Default::default(),
             people: crate::people::People::new(window, cx),
             lists: Default::default(),
             settings: Default::default(),
@@ -254,6 +260,7 @@ impl Desk {
             posed: false,
             _subs: subs,
         };
+        this.note_number();
         this.arrange(cx);
         window.focus(&this.list_focus, cx);
         this.look_for_people(window, cx);
@@ -296,6 +303,7 @@ impl Desk {
         }
         let before = self.state.standing;
         self.take_state();
+        self.note_number();
         // what had the keyboard is gone with the page it was on
         if before != self.state.standing {
             window.focus(&self.focus, cx);
@@ -309,6 +317,9 @@ impl Desk {
         self.fill_trip(window, cx);
         if self.page == Page::Lists {
             self.fill_lists(false, window, cx);
+        }
+        if self.page == Page::Payouts {
+            self.choose_payout_if_gone(window);
         }
         if !self.people.is_loaded() {
             self.look_for_people(window, cx);
@@ -349,6 +360,8 @@ impl Desk {
     pub fn pages(&self) -> Vec<Page> {
         let mut p = vec![Page::Home, Page::Receipts, Page::Trips];
         if self.state.me.admin {
+            // who sees only their own receipts would pay only themselves
+            p.extend(self.state.all.then_some(Page::Payouts));
             p.extend([Page::People, Page::Lists]);
         }
         p
@@ -423,6 +436,7 @@ impl Desk {
             Page::People => self.load_people(window, cx),
             Page::Lists => self.fill_lists(true, window, cx),
             Page::Settings => self.load_devices(cx),
+            Page::Payouts => self.choose_payout_if_gone(window),
             _ => {}
         }
         if page == Page::Trips && self.open_trip().is_none() && !self.is_narrow(window) {
@@ -646,6 +660,8 @@ impl Desk {
                 window.focus(&self.focus, cx);
             } else if one && self.page == Page::Trips && self.trips.open.is_some() {
                 self.show_trip(None, window, cx);
+            } else if one && self.page == Page::Payouts && self.payouts.open.is_some() {
+                self.choose_payout(None, cx);
             } else if one && self.page == Page::People && self.leave_person(window, cx) {
                 cx.notify();
             } else {
@@ -701,13 +717,15 @@ impl Desk {
     pub fn take_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(undo) = self.toast.as_mut().and_then(|t| t.undo.take()) else { return };
         self.toast = None;
-        let first = undo.first().map(|a| a.target().to_string());
+        let first = undo.first().filter(|a| !a.is_payout()).map(|a| a.target().to_string());
         for a in undo {
             self.act(a, cx);
         }
         if let Some(f) = first {
             self.open(Some(f.clone()), window, cx);
             self.reveal(&f);
+        } else {
+            self.refresh(window, cx);
         }
     }
 
@@ -799,11 +817,22 @@ impl Desk {
                 }
             }))
         };
+        let id = r.id.clone();
+        let reject = button("reject", Kind::Quiet, cx).ml(px(-12.)).child("Ablehnen").on_click(cx.listener(move |this, _, w, cx| this.compose(Purpose::Reject(vec![id.clone()]), false, w, cx)));
         Some(match r.status {
-            Status::Checked => d.child(set("reopen", Kind::Plain, "Wieder öffnen", Status::Open, cx)).child(set("refund", Kind::Primary, "Erstattet", Status::Refunded, cx)),
-            Status::Refunded => d.child(set("reopen", Kind::Plain, "Wieder öffnen", Status::Open, cx)),
+            Status::Checked => {
+                let id = r.id.clone();
+                d.child(set("reopen", Kind::Plain, "Wieder öffnen", Status::Open, cx)).when(payout::is_due(r), |d| d.child(button("refund", Kind::Primary, cx).child("Ausgezahlt").on_click(cx.listener(move |this, _, w, cx| this.pay_these(std::slice::from_ref(&id), w, cx)))))
+            }
+            Status::Refunded if r.paid.is_some() => {
+                let id = r.paid.as_ref().map(|p| p.payout.clone()).unwrap_or_default();
+                d.child(button("unpay", Kind::Plain, cx).child("Auszahlung zurücknehmen").on_click(cx.listener(move |this, _, w, cx| this.unpay(id.clone(), w, cx))))
+            }
+            Status::Refunded | Status::Rejected => d.child(set("reopen", Kind::Plain, "Wieder öffnen", Status::Open, cx)),
             Status::Reading => return None,
             s => d
+                .child(reject)
+                .child(div().flex_1())
                 .when(s == Status::Open, |d| {
                     let id = r.id.clone();
                     d.child(button("ask", Kind::Plain, cx).child("Rückfrage").on_click(cx.listener(move |this, _, w, cx| this.compose(Purpose::Question(vec![id.clone()]), false, w, cx))))
@@ -949,6 +978,7 @@ impl Render for Desk {
             .on_action(cx.listener(|this, _: &Palette, w, cx| this.open_palette(w, cx)))
             .on_action(cx.listener(|this, _: &Skip, w, cx| this.skip_receipt(w, cx)))
             .on_action(cx.listener(|this, _: &Ask, w, cx| this.ask_back(w, cx)))
+            .on_action(cx.listener(|this, _: &TurnDown, w, cx| this.turn_down(w, cx)))
             .on_action(cx.listener(|this, _: &Find, w, cx| {
                 // the field stands above the receipts
                 if this.page != Page::Receipts {
@@ -1015,6 +1045,7 @@ impl Render for Desk {
                     Page::Review => self.render_review(window, cx),
                     Page::Receipts => self.receipts(window, cx),
                     Page::Trips => self.render_trips(window, cx),
+                    Page::Payouts => self.render_payouts(window, cx),
                     Page::People => self.render_people(window, cx),
                     Page::Lists => self.render_lists(window, cx),
                     Page::Settings => self.render_settings(cx),

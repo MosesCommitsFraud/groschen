@@ -47,7 +47,16 @@ docker compose exec server /usr/local/bin/groschen-server check
 2. Enter the code in the desktop app, or scan it or paste it from the clipboard on the iPhone, together with your own name.
 3. Confirm the person and make them an admin: on the admin page, or with `groschen-server accept <name>` and `groschen-server admin <name>`.
 
-An admin can also accept everyone else in the desktop app under “Personen”. Only the server hands out admin rights.
+Only the server hands out admin rights.
+
+### Everybody else
+
+An admin adds them in the desktop app under “Personen”, “Einladen”:
+
+- **By name.** Groschen shows a code for this person only, to scan or to send. It works once and for seven days, and whoever uses it is in at once. Send it the way you would send a key: it lets in whoever has it.
+- **With the company code** (“Firmencode zeigen”), for many at once. Everybody enters their own name and appears under “Personen”. Compare the six digits there with those on the other person's screen before you let them in.
+
+If the company code got into the wrong hands, renew it on the admin page. Nobody gets in with it alone.
 
 ### Backup
 
@@ -106,9 +115,15 @@ The plus button offers photo, file and dictation. From Mail, Files and other app
 
 In the settings of the first device, add another one and scan the QR code there or paste the code. It is valid for ten minutes and needs no confirmation.
 
+## Paying out
+
+Groschen moves no money. As soon as “Alle” is on, “Auszahlen” in the desktop app shows an admin who gets how much for everything that has been checked. Transfer the money the way you always do, then press “Ausgezahlt”. Whatever should wait can be left out first. The person sees it in the app, and their iPhone notifies them. A mistake can be taken back in the payout.
+
+What is not reimbursed gets “Ablehnen” and a reason, which the person sees.
+
 ## Lost device
 
-An admin removes it under “Personen”, or you do it yourself in the settings of another device of yours. If the person signs in with a new device using the company code, the admin assigns it to the existing person (“Ist schon dabei”). Whoever has made a recovery key on the iPhone (settings, “Geräte”) pastes it instead of a code and needs no admin.
+An admin removes it under “Personen”, or you do it yourself in the settings of another device of yours. For the new device the admin opens the person and picks “Neuer Code”: with it, it belongs to the same person at once. If they sign in with the company code instead, the admin assigns it to the existing person (“Ist schon dabei”). Whoever has made a recovery key on the iPhone (settings, “Geräte”) pastes it instead of a code and needs no admin.
 
 ## Who sees what
 

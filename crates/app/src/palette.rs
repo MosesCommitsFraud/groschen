@@ -115,7 +115,9 @@ impl Desk {
             all.push(if s.all { e("Befehle", "user", "Nur meine Belege", "", Do::Everybody(false)) } else { e("Befehle", "users", "Belege aller zeigen", "", Do::Everybody(true)) });
         }
         all.extend(self.pages().into_iter().chain([Page::Settings]).map(|p| e("Seiten", p.icon(), p.name(), "gehe zu", Do::Go(p))));
-        all.extend(Place::STATES[1..].iter().map(|p| e("Seiten", p.icon(), &self.place_name(p), "belege", Do::Place(p.clone()))));
+        // whoever pays has a page for it
+        let pays = self.pages().contains(&Page::Payouts);
+        all.extend(Place::STATES[1..].iter().filter(|p| !pays || **p != Place::Refund).map(|p| e("Seiten", p.icon(), &self.place_name(p), "belege", Do::Place(p.clone()))));
         if !words.is_empty() {
             all.extend(s.trips.iter().filter(|t| t.deleted.is_none()).map(|t| Entry { detail: crate::trips::span(t), ..e("Reisen", "suitcase-rolling", &crate::trips::name(t), "", Do::Trip(t.id.clone())) }));
             if s.all {

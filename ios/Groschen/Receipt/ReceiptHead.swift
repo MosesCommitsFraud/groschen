@@ -53,7 +53,7 @@ extension ReceiptInfo {
     /// Only what the steps below do not say.
     var statusWord: String {
         switch coin {
-        case .open, .needed, .checked, .refunded: unsent ? "nicht gesendet" : ""
+        case .open, .needed, .checked, .refunded, .rejected: unsent ? "nicht gesendet" : ""
         case .reading: problem.isEmpty ? "wird gelesen" : "noch nicht gelesen"
         }
     }
@@ -81,8 +81,10 @@ private struct ReceiptNotes: View {
                 Button("Ausfüllen") { capture.entry = .fill(receipt.id) }.buttonStyle(.big)
             } else if !receipt.closed, let doubt = receipt.doubts.first {
                 Doubt(field: doubt) { correct(doubt.field) } confirm: { store.attempt { try store.core.confirm(receipt: receipt.id, field: doubt.field) } }
+            } else if receipt.status == .rejected {
+                Rejected(reason: receipt.reason)
             } else {
-                Steps(state: receipt.coin)
+                Steps(state: receipt.coin, paid: receipt.paid)
             }
             if receipt.status != .question, !receipt.answer.isEmpty { Answered(question: receipt.question, answer: receipt.answer) }
             if receipt.status == .reading, !receipt.problem.isEmpty { Hint(text: receipt.problem, isWarning: true) }
@@ -141,6 +143,21 @@ struct Hint: View {
             .foregroundStyle(.muted)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Metrics.margin - Metrics.edge)
+    }
+}
+
+/// The last word on it, in the admin's words.
+struct Rejected: View {
+    let reason: String
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Text("Abgelehnt").font(.figure(.title3, weight: .semibold)).foregroundStyle(.ink)
+            Text(reason).foregroundStyle(.muted)
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
     }
 }
 

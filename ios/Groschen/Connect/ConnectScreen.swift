@@ -86,7 +86,7 @@ struct JoinSheet: View {
                             .padding(16)
                             .background(Color.tile, in: .rect(cornerRadius: Metrics.field, style: .continuous))
                     } else {
-                        Text("Danach siehst du hier dieselben Ausgaben wie auf deinen anderen Geräten.")
+                        Text("Danach siehst du hier deine Ausgaben.")
                             .foregroundStyle(.secondary)
                             .padding(.top, 8)
                     }

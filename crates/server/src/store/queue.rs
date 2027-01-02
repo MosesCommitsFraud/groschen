@@ -38,7 +38,7 @@ fn input(r: &Receipt) -> (Vec<&str>, &str) {
 
 /// When a receipt has to be read, after it was changed.
 pub(super) fn due(c: &Connection, r: &Receipt, old: Option<&Receipt>, now: i64) -> Result<Option<i64>> {
-    let wanted = r.deleted.is_none() && r.status != Status::Refunded && (r.status == Status::Reading || r.reading.done.is_none() && readable(r));
+    let wanted = r.deleted.is_none() && !r.status.is_settled() && (r.status == Status::Reading || r.reading.done.is_none() && readable(r));
     if !wanted {
         return Ok(None);
     }
@@ -123,7 +123,7 @@ impl Store {
                 super::set_meta(tx, BEGUN, &begun)?;
             }
             let Some(r) = receipts::receipt(tx, &job.id)? else { return Ok(()) };
-            let due = if r.deleted.is_some() || r.status == Status::Refunded {
+            let due = if r.deleted.is_some() || r.status.is_settled() {
                 None
             } else if input(&r) != input(job) || r.reading.tries < job.reading.tries {
                 // once more, with everything

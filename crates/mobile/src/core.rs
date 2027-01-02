@@ -198,7 +198,10 @@ impl Core {
     // ---- what is shown
 
     pub fn home(&self) -> Home {
-        view::home(&self.client.state(), self.client.is_demo())
+        // shown to a waiting device only, and worked out from its key
+        let state = self.client.state();
+        let number = if state.standing == Standing::Waiting { self.client.check_number() } else { String::new() };
+        view::home(&state, self.client.is_demo(), number)
     }
 
     /// One's own receipts that fit, by month, with their sums.

@@ -92,6 +92,11 @@ pub enum Admin {
     PutLists { lists: Lists },
     /// The company's code as [`crate::Ticket`] text.
     CompanyCode,
+    /// A code with which one device gets in without waiting. `person`: who it is for, such as somebody with a new phone;
+    /// None = somebody new with this name. It replaces the person's code before.
+    Invite { person: Option<String>, name: String },
+    /// Forgets somebody who was invited and never came.
+    Withdraw { person: String },
     /// The model that reads the receipts of everybody. Empty = the one from the settings of the server.
     SetModel { model: String },
 }
@@ -215,6 +220,9 @@ pub struct Device {
 pub struct PersonDevices {
     pub person: Person,
     pub devices: Vec<Device>,
+    /// Until when a code for this person is valid, if there is one.
+    #[serde(default)]
+    pub invited: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -287,6 +295,8 @@ impl Request {
                 Admin::RemoveDevice { .. } => "remove-any-device",
                 Admin::PutLists { .. } => "put-lists",
                 Admin::CompanyCode => "company-code",
+                Admin::Invite { .. } => "invite",
+                Admin::Withdraw { .. } => "withdraw",
                 Admin::SetModel { .. } => "set-model",
             },
         }

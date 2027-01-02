@@ -8,9 +8,9 @@ The app is in German. Its labels are quoted here as they appear on screen.
 
 ## First steps on the iPhone
 
-1. **Get the code.** Your company gives you the company code, as a QR code or as text. Ask your admin for it.
+1. **Get the code.** Your admin gives you a code, as a QR code or as text. It is either an invitation meant only for you or the company code for everybody.
 2. **Connect.** Open the settings (gear icon), then “Geräte”. Tap “Code scannen” and point the camera at the QR code. If you have the code as text, copy it and tap “Code einfügen”. Then enter your first and last name and tap “Verbinden”.
-3. **Wait.** An admin has to approve you once. Until then it says “Wartet auf Freigabe”, and you can already enter expenses. After that it carries on by itself, you do not have to tap anything.
+3. **Wait, if necessary.** With an invitation you are in at once. With the company code an admin has to approve you once. Until then it says “Wartet auf Freigabe” with a six-digit number: the admin sees the same one and recognizes your iPhone by it. You can already enter expenses. After that it carries on by itself, you do not have to tap anything.
 4. **Take the first receipt.** The plus in the middle of the bar, then “Scannen”. Hold the iPhone over the receipt, the camera triggers by itself. If the receipt has several pages, take them one after the other. “Fertig” sends it to the server.
 
 Without paper, type the amount and tap “Weiter”. Dictation is behind the microphone at the top, “Datei” (file) in the menu beside it.
@@ -48,13 +48,16 @@ Open Groschen once. The app takes over shared items as soon as it is open. If yo
 The server has rejected a change. The reason is given next to it. “Verstanden” dismisses the notice.
 
 **The code is not accepted.**
-The code has to be complete. The code for another device of your own is only valid for ten minutes, after that the first device shows a new one.
+The code has to be complete. An invitation works once and for seven days; if it has run out, ask your admin for a new one. The code for another device of your own is only valid for ten minutes, after that the first device shows a new one.
 
 **Dictation does not work.**
 Dictation needs a speech model on the server. Your admin knows whether one is set up. Groschen also has to be allowed to use the microphone.
 
-**You were not notified of a question.**
-Groschen needs permission for notifications. The iPhone asks the server itself, and iOS decides when it may do that in the background, so it can take a while. In the app you see questions at once.
+**It says “Abgelehnt”.**
+An admin will not pay for this receipt or this trip. The reason is given in it. If it is a mistake, talk to them: they can open it again.
+
+**You were not notified.**
+Groschen needs permission for notifications. The iPhone asks the server itself, and iOS decides when it may do that in the background, so it can take a while. It tells you about questions, payouts and rejections. In the app you see all of that at once.
 
 ## More devices and Windows
 

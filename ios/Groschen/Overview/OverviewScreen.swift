@@ -263,7 +263,7 @@ struct ReceiptRowView: View {
         case .needed: row.status == .question ? row.statusLabel : row.toFill ? "Ausfüllen" : "Unsicher"
         case .reading: row.problem.isEmpty ? row.statusLabel : "Noch nicht gelesen"
         case .open: row.unsent ? "Nicht gesendet" : ""
-        case .checked, .refunded: row.statusLabel
+        case .checked, .refunded, .rejected: row.statusLabel
         }
     }
 

@@ -229,16 +229,21 @@ impl Desk {
 
         rows.push(page(Page::Home, None, &mut y, &mut chosen, cx));
         group(&mut rows, &mut y);
-        let counts = self.place_counts();
+        let mut counts = self.place_counts();
         for (i, place) in Place::STATES.into_iter().enumerate() {
-            let on = listed && self.list.place == place;
+            // whoever pays wants to see people and sums here instead of single receipts
+            let pays = place == Place::Refund && admin && self.state.all;
+            if pays {
+                counts[i] = self.dues().len();
+            }
+            let on = if pays { self.page == Page::Payouts } else { listed && self.list.place == place };
             if on {
                 chosen = Some(y);
             }
             let hot = place == Place::Turn && counts[i] > 0;
             let color = if hot { t.warn } else if on { t.accent } else { t.muted };
-            let (name, sign) = (self.place_name(&place), glyph(place.icon(), color));
-            rows.push(line(format!("place-{i}").into(), on, cx).child(sign).child(label(name)).when(counts[i] > 0 || i == 0, |d| d.child(number(counts[i], if hot { t.warn } else { t.muted }))).on_click(cx.listener(move |this, _, w, cx| this.go_place(place.clone(), w, cx))).into_any_element());
+            let (name, sign) = (if pays { Page::Payouts.name().into() } else { self.place_name(&place) }, glyph(place.icon(), color));
+            rows.push(line(format!("place-{i}").into(), on, cx).child(sign).child(label(name)).when(counts[i] > 0 || i == 0, |d| d.child(number(counts[i], if hot { t.warn } else { t.muted }))).on_click(cx.listener(move |this, _, w, cx| if pays { this.go(Page::Payouts, w, cx) } else { this.go_place(place.clone(), w, cx) })).into_any_element());
             y += ENTRY;
         }
         group(&mut rows, &mut y);

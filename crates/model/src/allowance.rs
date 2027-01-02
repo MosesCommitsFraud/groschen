@@ -1,7 +1,7 @@
 //! What a person gets for meals and nights on a trip without showing receipts (§ 9 Abs. 4a EStG).
 
 use crate::rates::{self, DOMESTIC};
-use crate::receipt::Cents;
+use crate::receipt::{Cents, Status};
 use crate::trip::{Day, Rate, Trip};
 use crate::format;
 use chrono::{Datelike, Duration, Months, NaiveDate, NaiveDateTime, NaiveTime, Weekday};
@@ -219,15 +219,19 @@ fn three_months(trip: &Trip, days: &[Plan]) -> Option<String> {
 /// The allowance for one trip on its own. Where a person has several, [`calculate_all`] also sees to days that occur
 /// in more than one of them.
 pub fn calculate(trip: &Trip, rates: &[Rate]) -> Allowance {
+    if trip.status == Status::Rejected {
+        return Allowance::default();
+    }
     let days = plan(trip);
     let notes = three_months(trip, &days).into_iter().collect();
     add_up(days.iter().map(|p| value(p, rates)).collect(), notes)
 }
 
 /// The allowances for many trips, in the same order. A day that belongs to several trips of a person is paid once:
-/// with the higher rate, less the meals of all of them. Short trips on the same day count together.
+/// with the higher rate, less the meals of all of them. Short trips on the same day count together. Rejected trips get
+/// nothing.
 pub fn calculate_all(trips: &[&Trip], rates: &[Rate]) -> Vec<Allowance> {
-    let mut plans: Vec<Vec<Plan>> = trips.iter().map(|t| plan(t)).collect();
+    let mut plans: Vec<Vec<Plan>> = trips.iter().map(|t| if t.status == Status::Rejected { vec![] } else { plan(t) }).collect();
     let mut shared: BTreeMap<(&str, NaiveDate), Vec<(usize, usize)>> = BTreeMap::new();
     for (t, days) in plans.iter().enumerate() {
         for (d, p) in days.iter().enumerate() {
@@ -247,7 +251,8 @@ pub fn calculate_all(trips: &[&Trip], rates: &[Rate]) -> Vec<Allowance> {
             plans[t][d].note = "Mit weiteren Reisen am selben Tag über 8 Stunden".into();
         }
         let worth = |(t, d): (usize, usize)| value(&Plan { meals: [false; 3], flat_night: false, note: String::new(), place: plans[t][d].place.clone(), ..plans[t][d] }, rates).base;
-        let best = places.iter().copied().max_by_key(|p| (worth(*p), std::cmp::Reverse(p.0))).expect("more than one");
+        // a day that was paid already stays where it is, or a later trip would pay it again
+        let best = places.iter().copied().max_by_key(|p| (worth(*p) > 0 && trips[p.0].paid.is_some(), worth(*p), std::cmp::Reverse(p.0))).expect("more than one");
         if worth(best) == 0 {
             continue;
         }

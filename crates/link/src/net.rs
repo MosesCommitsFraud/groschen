@@ -3,6 +3,7 @@
 use iroh::endpoint::{BindOpts, presets};
 use iroh::{Endpoint, EndpointAddr, EndpointId, RelayMode, RelayUrl, SecretKey, TransportAddr};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::net::{Ipv4Addr, Ipv6Addr};
 use std::sync::Once;
 
@@ -65,6 +66,14 @@ pub fn new_secret() -> [u8; 32] {
 /// The id others see of a device with this secret.
 pub fn device_id(secret: &[u8; 32]) -> String {
     SecretKey::from_bytes(secret).public().to_string()
+}
+
+/// Six digits that a waiting device and the admin's list show alike, so that both can see they mean the same device. A
+/// stranger may take any name, but not the number, because it comes from the device's own key.
+pub fn check_number(server: &str, device: &str) -> String {
+    let h = Sha256::new().chain_update("groschen check").chain_update(server).chain_update([0]).chain_update(device).finalize();
+    let n = u32::from_be_bytes([h[0], h[1], h[2], h[3]]) % 1_000_000;
+    format!("{:03} {:03}", n / 1000, n % 1000)
 }
 
 /// `alpns`: the protocols to accept; empty for a device, which only calls.

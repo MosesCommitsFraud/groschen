@@ -73,6 +73,7 @@ pub fn sort(list: &mut [&Receipt]) {
     list.sort_by(|a, b| (day_of(b), b.created, &b.id).cmp(&(day_of(a), a.created, &a.id)));
 }
 
+/// Rejected receipts are only counted.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Sum {
     pub euro: Cents,
@@ -87,6 +88,10 @@ pub fn sum<'a>(list: impl IntoIterator<Item = &'a Receipt>) -> Sum {
     let mut s = Sum::default();
     for r in list {
         s.count += 1;
+        // nobody has spent that for the company
+        if r.status == Status::Rejected {
+            continue;
+        }
         match r.euro() {
             Some(e) => {
                 s.euro += e;

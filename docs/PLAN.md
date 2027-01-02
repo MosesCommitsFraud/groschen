@@ -33,11 +33,13 @@ Take a photo or share a file, done. The AI on your own server reads what it is, 
 
 A device's key lives in the system's keychain.
 
-1. A new person enters the company code and their name.
-2. An admin confirms them once, in the desktop app or on the admin page. Before that the device sees and sends nothing.
+1. **Invitation**, the normal case: an admin enters a name in the desktop app and gets a code for this person only, as a QR code and as text. It works once and for seven days. Whoever uses it is in at once. A new code for the same person makes the old one worthless.
+2. **Company code**, for many at once: whoever has it enters their name and waits until an admin lets them in. Before that the device sees and sends nothing. Both screens show the same six digits, worked out from the keys of server and device: if they match, it is this device and no stranger with a borrowed name.
 3. The person pairs further devices of their own with a QR code from a confirmed device.
-4. Device lost: the admin blocks it and assigns the new one to the same person.
+4. Device lost: the admin blocks it and invites the same person anew. Blocking a person also ends their open codes.
 5. All devices lost: the person's **recovery key** works like the code of an own device, but stays valid until a new one is made. The server only stores its hash; the device that made it can show it again.
+
+Both codes are random and long, and they name the server and its key. Without one nobody reaches the sign-in, so no e-mail address and no password are needed.
 
 The iPhone app also works without a server: receipts stay on the device and are sent once it is paired. A person can delete everything of theirs on the server: receipts and trips not checked yet go to the bin for 30 days, all devices and the key stop working, checked receipts stay as long as they have to be kept.
 
@@ -45,8 +47,8 @@ The iPhone app also works without a server: receipts stay on the device and are 
 |---|---|---|
 | Capture, view and change own receipts | yes, change until “checked” | yes |
 | View and download other people's receipts | no | yes, only in the desktop app |
-| Check, ask a question, reimburse, compile | no | yes |
-| Confirm people, block devices | no | yes |
+| Check, ask a question, reject, pay out, compile | no | yes |
+| Invite and confirm people, block devices | no | yes |
 
 The server checks on **every** request who a receipt belongs to. Only the admin page hands out admin rights. The admin area additionally asks for Windows Hello or Touch ID, if set up.
 
@@ -54,7 +56,9 @@ The server checks on **every** request who a receipt belongs to. Only the admin 
 
 **Fields:** what, who, occasion, merchant, date, gross, net and tax per rate, currency, payment method, category, trip, customer or project, cost center. The AI suggests everything, everything can be changed. Categories and cost centers come from lists the admin maintains. Everybody can add a category with a name and a Phosphor icon; it then applies to the whole company, and only admins change or hide it. The cost center is preset per person and is a matter for whoever checks the receipt: the iPhone does not ask for it and shows it only when something is odd about it.
 
-**Status:** `reading → open → checked → refunded`, plus `question` with a text. In the apps: “wird gelesen”, “offen”, “geprüft”, “erstattet”, “Rückfrage”.
+**Status:** `reading → open → checked → refunded`, plus `question` and `rejected`, each with a text. In the apps: “wird gelesen”, “offen”, “geprüft”, “erstattet”, “Rückfrage”, “Abgelehnt”.
+
+**Paying out:** Groschen moves no money. The admin pays the way they always do and says so in Groschen. A payout belongs to one person and contains checked receipts and trips; each of them remembers payout, time and amount. What was paid with a company card is never in it. A payout can only be taken back as a whole. **Rejecting** needs a reason, and the person sees it. Rejected receipts count in no sum and are in no export.
 
 - **Images:** The phone also recognizes the text itself and sends it along. That way it works with models that cannot read images, too.
 - **PDFs:** The contained text first. The device creates preview images so the server stays small.
@@ -77,14 +81,15 @@ The server checks on **every** request who a receipt belongs to. Only the admin 
 - **What can be touched looks like it:** rows that open or change something lie together on a grey surface with lines between them and an arrow, single symbols on a grey circle (`Panel`, `roundKey`). What can only be read stands on the page itself.
 - **While somebody waits,** a flat coin turns on its edge (`TurningCoin`): connecting, refreshing, writing down what was said. A receipt that is being read does not move: it is a pale coin with a receipt on it and the words “Wird gelesen”, and turns over once to its category when it has been read. No grids of dots, no bars.
 - **One receipt:** coin, title and amount in the middle. Below them either the one thing to do or the progress (entered, checked, refunded). Every value is a row, a tap opens the step for it.
+- **Notifications:** a question, a payout (“84,20 € ausgezahlt”) and a rejection with its reason. The iPhone finds out itself, there is no push service. What was decided before it was connected is not told again.
 - **Share extension:** images, PDFs and XML from Mail, Files and other apps land directly in Groschen.
 
 ### Desktop
 
 - It starts on the **overview**: on top what is still open as one large amount, below it what waits for the person, first what there is to do and then for what. Then what was spent in the month or year, as bars with a table by category, trip or person in the same card.
-- On the left a bar that leads to the overview and to the receipts: by what has to be done (“Du bist dran”, your turn; “Zu prüfen”, to check; “Zu erstatten”, to refund; “Erstattet”, refunded), by trip and, for admins, by person. The headings “Reisen” (trips) and “Personen” (people) open their pages, mine/all is in the menu under the company name, the settings at the bottom. It folds down to its icons. In a narrow window it turns into a menu in the title bar.
+- On the left a bar that leads to the overview and to the receipts: by what has to be done (“Du bist dran”, your turn; “Zu prüfen”, to check; “Auszahlen”, pay out; “Erledigt”, done), by trip and, for admins, by person. The headings “Reisen” (trips) and “Personen” (people) open their pages, mine/all is in the menu under the company name, the settings at the bottom. It folds down to its icons. In a narrow window it turns into a menu in the title bar.
 - Ctrl+K opens a **command menu** that finds receipts, trips, people, pages and commands.
-- **Checking one after the other** (“Prüfen”, admins): the receipt, what was read, and one key each for checked, ask and skip. What looks odd comes first.
+- **Checking one after the other** (“Prüfen”, admins): the receipt, what was read, and one key each for checked, ask, reject and skip. What looks odd comes first.
 - The receipts are a table that sorts by its column heads. A receipt opens as a sheet from the right with image and fields side by side, the list stays behind it. Usable with the keyboard.
 - “Neuer Beleg” (new receipt) asks where it comes from: file, by hand or dictation.
 - Drag files in, including attachments from Outlook.
@@ -94,7 +99,9 @@ The server checks on **every** request who a receipt belongs to. Only the admin 
 ### Admin
 
 - The same layout with all people, not a separate program.
-- View a receipt, check it, ask a question, download the original.
+- View a receipt, check it, ask a question, reject it, download the original.
+- **“Auszahlen” (pay out):** on the left everybody who gets something, with the sum, below them the payouts so far. On the right what is in it, each item can be left out, and one button: “Ausgezahlt”. A note offers to undo it. What is still unchecked is named below.
+- **A person's page:** what is open, what was paid this year and what waits to be checked, the last payouts, devices and access.
 - Compilation at a glance: who, what, what for, how much. As a PDF with sums and receipts, as a ZIP of the originals and as Excel.
 
 ### Design
@@ -110,7 +117,7 @@ The server checks on **every** request who a receipt belongs to. Only the admin 
 - **Charts:** plain bars in one color with square corners, a hairline below them, only the first and the last date. No grid, no legend, no decoration. The bar under the pointer keeps its color, the others step back, a small box names the day, the receipts and the amounts. Below the chart the same figures as a table.
 - Motion only where it explains something: the sheet slides in, the selection in the bar moves along, the coins turn over when a receipt has been checked, digits roll on when an amount changes. Whoever has set the system to less motion sees none.
 - iPhone: neutral ground and **one** strong color: mint `#35d98f`, for entering, the main button and everything that waits for the person. Only dark (`#101213`) stands on it, never white. As text on white it is `#007e3b`. The typeface is Familjen Grotesk (OFL), its files for all apps lie in `crates/app/assets/fonts/`. Colors and typeface are set only in `ios/Shared/Theme.swift`.
-- iPhone: a **coin** with the category stands before every receipt. Pale with a receipt on it: being read. Light: open. Mint: your turn. Dark with a second one behind it: checked. Three: refunded. The word stands beside it, except for “Offen”. One thing per screen.
+- iPhone: a **coin** with the category stands before every receipt. Pale with a receipt on it: being read. Light: open. Mint: your turn. Dark with a second one behind it: checked. Three: refunded. With a cross: rejected. The word stands beside it, except for “Offen”. One thing per screen.
 - iPhone: glass only for controls, headings without a bubble, filters without symbols, no logo above the list.
 - Dictation writes live into the field and leaves it open afterwards.
 - Nothing that looks like a template or AI-generated: no decorative gradients, no gloss, no illustrations.
@@ -216,6 +223,22 @@ In order. Each one ends runnable, with tests, a new version and an updated plan.
 - [x] App Store Connect: app created, store page in German and English, texts in [`APPSTORE.md`](APPSTORE.md). Nothing uploaded or submitted
 
 *Done when installation and update run through on a fresh Windows.*
+
+### 8. Payouts and invitations
+
+- [x] Pay out per person, take back, reject with a reason
+- [x] Tell the iPhone what was paid and what was rejected
+- [x] Personal invitation, six digits to compare with the company code
+- [x] A page for each person with money, payouts and devices
+
+*Done when a month from the receipt to the payout runs through in `crates/whole` and nobody but an admin can pay or invite.*
+
+### 9. Month end
+
+- [x] Checking in one go: large receipt, Enter for “Geprüft”, then the next one, conspicuous ones first
+- [ ] Closing a month: what is still missing, then PDF and Excel with one click
+
+*Done when an admin gets through a month with the keyboard alone.*
 
 ## How we work
 

@@ -45,7 +45,13 @@ mit nachgebauten Outlook-Daten. Der Rest braucht einen Menschen, Windows 10 und 
 - [ ] Mikrofon in den Windows-Einstellungen sperren: Die Meldung sagt, was zu tun ist.
 
 ## Prüfen (Admin)
-- [ ] „Prüfen“ auf der Übersicht: Eingabe prüft, R fragt zurück, Pfeil nach rechts überspringt. Beim Schreiben in einem Feld schreiben diese Tasten nur.
+- [ ] „Prüfen“ auf der Übersicht: Eingabe prüft, R fragt zurück, A lehnt ab, Pfeil nach rechts überspringt. Beim Schreiben in einem Feld schreiben diese Tasten nur.
+
+## Personen und Auszahlen (Admin)
+- [ ] „Personen“, „Einladen“: einen Namen eingeben, den Code mit einem iPhone scannen. Es ist sofort dabei, ohne dass jemand es hereinlässt. Derselbe Code geht kein zweites Mal.
+- [ ] Auf einem anderen Gerät mit dem Firmencode anmelden: Die sechs Ziffern unter „Personen“ sind dieselben wie auf seinem Bildschirm.
+- [ ] „Auszahlen“: eine Person auszahlen, dann „Rückgängig“. Noch einmal auszahlen: Das iPhone der Person meldet es, nachdem die App eine Weile im Hintergrund war.
+- [ ] Einen Beleg mit Grund ablehnen: Das iPhone meldet es und zeigt den Grund.
 
 ## Alle Belege (Admin)
 - [ ] „Alle“ fragt nach Windows Hello. Abbrechen lässt „Meine“ stehen.

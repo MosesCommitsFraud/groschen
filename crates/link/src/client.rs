@@ -284,6 +284,14 @@ impl Link {
         }
     }
 
+    /// A ticket for one device of one person, and the seconds it is valid.
+    pub async fn invite(&self, person: Option<&str>, name: &str) -> Result<(String, u64), LinkError> {
+        match self.call(Request::Admin(Admin::Invite { person: person.map(Into::into), name: name.into() })).await? {
+            Reply::Code { ticket, expires_in } => Ok((ticket, expires_in)),
+            _ => Self::odd(),
+        }
+    }
+
     /// Reports news until the connection ends; returns why it did.
     pub async fn watch(&self, mut on: impl FnMut(Event)) -> LinkError {
         let used = std::sync::OnceLock::new();

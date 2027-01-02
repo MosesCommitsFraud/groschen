@@ -46,7 +46,7 @@ private struct TripRowView: View {
 
     private var word: String {
         switch trip.status {
-        case .question, .checked, .refunded: trip.statusLabel
+        case .question, .checked, .refunded, .rejected: trip.statusLabel
         case .open, .reading: trip.unsent ? "Nicht gesendet" : ""
         }
     }

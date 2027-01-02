@@ -5,7 +5,7 @@ mod common;
 use common::*;
 use groschen_link::proto::{Admin, DeviceKind, ErrorCode, Event, PIECE, Reply, Request};
 use groschen_link::{Link, LinkError};
-use groschen_model::{Access, Action, Change, FileRef, NewReceipt, Op, Outcome, Receipt, Status, Trip, file_id, new_id};
+use groschen_model::{Access, Action, Change, FileRef, NewReceipt, Op, Outcome, Payment, Payout, Receipt, Status, Trip, file_id, new_id};
 use std::time::Duration;
 
 fn op(action: Action) -> Op {
@@ -83,6 +83,8 @@ async fn nobody_gets_what_belongs_to_somebody_else() {
         Action::DeleteTrip { trip: trip.id.clone() },
         Action::SetTripStatus { trip: trip.id.clone(), status: Status::Checked, text: String::new() },
         Action::AnswerTrip { trip: trip.id.clone(), text: "x".into() },
+        Action::Pay(Payout { id: new_id(), person: a.id.clone(), at: 1, receipts: vec![(receipt.clone(), 1)], trips: vec![] }),
+        Action::Unpay { payout: new_id() },
     ] {
         let o = bob.act(vec![op(a.clone())]).await.unwrap();
         assert!(gone(&o), "{a:?}: {o:?}");
@@ -100,6 +102,9 @@ async fn nobody_gets_what_belongs_to_somebody_else() {
         Admin::RemoveDevice { device: bob_device.clone() },
         Admin::PutLists { lists: Default::default() },
         Admin::CompanyCode,
+        Admin::Invite { person: None, name: "Eve".into() },
+        Admin::Invite { person: Some(a.id.clone()), name: String::new() },
+        Admin::Withdraw { person: a.id.clone() },
     ] {
         assert_eq!(code(bob.call(Request::Admin(a)).await), Some(ErrorCode::NotAllowed));
     }
@@ -167,6 +172,7 @@ fn everything(receipt: &str, file: &str) -> Vec<Request> {
         Request::Log { id: receipt.into() },
         Request::Transcribe { audio: b"RIFF".to_vec(), language: None },
         Request::Admin(Admin::People),
+        Request::Admin(Admin::Invite { person: None, name: "Eve".into() }),
         Request::Admin(Admin::CompanyCode),
     ]
 }
@@ -435,4 +441,105 @@ async fn admins_look_after_people() {
     assert_eq!(groschen_link::Ticket::parse(&ticket).unwrap().code, s.ticket().code);
     assert!(s.store.log(&b.id).unwrap().iter().any(|l| l.who == "Chef" && l.line.what == "Zugang" && l.line.new == "aktiv"));
     assert!(matches!(chef.call(Request::Hello).await.unwrap(), Reply::Me(m) if m.person.as_ref().unwrap().admin));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn who_is_invited_is_in_at_once_and_only_they() {
+    let s = TestServer::new().await;
+    let (chef, c, _) = s.person("Chef", true).await;
+    let new = |n: &str| device(n, DeviceKind::Phone);
+    let of = |t: &str| {
+        let t = groschen_link::Ticket::parse(t).unwrap();
+        assert!(!t.company);
+        t.code
+    };
+    let (ticket, secs) = chef.invite(None, " Dora ").await.unwrap();
+    assert_eq!(secs, 7 * 86_400);
+    let dora = chef.people().await.unwrap().into_iter().find(|p| p.person.name == "Dora").unwrap();
+    assert!(dora.devices.is_empty() && dora.invited.is_some() && dora.person.access == Access::Active);
+    let (phone, _) = s.link().await;
+    assert_eq!(phone.join_own(&of(&ticket), new("Dora")).await.unwrap().person.unwrap().id, dora.person.id);
+    assert!(phone.pull(0, "", false).await.is_ok(), "without waiting");
+    // whoever finds the code later gets nothing for it
+    let (thief, _) = s.link().await;
+    assert_eq!(code(thief.join_own(&of(&ticket), new("Dora")).await), Some(ErrorCode::BadCode));
+    assert!(chef.people().await.unwrap().iter().all(|p| p.invited.is_none()));
+
+    // the phone is lost: blocked, let in again, and the code from before does not help
+    let (before, _) = chef.invite(Some(&dora.person.id), "").await.unwrap();
+    let access = |a| Admin::SetPerson { person: dora.person.id.clone(), name: None, cost_center: None, access: Some(a) };
+    chef.admin(access(Access::Blocked)).await.unwrap();
+    assert_eq!(code(chef.invite(Some(&dora.person.id), "").await), Some(ErrorCode::Invalid));
+    chef.admin(access(Access::Active)).await.unwrap();
+    assert_eq!(code(thief.join_own(&of(&before), new("Dora")).await), Some(ErrorCode::BadCode));
+    let (again, _) = chef.invite(Some(&dora.person.id), "").await.unwrap();
+    let (next, _) = s.link().await;
+    assert_eq!(next.join_own(&of(&again), new("Dora")).await.unwrap().person.unwrap().id, dora.person.id);
+
+    // withdrawn: somebody who never came is gone, somebody who is there stays
+    let (ticket, _) = chef.invite(None, "Emil").await.unwrap();
+    let emil = chef.people().await.unwrap().into_iter().find(|p| p.person.name == "Emil").unwrap().person.id;
+    chef.admin(Admin::Withdraw { person: emil.clone() }).await.unwrap();
+    chef.admin(Admin::Withdraw { person: dora.person.id.clone() }).await.unwrap();
+    assert_eq!(code(thief.join_own(&of(&ticket), new("Emil")).await), Some(ErrorCode::BadCode));
+    let names: Vec<_> = chef.people().await.unwrap().into_iter().map(|p| (p.person.name, p.devices.len())).collect();
+    assert_eq!(names, [("Chef".to_string(), 1), ("Dora".to_string(), 2)]);
+
+    // after the week it is over
+    let (ticket, _) = chef.invite(None, "Fritz").await.unwrap();
+    s.store.advance(7 * 86_400 + 1);
+    assert_eq!(code(s.link().await.0.join_own(&of(&ticket), new("Fritz")).await), Some(ErrorCode::BadCode));
+    assert_eq!(code(chef.invite(None, " ").await), Some(ErrorCode::Invalid));
+    assert!(s.store.log(&c.id).is_ok());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_payout_is_booked_as_one_and_only_by_an_admin() {
+    let s = TestServer::new().await;
+    let (anna, a, _) = s.person("Anna", false).await;
+    let (bob, b, _) = s.person("Bob", false).await;
+    let (chef, ..) = s.person("Chef", true).await;
+    let mut ids = vec![];
+    for (l, cents) in [(&anna, 1000), (&anna, 250), (&bob, 700)] {
+        let (id, _) = add(l, format!("Beleg {cents}").as_bytes()).await;
+        assert_eq!(l.act(vec![edit(&id, Change::Gross(Some(cents))), edit(&id, Change::Payment(Payment::Cash))]).await.unwrap(), [Outcome::Done, Outcome::Done]);
+        ids.push(id);
+    }
+    let status = |id: &String| s.store.receipt(id).unwrap().unwrap().status;
+    let check = |id: &String| op(Action::SetStatus { receipt: id.clone(), status: Status::Checked, text: String::new() });
+    let payout = |person: &str, l: &[(usize, i64)]| Payout { id: new_id(), person: person.into(), at: 1, receipts: l.iter().map(|(i, c)| (ids[*i].clone(), *c)).collect(), trips: vec![] };
+    let pay = |p: &Payout| vec![op(Action::Pay(p.clone()))];
+    let refused = |o: Vec<Outcome>| matches!(&o[..], [Outcome::Refused(_)]);
+
+    chef.act(vec![check(&ids[0]), check(&ids[2])]).await.unwrap();
+    let both = payout(&a.id, &[(0, 1000), (1, 250)]);
+    assert!(refused(chef.act(pay(&both)).await.unwrap()) && status(&ids[0]) == Status::Checked, "one is not checked yet, so none is paid");
+    chef.act(vec![check(&ids[1])]).await.unwrap();
+    assert!(refused(anna.act(pay(&both)).await.unwrap()), "nobody pays themselves");
+    assert!(refused(chef.act(pay(&payout(&a.id, &[(0, 1000), (2, 700)]))).await.unwrap()), "of two people");
+    assert!(refused(chef.act(pay(&payout(&a.id, &[(0, 999)]))).await.unwrap()), "another amount than the admin saw");
+    assert_eq!(chef.act(pay(&both)).await.unwrap(), [Outcome::Done]);
+    assert_eq!([&ids[0], &ids[1], &ids[2]].map(status), [Status::Refunded, Status::Refunded, Status::Checked]);
+    let seen = anna.pull(0, "", false).await.unwrap().receipts;
+    assert!(seen.iter().all(|r| r.paid.as_ref().is_some_and(|p| p.payout == both.id)), "the person sees it");
+    assert!(anna.log(&ids[0]).await.unwrap().iter().any(|l| l.who == "Chef" && l.line.new.contains("10,00")));
+    assert!(refused(chef.act(pay(&both)).await.unwrap()), "not twice");
+
+    assert!(gone(&bob.act(vec![op(Action::Unpay { payout: both.id.clone() })]).await.unwrap()));
+    assert!(refused(anna.act(vec![op(Action::Unpay { payout: both.id.clone() })]).await.unwrap()));
+    assert_eq!(chef.act(vec![op(Action::Unpay { payout: both.id.clone() })]).await.unwrap(), [Outcome::Done]);
+    assert!(status(&ids[0]) == Status::Checked && s.store.receipt(&ids[0]).unwrap().unwrap().paid.is_none());
+
+    // not accepted: with a reason, and the person may throw it away
+    let (fresh, _) = add(&bob, b"Privates").await;
+    let reject = |id: &String, text: &str| vec![op(Action::SetStatus { receipt: id.clone(), status: Status::Rejected, text: text.into() })];
+    assert!(refused(chef.act(reject(&fresh, "")).await.unwrap()));
+    for id in [&fresh, &ids[2]] {
+        assert_eq!(chef.act(reject(id, "Privat")).await.unwrap(), [Outcome::Done]);
+        let r = bob.pull(0, "", false).await.unwrap().receipts.into_iter().find(|r| r.id == *id).unwrap();
+        assert_eq!((r.status, r.reason.as_str(), r.person == b.id), (Status::Rejected, "Privat", true));
+        assert!(refused(bob.act(vec![edit(id, Change::Gross(Some(1)))]).await.unwrap()));
+    }
+    assert_eq!(bob.act(vec![op(Action::Delete { receipt: fresh })]).await.unwrap(), [Outcome::Done]);
+    assert!(refused(bob.act(vec![op(Action::Delete { receipt: ids[2].clone() })]).await.unwrap()), "it was in the books once");
 }

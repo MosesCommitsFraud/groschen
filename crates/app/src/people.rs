@@ -35,6 +35,11 @@ impl People {
         Self { all: None, problem: None, open: None, name, shown: String::new(), asked: false, _sub: sub }
     }
 
+    /// Opens this person once everybody is there.
+    pub fn choose(&mut self, id: String) {
+        self.open = Some(id);
+    }
+
     pub fn is_loaded(&self) -> bool {
         self.all.is_some()
     }
@@ -181,12 +186,30 @@ impl Desk {
         was
     }
 
-    fn invite(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let (client, company) = (self.client.clone(), self.state.company.clone());
+    /// For everybody at once; whoever uses it waits to be let in.
+    pub fn show_team_code(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let client = self.client.clone();
         cx.spawn_in(window, async move |this, cx| {
             let code = client.company_code().await;
             this.update_in(cx, |this, w, cx| match code {
-                Ok(c) => this.show_code(if company.is_empty() { "Einladen".into() } else { format!("Zu {company} einladen") }, "Mit Groschen scannen oder den Code schicken. Wer dazukommt, wartet hier auf die Freigabe.", c, None, w, cx),
+                Ok(c) => this.show_code("Firmencode", "Mit Groschen scannen oder den Code schicken. Wer dazukommt, wartet hier auf die Freigabe.", c, None, w, cx),
+                Err(e) => this.say(e.to_string(), cx),
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// A code for one person: somebody new, or `person` with another device.
+    pub fn invite(&mut self, person: Option<String>, name: String, window: &mut Window, cx: &mut Context<Self>) {
+        let client = self.client.clone();
+        cx.spawn_in(window, async move |this, cx| {
+            let code = client.invite(person.as_deref(), &name).await;
+            this.update_in(cx, |this, w, cx| match code {
+                Ok((c, seconds)) => {
+                    this.show_code(format!("Code für {name}"), "Mit Groschen scannen oder den Code schicken. Er gilt nur einmal.", c, Some(seconds), w, cx);
+                    this.load_people(w, cx);
+                }
                 Err(e) => this.say(e.to_string(), cx),
             })
             .ok();
@@ -235,10 +258,11 @@ impl Desk {
                 .child(who(&p.person.id, &p.person.name, 32., cx))
                 .child(div().flex_1().min_w_0().child(div().truncate().strong().child(p.person.name.clone())).when(!second.is_empty(), |d| d.child(div().truncate().small().text_color(t.muted).child(second))))
                 .when(waits, |d| d.child(badge("Anfrage", Tone::Warn, cx)))
+                .when(p.person.access == Access::Active && p.devices.is_empty(), |d| d.child(badge(if p.invited.is_some() { "Eingeladen" } else { "Ohne Gerät" }, Tone::Plain, cx)))
                 .when(p.person.access == Access::Blocked, |d| d.child(badge("Gesperrt", Tone::Plain, cx)))
                 .on_click(cx.listener(move |this, _, w, cx| this.show_person(Some(id.clone()), w, cx)))
         }).collect();
-        let bar = self.page_head("Personen", if count == 1 { "1 Person".to_string() } else { format!("{count} Personen") }, cx).child(button("invite", Kind::Plain, cx).child(icon("plus").size(px(14.))).child("Einladen").on_click(cx.listener(|this, _, w, cx| this.invite(w, cx))));
+        let bar = self.page_head("Personen", if count == 1 { "1 Person".to_string() } else { format!("{count} Personen") }, cx).child(button("invite", Kind::Plain, cx).child(icon("plus").size(px(14.))).child("Einladen").on_click(cx.listener(|this, _, w, cx| this.open_invite(w, cx))));
         let list = div().flex().flex_col().h_full().min_w_0().child(bar).child(div().id("people").flex_1().min_h_0().overflow_y_scroll().pb(px(12.)).children(rows));
         match self.open_person().cloned().map(|p| self.person_editor(&p, one, window, cx)) {
             Some(e) if one => d.child(e),
@@ -270,8 +294,14 @@ impl Desk {
             .px(px(EDGE))
             .py(px(14.))
             .max_w(WIDTH)
-            .child(div().strong().pb(px(4.)).child(if p.devices.len() == 1 { "Gerät" } else { "Geräte" }))
-            .when(p.devices.is_empty(), |d| d.child(div().text_color(t.muted).child("Keine Geräte.")))
+            .child(div().flex().items_center().min_h(px(30.)).pb(px(4.)).child(div().flex_1().strong().child(if p.devices.len() == 1 { "Gerät" } else { "Geräte" })).when(p.person.access == Access::Active && id != self.state.me.id, |d| {
+                let (person, name) = (id.clone(), name.clone());
+                d.child(button("new-device", Kind::Quiet, cx).mr(px(-12.)).child(icon("plus").size(px(14.))).child("Neuer Code").tip("Für ein neues oder weiteres Gerät dieser Person").on_click(cx.listener(move |this, _, w, cx| this.invite(Some(person.clone()), name.clone(), w, cx))))
+            }))
+            .when(p.devices.is_empty(), |d| {
+                let until = p.invited.map(|at| format!("Eingeladen, der Code gilt bis {}.", format::date(crate::payouts::day_of(at))));
+                d.child(div().text_color(t.muted).child(until.unwrap_or("Keine Geräte.".into())))
+            })
             .children(p.devices.iter().enumerate().map(|(i, d)| {
                 let (device, label) = (d.id.clone(), d.name.clone());
                 device_row(d, now, cx).when(!waits && !d.this, |r| {
@@ -298,7 +328,10 @@ impl Desk {
                     let person = c.clone();
                     this.confirm(format!("{name} ablehnen?"), "Mit dem Code der Firma lässt sich die Anfrage erneut stellen.", "Ablehnen", move |this, w, cx| this.administer(Admin::Reject { person: person.clone() }, "Abgelehnt", w, cx), w, cx)
                 })));
-            return d.child(div().flex().flex_col().gap(px(14.)).px(px(EDGE)).pt(px(16.)).pb(px(6.)).max_w(WIDTH).child("Möchte Belege einreichen.").child(buttons)).child(devices);
+            return d.child(div().flex().flex_col().gap(px(14.)).px(px(EDGE)).pt(px(16.)).pb(px(6.)).max_w(WIDTH).child("Möchte Belege einreichen.").children(p.devices.first().map(|d| {
+                let n = self.client.check_number_of(&d.id);
+                div().flex().flex_col().gap(px(2.)).px(px(14.)).py(px(12.)).rounded(px(8.)).border_1().border_color(t.line).bg(t.card).child(div().figure().digits().child(n)).child(div().text_color(t.muted).child("Nur aufnehmen, wenn auf dem Gerät dieselbe Nummer steht."))
+            })).child(buttons)).child(devices);
         }
         let on = self.people.name.read(cx).focus_handle(cx).is_focused(window);
         let (for_cost, cost, who) = (id.clone(), p.person.cost_center.clone(), id.clone());
@@ -335,8 +368,14 @@ impl Desk {
                 this.confirm(format!("{name} sperren?"), "Die Geräte haben dann keinen Zugang mehr. Die Belege bleiben.", "Sperren", move |this, w, cx| this.administer(Admin::SetPerson { person: person.clone(), name: None, cost_center: None, access: Some(Access::Blocked) }, "Gesperrt", w, cx), w, cx)
             }))
         };
+        let withdraw = (p.devices.is_empty() && p.invited.is_some()).then(|| {
+            let person = id.clone();
+            button("withdraw", Kind::Quiet, cx).child(icon("x")).child("Einladung zurückziehen").on_click(cx.listener(move |this, _, w, cx| this.administer(Admin::Withdraw { person: person.clone() }, "Einladung zurückgezogen", w, cx)))
+        });
+        let money = self.money_of(&id, cx).filter(|_| !p.devices.is_empty() || p.invited.is_none());
+        let lock = withdraw.unwrap_or(lock);
         d.child(
-            div().id("person").flex_1().min_h_0().overflow_y_scroll().child(fields).child(rule(cx)).child(devices).when(id != self.state.me.id, |d| d.child(rule(cx)).child(div().flex().px(px(EDGE - 12.)).py(px(10.)).child(lock))),
+            div().id("person").flex_1().min_h_0().overflow_y_scroll().when_some(money, |d, m| d.child(m).child(rule(cx))).child(fields).child(rule(cx)).child(devices).when(id != self.state.me.id, |d| d.child(rule(cx)).child(div().flex().px(px(EDGE - 12.)).py(px(10.)).child(lock))),
         )
     }
 }

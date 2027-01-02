@@ -11,6 +11,7 @@ mod sync;
 use disk::Disk;
 use groschen_link::proto::{Account, Admin, AiState, Device, LogEntry, Me, NewDevice, PersonDevices, Stored, files_of};
 use groschen_link::{Address, Link, LinkError, Ticket, net};
+use groschen_model::payout;
 use groschen_model::rules::{self, Refusal};
 use groschen_model::{Access, Action, Actor, Change, FileRef, Item, Lists, NewReceipt, Op, Page, Person, Rate, Receipt, Trip, file_id, new_id};
 use std::collections::{BTreeMap, BTreeSet};
@@ -465,6 +466,20 @@ impl Client {
         });
     }
 
+    /// What the admin who lets this device in should see next to it, see [`net::check_number`].
+    pub fn check_number(&self) -> String {
+        if self.demo {
+            return self.check_number_of(demo::WAITING);
+        }
+        let Some(server) = lock(&self.inner).server.as_ref().map(|s| s.id.clone()) else { return String::new() };
+        self.secret().map(|k| net::check_number(&server, &net::device_id(&k))).unwrap_or_default()
+    }
+
+    /// The same for the device of somebody else.
+    pub fn check_number_of(&self, device: &str) -> String {
+        lock(&self.inner).server.as_ref().map(|s| net::check_number(&s.id, device)).unwrap_or_default()
+    }
+
     /// For admins on a computer: the receipts of everybody instead of only one's own.
     pub fn show_all(&self, all: bool) {
         {
@@ -673,6 +688,16 @@ impl Client {
         self.ask(|l| async move { l.company_code().await }).await
     }
 
+    /// A code with which somebody gets in without waiting, and the seconds it is valid. `person`: who it is for if they
+    /// are known already, otherwise `name`.
+    pub async fn invite(self: &Arc<Self>, person: Option<&str>, name: &str) -> Result<(String, u64), ClientError> {
+        if self.demo {
+            return Ok((demo::ticket(false), 7 * 24 * 3600));
+        }
+        let (person, name) = (person.map(String::from), name.trim().to_string());
+        self.ask(|l| async move { l.invite(person.as_deref(), &name).await }).await
+    }
+
     fn secret(&self) -> Result<[u8; 32], ClientError> {
         if let Some(k) = self.config.secrets.read(DEVICE_KEY).and_then(|k| k.try_into().ok()) {
             return Ok(k);
@@ -706,9 +731,17 @@ fn lists(i: &Inner) -> Lists {
     l
 }
 
-fn apply(i: &Inner, s: &mut Shown, op: &Op) -> Result<(), Refusal> {
+/// Returns what has changed.
+fn apply(i: &Inner, s: &mut Shown, op: &Op) -> Result<Vec<String>, Refusal> {
     let me = i.me.person.clone().unwrap_or_default();
     let (actor, id) = (Actor { person: &me.id, admin: me.admin }, op.action.target());
+    if op.action.is_payout() {
+        let changed = payout::apply(&op.action, &s.receipts.values().collect::<Vec<_>>(), &s.trips.values().collect::<Vec<_>>(), &i.rates, actor, op.at)?;
+        let ids = changed.receipts.iter().map(|(r, _)| r.id.clone()).chain(changed.trips.iter().map(|(t, _)| t.id.clone())).collect();
+        s.receipts.extend(changed.receipts.into_iter().map(|(r, _)| (r.id.clone(), r)));
+        s.trips.extend(changed.trips.into_iter().map(|(t, _)| (t.id.clone(), t)));
+        return Ok(ids);
+    }
     if op.action.is_trip() {
         let (t, _) = rules::apply_trip(&op.action, s.trips.get(id), actor, op.at, &me.cost_center)?;
         s.trips.insert(t.id.clone(), t);
@@ -716,15 +749,17 @@ fn apply(i: &Inner, s: &mut Shown, op: &Op) -> Result<(), Refusal> {
         let (r, _) = rules::apply(&op.action, s.receipts.get(id), actor, op.at, &i.lists, &me.cost_center)?;
         s.receipts.insert(r.id.clone(), r);
     }
-    Ok(())
+    Ok(vec![id.into()])
 }
 
 fn shown_all(i: &Inner) -> Shown {
     let mut s = Shown { receipts: i.receipts.clone(), trips: i.trips.clone(), unsent: BTreeSet::new() };
     for (op, sent) in &i.ops {
         // what does not work any more will be refused by the server, which says so then
-        if apply(i, &mut s, op).is_ok() && !sent {
-            s.unsent.insert(op.action.target().into());
+        if let Ok(ids) = apply(i, &mut s, op)
+            && !sent
+        {
+            s.unsent.extend(ids);
         }
     }
     s
@@ -732,12 +767,16 @@ fn shown_all(i: &Inner) -> Shown {
 
 fn try_out(i: &Inner, s: &Shown, op: &Op) -> Result<(), Refusal> {
     let id = op.action.target();
+    if op.action.is_payout() {
+        let mut all = Shown { receipts: s.receipts.clone(), trips: s.trips.clone(), unsent: BTreeSet::new() };
+        return apply(i, &mut all, op).map(|_| ());
+    }
     let mut one = Shown {
         receipts: s.receipts.get(id).map(|r| (id.to_string(), r.clone())).into_iter().collect(),
         trips: s.trips.get(id).map(|t| (id.to_string(), t.clone())).into_iter().collect(),
         unsent: BTreeSet::new(),
     };
-    apply(i, &mut one, op)
+    apply(i, &mut one, op).map(|_| ())
 }
 
 fn shown(i: &Inner) -> State {

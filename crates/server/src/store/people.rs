@@ -9,6 +9,8 @@ use std::collections::{HashMap, HashSet};
 
 /// How long a code for one more device of one's own is valid.
 pub const CODE_MINUTES: i64 = 10;
+/// How long an admin's invitation is valid: it goes out by e-mail and is read after the weekend.
+const INVITE_DAYS: i64 = 7;
 const MAX_DEVICES: i64 = 20;
 const MAX_WAITING: i64 = 200;
 /// Wrong codes within `WINDOW`, from one device and from everybody together. Devices cost nothing, hence the second.
@@ -110,6 +112,10 @@ fn set(tx: &Transaction, at: i64, by: By, id: &str, name: Option<&str>, cost_cen
         if a == Access::Blocked && by.person == Some(id) {
             return invalid("Du kannst dich nicht selbst sperren.");
         }
+        if a == Access::Blocked {
+            // an open invitation must not be good again once they are let in again
+            tx.execute("DELETE FROM codes WHERE person=?1", [id])?;
+        }
         p.access = a;
     }
     if (&p.name, p.access, &p.cost_center) == (&old.name, old.access, &old.cost_center) {
@@ -165,10 +171,24 @@ pub(super) fn remove(tx: &Transaction, at: i64, by: By, device: &str) -> Result<
     drop_if_empty(tx, &p)
 }
 
-fn everybody(c: &Connection, this: &str) -> Result<Vec<PersonDevices>> {
+/// A code for one device of somebody who does not have to wait. It replaces the one before.
+fn put_code(tx: &Transaction, person: &str, now: i64, secs: i64) -> Result<String> {
+    let code = new_code();
+    tx.execute("DELETE FROM codes WHERE person=?1 OR expires<?2", params![person, now])?;
+    tx.execute("INSERT INTO codes VALUES(?1,?2,?3)", params![hash(&code), person, now + secs])?;
+    Ok(code)
+}
+
+fn everybody(c: &Connection, this: &str, now: i64) -> Result<Vec<PersonDevices>> {
     let mut q = c.prepare(&format!("SELECT {} FROM persons p ORDER BY p.name COLLATE NOCASE, p.created", super::PERSON))?;
     let people = q.query_map([], person_row)?.collect::<rusqlite::Result<Vec<_>>>()?;
-    people.into_iter().map(|person| Ok(PersonDevices { devices: devices(c, &person.id, this)?, person })).collect()
+    people
+        .into_iter()
+        .map(|person| {
+            let invited = c.query_row("SELECT max(expires) FROM codes WHERE person=?1 AND expires>=?2", params![person.id, now], |r| r.get(0))?;
+            Ok(PersonDevices { devices: devices(c, &person.id, this)?, invited, person })
+        })
+        .collect()
 }
 
 pub(super) fn put_lists(tx: &Transaction, at: i64, by: By, mut new: Lists) -> Result<()> {
@@ -323,13 +343,7 @@ impl Store {
 
     /// A code for one more device of the same person, and the seconds it is valid. It replaces the one before.
     pub fn new_code(&self, device: &str) -> Result<(String, i64)> {
-        let (code, now) = (new_code(), self.now());
-        self.write(|tx| {
-            let w = who(tx, device)?;
-            tx.execute("DELETE FROM codes WHERE person=?1 OR expires<?2", params![w.person.id, now])?;
-            tx.execute("INSERT INTO codes VALUES(?1,?2,?3)", params![hash(&code), w.person.id, now + CODE_MINUTES * 60])?;
-            Ok(())
-        })?;
+        let code = self.write(|tx| put_code(tx, &who(tx, device)?.person.id, self.now(), CODE_MINUTES * 60))?;
         Ok((code, CODE_MINUTES * 60))
     }
 
@@ -407,7 +421,52 @@ impl Store {
     pub fn people_for(&self, device: &str) -> Result<Vec<PersonDevices>> {
         self.read(|c| {
             admin(c, device)?;
-            everybody(c, device)
+            everybody(c, device, self.now())
+        })
+    }
+
+    /// A code for somebody new, or for a new device of somebody known, and the seconds it is valid. Whoever uses it is in
+    /// without waiting: the admin has already said who it is.
+    pub fn invite(&self, device: &str, known: Option<&str>, name: &str) -> Result<(String, i64)> {
+        let (now, secs) = (self.now(), INVITE_DAYS * 24 * 3600);
+        let code = self.write(|tx| {
+            let w = admin(tx, device)?;
+            let p = match known {
+                Some(id) => there(tx, id)?,
+                None => {
+                    let mut p = Person { id: new_id(), name: clean(name, 100), access: Access::Active, created: now, ..Default::default() };
+                    if p.name.is_empty() {
+                        return invalid("Der Name fehlt.");
+                    }
+                    save(tx, &mut p)?;
+                    p
+                }
+            };
+            if p.access != Access::Active {
+                return invalid("Einladen lässt sich nur, wer nicht gesperrt ist und nicht wartet.");
+            }
+            touch(tx, "people")?;
+            note(tx, &p.id, now, w.by(), &[line("Einladung", "", "erstellt")])?;
+            put_code(tx, &p.id, now, secs)
+        })?;
+        Ok((code, secs))
+    }
+
+    /// The code is worth nothing from now on. Whoever never came is forgotten.
+    pub fn withdraw(&self, device: &str, id: &str) -> Result<()> {
+        self.as_admin(device, |tx, at, w| {
+            let p = there(tx, id)?;
+            tx.execute("DELETE FROM codes WHERE person=?1", [id])?;
+            let used: bool = tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM devices WHERE person=?1) OR EXISTS(SELECT 1 FROM receipts WHERE person=?1) OR EXISTS(SELECT 1 FROM trips WHERE person=?1)",
+                [id],
+                |r| r.get(0),
+            )?;
+            if !used && !p.admin {
+                tx.execute("DELETE FROM persons WHERE id=?1", [id])?;
+            }
+            touch(tx, "people")?;
+            note(tx, id, at, w.by(), &[line("Einladung", p.name, "zurückgezogen")])
         })
     }
 
@@ -438,7 +497,7 @@ impl Store {
     // ---- the administration page and the command line
 
     pub fn everybody(&self) -> Result<Vec<PersonDevices>> {
-        self.read(|c| everybody(c, ""))
+        self.read(|c| everybody(c, "", self.now()))
     }
 
     pub fn operator_set(&self, id: &str, name: Option<&str>, cost_center: Option<&str>, access: Option<Access>) -> Result<()> {
@@ -468,16 +527,15 @@ impl Store {
 
     /// Somebody who does not have to wait; the code is for their first device. For the command line.
     pub fn operator_add(&self, name: &str) -> Result<(Person, String)> {
-        let (code, now) = (new_code(), self.now());
+        let now = self.now();
         let mut p = Person { id: new_id(), name: clean(name, 100), access: Access::Active, created: now, ..Default::default() };
         if p.name.is_empty() {
             return invalid("Der Name fehlt.");
         }
-        self.write(|tx| {
+        let code = self.write(|tx| {
             save(tx, &mut p)?;
             note(tx, &p.id, now, OPERATOR, &[line("Zugang", "", access_word(p.access))])?;
-            tx.execute("INSERT INTO codes VALUES(?1,?2,?3)", params![hash(&code), p.id, now + CODE_MINUTES * 60])?;
-            Ok(())
+            put_code(tx, &p.id, now, CODE_MINUTES * 60)
         })?;
         Ok((p, code))
     }
