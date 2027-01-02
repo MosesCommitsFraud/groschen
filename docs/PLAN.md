@@ -86,7 +86,10 @@ The server checks on **every** request who a receipt belongs to. Only the admin 
 
 ### Desktop
 
-- On the left a bar that leads to the receipts: by what has to be done (“Du bist dran”, your turn; “Zu prüfen”, to check; “Auszahlen”, pay out; “Erledigt”, done), by trip and, for admins, by person. The headings “Reisen” (trips) and “Personen” (people) open their pages, lists and mine/all are in the menu under the company name, the settings at the bottom. In a narrow window it turns into a menu in the title bar.
+- It starts on the **overview**: on top what is still open as one large amount, below it what waits for the person, first what there is to do and then for what. Then what was spent in the month or year, as bars with a table by category, trip or person in the same card.
+- On the left a bar that leads to the overview and to the receipts: by what has to be done (“Du bist dran”, your turn; “Zu prüfen”, to check; “Auszahlen”, pay out; “Erledigt”, done), by trip and, for admins, by person. The headings “Reisen” (trips) and “Personen” (people) open their pages, mine/all is in the menu under the company name, the settings at the bottom. It folds down to its icons. In a narrow window it turns into a menu in the title bar.
+- Ctrl+K opens a **command menu** that finds receipts, trips, people, pages and commands.
+- **Checking one after the other** (“Prüfen”, admins): the receipt, what was read, and one key each for checked, ask, reject and skip. What looks odd comes first.
 - The receipts are a table that sorts by its column heads. A receipt opens as a sheet from the right with image and fields side by side, the list stays behind it. Usable with the keyboard.
 - “Neuer Beleg” (new receipt) asks where it comes from: file, by hand or dictation.
 - Drag files in, including attachments from Outlook.
@@ -108,10 +111,11 @@ The server checks on **every** request who a receipt belongs to. Only the admin 
 - **Phosphor icons, never Lucide.** No sparkle symbols for AI.
 - Amounts with tabular figures, right-aligned.
 - Values that can be changed look tappable. Buttons line up.
-- **Typeface:** Familjen Grotesk (OFL), in `crates/app/assets/fonts/`.
+- **Typeface:** Familjen Grotesk (OFL), on the desktop also Geist Mono (OFL) for column heads, counts and keys, in `crates/app/assets/fonts/`.
 - **Color:** mint `#35D98F` is the color of the app. On the desktop it only stands for the one important action, the selection and what is done, amber for whatever waits for somebody, everything else is neutral. On the iPhone “Du bist dran” (your turn) is mint as well.
-- Desktop: a calm working window. Bar and top strip lie on the window ground, the content in one surface with a fine border. Table rows with hairlines and the sign of the category in front, the status as a small label in capitals. Fields are rows in cards (name on the left, value on the right), an empty value reads “Leer”, what is missing or doubtful has an amber row. The main action is on the right.
-- Motion only where it explains something: the sheet slides in, the selection in the bar moves along. Whoever has set the system to less motion sees none.
+- Desktop: a calm working window. Everything lies on one ground, divided by hairlines; cards and tables have a fine border. Table rows with hairlines and the sign of the category in front, the status as on the iPhone: its coins and the word beside them. Column heads are small, in capitals and monospaced. Fields are rows in cards (name on the left, value on the right), an empty value reads “Leer”, what is missing or doubtful has an amber row. The main action is on the right.
+- **Charts:** plain bars in one color with square corners, a hairline below them, only the first and the last date. No grid, no legend, no decoration. The bar under the pointer keeps its color, the others step back, a small box names the day, the receipts and the amounts. Below the chart the same figures as a table.
+- Motion only where it explains something: the sheet slides in, the selection in the bar moves along, the coins turn over when a receipt has been checked, digits roll on when an amount changes. Whoever has set the system to less motion sees none.
 - iPhone: neutral ground and **one** strong color: mint `#35d98f`, for entering, the main button and everything that waits for the person. Only dark (`#101213`) stands on it, never white. As text on white it is `#007e3b`. The typeface is Familjen Grotesk (OFL), its files for all apps lie in `crates/app/assets/fonts/`. Colors and typeface are set only in `ios/Shared/Theme.swift`.
 - iPhone: a **coin** with the category stands before every receipt. Pale with a receipt on it: being read. Light: open. Mint: your turn. Dark with a second one behind it: checked. Three: refunded. With a cross: rejected. The word stands beside it, except for “Offen”. One thing per screen.
 - iPhone: glass only for controls, headings without a bubble, filters without symbols, no logo above the list.
@@ -231,9 +235,8 @@ In order. Each one ends runnable, with tests, a new version and an updated plan.
 
 ### 9. Month end
 
-- [ ] Checking in one go: large receipt, Enter for “Geprüft”, then the next one, conspicuous ones first
+- [x] Checking in one go: large receipt, Enter for “Geprüft”, then the next one, conspicuous ones first
 - [ ] Closing a month: what is still missing, then PDF and Excel with one click
-- [ ] Calendar and own categories on the desktop as on the iPhone
 
 *Done when an admin gets through a month with the keyboard alone.*
 

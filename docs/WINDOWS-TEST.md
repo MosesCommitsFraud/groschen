@@ -25,7 +25,10 @@ The app is in German. Its labels are quoted here as they appear on screen.
 
 ## Window
 - [ ] The window can be dragged by the strip at the very top: left of the company name and between search and window buttons. Nothing further down drags it. A double click there maximizes. Search, company menu and window buttons react to the first click.
-- [ ] The typeface (Familjen Grotesk) is sharp at 100, 125 and 150 percent, umlauts, ß and € are right.
+- [ ] The typefaces (Familjen Grotesk, and Geist Mono in column heads and counts) are sharp at 100, 125 and 150 percent, umlauts, ß and € are right.
+- [ ] Ctrl+K opens the command menu from every page, also while typing in a field. Arrow keys, Enter and Esc work in it.
+- [ ] Fold the bar on the left: only the icons stay, the pointer over it brings the names back. After restarting the app it is still folded.
+- [ ] On the overview, move the pointer along the bars: the box with the amounts follows without flickering. Changing between “Monat” and “Jahr” does not stutter.
 - [ ] A receipt slides in from the right and out again with Esc, the cross or a click beside it, without stuttering. With animation effects turned off in Windows it appears at once.
 - [ ] Hovering over “Maximize” shows the snap layouts (Windows 11), Win+arrow keys and dragging to the edge work.
 - [ ] Two screens with different scaling: type stays sharp when the window is moved.
@@ -42,6 +45,9 @@ The app is in German. Its labels are quoted here as they appear on screen.
 ## Dictation
 - [ ] Ctrl+D: Windows asks for the microphone, the level moves, text appears while speaking.
 - [ ] Block the microphone in the Windows settings: the message says what to do.
+
+## Checking (admin)
+- [ ] “Prüfen” on the overview: Enter checks, R asks, A rejects, the right arrow skips. While typing in a field these keys write and do nothing else.
 
 ## People and payouts (admin)
 - [ ] “Personen”, “Einladen”: enter a name, scan the code with an iPhone. It is in at once, without anybody letting it in. The same code does not work a second time.

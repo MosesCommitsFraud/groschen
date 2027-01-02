@@ -23,7 +23,10 @@ mit nachgebauten Outlook-Daten. Der Rest braucht einen Menschen, Windows 10 und 
 
 ## Fenster
 - [ ] Das Fenster lässt sich an der Leiste ganz oben ziehen: links vom Firmennamen und zwischen Suche und Fensterknöpfen. Weiter unten zieht nichts. Doppelklick dort maximiert. Suche, Firmenmenü und Fensterknöpfe reagieren auf den ersten Klick.
-- [ ] Schrift (Familjen Grotesk) ist bei 100, 125 und 150 Prozent scharf, Umlaute, ß und € stimmen.
+- [ ] Die Schriften (Familjen Grotesk, in Spaltenköpfen und Zählern Geist Mono) sind bei 100, 125 und 150 Prozent scharf, Umlaute, ß und € stimmen.
+- [ ] Strg+K öffnet das Befehlsmenü von jeder Seite aus, auch beim Schreiben in einem Feld. Pfeiltasten, Eingabe und Esc gehen darin.
+- [ ] Die Leiste links einklappen: Nur die Icons bleiben, mit der Maus darüber kommen die Namen zurück. Nach einem Neustart der App ist sie noch eingeklappt.
+- [ ] Auf der Übersicht mit der Maus über die Balken fahren: Das Feld mit den Beträgen folgt, ohne zu flackern. Der Wechsel zwischen „Monat“ und „Jahr“ ruckelt nicht.
 - [ ] Ein Beleg gleitet von rechts herein und mit Esc, Kreuz oder Klick daneben wieder hinaus, ohne zu ruckeln. Sind die Animationseffekte in Windows aus, erscheint er sofort.
 - [ ] Maus über „Maximieren“ zeigt die Anordnungen (Windows 11), Win+Pfeiltasten und Ziehen an den Rand gehen.
 - [ ] Zwei Bildschirme mit verschiedener Skalierung: Schrift bleibt beim Verschieben scharf.
@@ -40,6 +43,9 @@ mit nachgebauten Outlook-Daten. Der Rest braucht einen Menschen, Windows 10 und 
 ## Diktat
 - [ ] Strg+D: Windows fragt nach dem Mikrofon, Pegel schlägt aus, Text erscheint beim Sprechen.
 - [ ] Mikrofon in den Windows-Einstellungen sperren: Die Meldung sagt, was zu tun ist.
+
+## Prüfen (Admin)
+- [ ] „Prüfen“ auf der Übersicht: Eingabe prüft, R fragt zurück, A lehnt ab, Pfeil nach rechts überspringt. Beim Schreiben in einem Feld schreiben diese Tasten nur.
 
 ## Personen und Auszahlen (Admin)
 - [ ] „Personen“, „Einladen“: einen Namen eingeben, den Code mit einem iPhone scannen. Es ist sofort dabei, ohne dass jemand es hereinlässt. Derselbe Code geht kein zweites Mal.

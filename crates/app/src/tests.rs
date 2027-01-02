@@ -1,6 +1,6 @@
 //! The window used the way a person does it: with keys, in a window that is not on any screen.
 
-use crate::desk::{self, Desk};
+use crate::desk::{self, Desk, Page};
 use crate::list::{Column, Place};
 use crate::payouts::Chosen;
 use crate::prefs::Prefs;
@@ -520,4 +520,47 @@ async fn somebody_is_invited_by_name(cx: &mut TestAppContext) {
     assert!(a.read(cx, |d| d.dialog.as_ref().is_some_and(|d| !d.is_code())), "nobody without a name");
     a.keys(cx, &["=Dora Neu", "enter"]);
     assert!(a.read(cx, |d| d.dialog.as_ref().is_some_and(|d| d.is_code())));
+}
+
+#[gpui_kit::test]
+async fn receipts_are_checked_one_after_the_other_with_single_keys(cx: &mut TestAppContext) {
+    let a = open(cx, true).await;
+    let queue = a.read(cx, |d| d.to_review());
+    assert!(queue.len() > 2);
+    cx.update_window(a.window, |_, w, cx| a.desk.update(cx, |d, cx| d.start_review(w, cx))).unwrap();
+    a.keys(cx, &[]);
+    assert_eq!(a.open_id(cx), queue[0]);
+    // skipping leaves it as it is
+    a.keys(cx, &["right"]);
+    assert_eq!(a.open_id(cx), queue[1]);
+    a.keys(cx, &["enter"]);
+    assert_eq!(a.open_id(cx), queue[2]);
+    let status = |cx: &mut TestAppContext, i: usize| a.read(cx, |d| d.state.receipt(&queue[i]).unwrap().status);
+    assert_eq!((status(cx, 0), status(cx, 1)), (Status::Open, Status::Checked));
+    // a question is written first; its letters check nothing
+    a.keys(cx, &["r"]);
+    assert!(a.read(cx, |d| d.compose.is_some()));
+    a.keys(cx, &["=r", "escape"]);
+    assert_eq!((a.open_id(cx), status(cx, 2)), (queue[2].clone(), Status::Open));
+    // turned down with the reason, and on to the next
+    a.keys(cx, &["a", "=Privat", &main("enter")]);
+    assert_eq!(status(cx, 2), Status::Rejected);
+    for _ in 3..queue.len() {
+        a.keys(cx, &["enter"]);
+    }
+    assert!(a.read(cx, |d| d.page == Page::Review && d.open.is_none() && d.to_review() == queue[..1]));
+    a.keys(cx, &["escape"]);
+    assert!(a.read(cx, |d| d.page == Page::Home));
+}
+
+#[gpui_kit::test]
+async fn the_command_menu_leads_anywhere(cx: &mut TestAppContext) {
+    let a = open(cx, false).await;
+    a.keys(cx, &[&main("k"), "=reisen", "enter"]);
+    assert!(a.read(cx, |d| d.palette.is_none() && d.page == Page::Trips));
+    a.keys(cx, &[&main("k"), "=taxi", "enter"]);
+    assert!(a.read(cx, |d| d.page == Page::Receipts && d.open_receipt().unwrap().title().starts_with("Taxi")));
+    // Esc closes the menu and nothing else
+    a.keys(cx, &[&main("k"), "escape"]);
+    assert!(a.read(cx, |d| d.palette.is_none() && d.open.is_some()));
 }

@@ -3,15 +3,18 @@
 
 mod add;
 mod assets;
+mod coin;
 mod compose;
 mod connect;
 mod desk;
 mod dialog;
 mod export;
 mod fields;
+mod home;
 mod list;
 mod lists;
 mod original;
+mod palette;
 mod payouts;
 mod people;
 mod picture;
@@ -20,9 +23,11 @@ mod popup;
 mod prefs;
 mod preview;
 mod record;
+mod review;
 mod settings;
 mod setup;
 mod several;
+mod shell;
 #[cfg(test)]
 mod tests;
 mod theme;
@@ -137,7 +142,12 @@ fn main() {
         };
         let window = gpui_kit::open_window(options, cx, move |window, cx| {
             let view = cx.new(|cx| desk::Desk::new(client, changed, prefs, window, cx));
-            view.update(cx, |d, cx| preview.apply(d, window, cx));
+            view.update(cx, |d, cx| {
+                if preview.demo.is_none() && d.state.standing == groschen_client::Standing::Ready {
+                    d.go(desk::Page::Home, window, cx);
+                }
+                preview.apply(d, window, cx)
+            });
             let closing = view.downgrade();
             window.on_window_should_close(cx, move |window, cx| {
                 closing.update(cx, |d, cx| d.close(window, cx)).ok();

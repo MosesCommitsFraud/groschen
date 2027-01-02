@@ -310,7 +310,7 @@ impl Desk {
         let waits = (d.unchecked_count > 0).then(|| {
             let sum = if d.unchecked > 0 { format!(", {}", format::money(d.unchecked, "EUR")) } else { String::new() };
             let text = format!("{} noch nicht geprüft{sum}", d.unchecked_count);
-            div().flex().items_center().gap(px(8.)).px(px(EDGE)).pb(px(16.)).max_w(WIDTH).text_color(t.muted).child(div().flex_1().min_w_0().child(text)).child(button("due-look", Kind::Quiet, cx).child("Ansehen").on_click(cx.listener(move |this, _, w, cx| this.go_place(Place::Person(person.clone()), w, cx))))
+            div().flex().items_center().gap(px(8.)).px(px(EDGE)).pb(px(16.)).max_w(WIDTH).text_color(t.muted).child(div().flex_1().min_w_0().child(text)).child(button("due-look", Kind::Quiet, cx).mr(px(-12.)).child("Ansehen").on_click(cx.listener(move |this, _, w, cx| this.go_place(Place::Person(person.clone()), w, cx))))
         });
         let ids: Vec<String> = p.receipts.iter().chain(&p.trips).map(|(id, _)| id.clone()).collect();
         let pay = disabled(button("pay", Kind::Primary, cx), none).child("Ausgezahlt").tip("Vermerkt, dass das Geld überwiesen oder bar ausgezahlt ist").when(!none, |b| b.on_click(cx.listener(move |this, _, w, cx| this.pay_these(&ids, w, cx))));

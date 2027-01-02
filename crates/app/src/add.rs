@@ -2,7 +2,7 @@
 //! own, unless it is dropped onto an open one.
 
 use crate::desk::Desk;
-use crate::theme::{EDGE, GAP, Look as _, PANEL, TITLE_BAR, Type as _, alpha};
+use crate::theme::{EDGE, Look as _, TITLE_BAR, Type as _, alpha};
 use gpui_kit::*;
 use groschen_client::NewFile;
 use groschen_intake::{Incoming, prepare};
@@ -220,16 +220,15 @@ impl Desk {
             return None;
         }
         let t = cx.look().clone();
-        let gap = if self.side(window) > 0. { GAP } else { 0. };
         // over the whole panel, or only over the sheet
         let (left, text) = match &h.receipt {
-            Some(_) => (f32::from(window.viewport_size().width) - gap - self.sheet_width(window), "Zu diesem Beleg hinzufügen"),
+            Some(_) => (f32::from(window.viewport_size().width) - self.sheet_width(window), "Zu diesem Beleg hinzufügen"),
             None => (self.side(window), if self.list.rows.is_empty() { "Beleg hinzufügen" } else { "Neuer Beleg" }),
         };
         Some(
             deferred(
-                div().absolute().top(px(TITLE_BAR)).bottom(px(gap)).left(px(left)).right(px(gap)).child(
-                    div().size_full().flex().items_end().justify_center().pb(px(EDGE)).rounded(px(PANEL)).border_2().border_color(t.accent).bg(alpha(t.primary, 0.3)).child(div().px(px(14.)).py(px(8.)).rounded(px(7.)).border_1().border_color(t.primary_line).bg(t.primary).text_color(t.on_primary).strong().child(text)),
+                div().absolute().top(px(TITLE_BAR)).bottom_0().left(px(left)).right_0().child(
+                    div().size_full().flex().items_end().justify_center().pb(px(EDGE)).border_2().border_color(t.accent).bg(alpha(t.primary, 0.3)).child(div().px(px(14.)).py(px(8.)).rounded(px(7.)).border_1().border_color(t.primary_line).bg(t.primary).text_color(t.on_primary).strong().child(text)),
                 ),
             )
             .with_priority(4),

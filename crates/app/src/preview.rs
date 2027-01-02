@@ -61,6 +61,16 @@ impl Preview {
             d.arrange(cx);
         }
         match self.view.as_str() {
+            "home" => d.go(crate::desk::Page::Home, window, cx),
+            "palette" => {
+                d.go(crate::desk::Page::Home, window, cx);
+                d.open_palette(window, cx);
+            }
+            "review" => d.start_review(window, cx),
+            "folded" => {
+                d.prefs.folded = true;
+                cx.notify();
+            }
             "add" => d.open_add(window, cx),
             "trip-list" => {
                 let id = d.state.trips.iter().max_by_key(|t| d.state.receipts.iter().filter(|r| r.fields.trip == t.id).count()).map(|t| t.id.clone());
