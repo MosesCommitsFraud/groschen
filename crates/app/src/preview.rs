@@ -106,6 +106,11 @@ impl Preview {
                 }
             }
             "lists" => d.go(crate::desk::Page::Lists, window, cx),
+            "rates" => d.go(crate::desk::Page::Rates, window, cx),
+            "rate" => {
+                d.go(crate::desk::Page::Rates, window, cx);
+                d.open_rate(crate::rates::Open::Known("FR".into(), chrono::NaiveDate::from_ymd_opt(2027, 1, 1).unwrap_or_default()), window, cx);
+            }
             "settings" => d.go(crate::desk::Page::Settings, window, cx),
             "busy" => {
                 d.go(crate::desk::Page::Home, window, cx);

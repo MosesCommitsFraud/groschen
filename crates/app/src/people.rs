@@ -166,7 +166,7 @@ impl Desk {
         let Some(p) = self.open_person().filter(|_| !name.is_empty() && !self.people.shown.is_empty() && name != self.people.shown) else { return };
         let person = p.person.id.clone();
         self.people.shown = name.clone();
-        self.administer(Admin::SetPerson { person, name: Some(name), cost_center: None, access: None }, "", window, cx);
+        self.administer(Admin::SetPerson { person, name: Some(name), cost_center: None, access: None }, "Gespeichert", window, cx);
     }
 
     /// Esc while a name is being typed. False when none is.
@@ -354,14 +354,14 @@ impl Desk {
                         let mut c = vec![Choice::new("", "Keine")];
                         c.extend(this.state.lists.cost_centers.iter().filter(|c| !c.retired).map(|c| Choice::new(&c.id, c.label())));
                         let person = for_cost.clone();
-                        this.choose("person-cost", c, &cost, false, move |this, v, w, cx| this.administer(Admin::SetPerson { person: person.clone(), name: None, cost_center: Some(v.into()), access: None }, "", w, cx), w, cx)
+                        this.choose("person-cost", c, &cost, false, move |this, v, w, cx| this.administer(Admin::SetPerson { person: person.clone(), name: None, cost_center: Some(v.into()), access: None }, "Gespeichert", w, cx), w, cx)
                     },
                     cx,
                 ),
                 cx,
             ));
         let lock = if p.person.access == Access::Blocked {
-            button("unblock", Kind::Quiet, cx).child(icon("lock-open")).child("Wieder zulassen").on_click(cx.listener(move |this, _, w, cx| this.administer(Admin::SetPerson { person: who.clone(), name: None, cost_center: None, access: Some(Access::Active) }, "", w, cx)))
+            button("unblock", Kind::Quiet, cx).child(icon("lock-open")).child("Wieder zulassen").on_click(cx.listener(move |this, _, w, cx| this.administer(Admin::SetPerson { person: who.clone(), name: None, cost_center: None, access: Some(Access::Active) }, "Wieder zugelassen", w, cx)))
         } else {
             button("block", Kind::Quiet, cx).child(icon("lock")).child("Sperren").on_click(cx.listener(move |this, _, w, cx| {
                 let person = who.clone();

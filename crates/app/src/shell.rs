@@ -250,6 +250,7 @@ impl Desk {
             }
             group(&mut rows);
             rows.push(page(Page::Lists, None, cx));
+            rows.push(page(Page::Rates, None, cx));
         }
         rows
     }

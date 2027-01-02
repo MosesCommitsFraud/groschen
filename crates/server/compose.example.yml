@@ -2,7 +2,7 @@
 # Company code: docker compose -f compose.example.yml exec server /usr/local/bin/groschen-server company-code
 services:
   server:
-    image: ghcr.io/mosescommitsfraud/groschen:0.1.43
+    image: ghcr.io/mosescommitsfraud/groschen:0.1.45
     restart: unless-stopped
     environment:
       AI_BASE_URL: http://ki-server.example:8000/v1

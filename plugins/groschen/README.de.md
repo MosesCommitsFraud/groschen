@@ -4,7 +4,7 @@
 
 Startet den Groschen-Server in einem eigenen Container. Er muss dauerhaft laufen, nicht nur während eines Chats: Die Geräte verbinden sich mit ihm, nicht mit der Plattform. Belege laufen nie über MCP.
 
-Die Verwaltung öffnet sich mit dem Werkzeug `groschen_admin`. Dort steht der Firmencode, mit dem sich alle anmelden. Die erste Person wird dort bestätigt und zum Admin gemacht.
+Die Verwaltung öffnet sich mit dem Werkzeug `groschen_admin`. Dort steht der Firmencode, mit dem sich alle anmelden. Die erste Person wird dort bestätigt und zum Admin gemacht. Belege, Kostenstellen, Listen und Spesensätze verwalten Admins in der Desktop-App.
 
 | Einstellung | Bedeutung |
 |---|---|

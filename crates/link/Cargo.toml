@@ -8,6 +8,7 @@ license.workspace = true
 # servers, which only the server uses.
 [dependencies]
 groschen-model.workspace = true
+chrono.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 serde_bytes = "0.11"

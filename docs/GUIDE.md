@@ -45,7 +45,7 @@ docker compose exec server /usr/local/bin/groschen-server check
 
 1. Show the company code: on the admin page under “Personen”, or with `groschen-server company-code`.
 2. Enter the code in the desktop app, or scan it or paste it from the clipboard on the iPhone, together with your own name.
-3. Confirm the person and make them an admin: on the admin page, or with `groschen-server accept <name>` and `groschen-server admin <name>`.
+3. Confirm the person and make them an admin: on the admin page, or with `groschen-server accept <name>` and `groschen-server admin <name>`. On the page: “Bestätigen”, then open the person, choose “Admin” under “Rolle” and save.
 
 Only the server hands out admin rights.
 

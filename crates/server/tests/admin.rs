@@ -51,15 +51,13 @@ async fn the_page_manages_everything() {
 
     p.ok("accept_person", json!({ "person": ben })).await;
     b.until(|s| s.me.access == Access::Active).await;
-    p.ok("change_list", json!({ "list": "cost_centers", "number": "100", "name": "Vertrieb" })).await;
-    let all = p.all().await;
-    let center = all["lists"]["cost_centers"].as_array().unwrap().iter().find(|c| c["name"] == "Vertrieb").unwrap()["id"].clone();
-    p.ok("set_person", json!({ "person": ben, "cost_center": center, "admin": "true" })).await;
-    let st = b.until(|s| s.me.admin).await;
-    assert_eq!(st.me.cost_center, center.as_str().unwrap());
-    p.ok("change_list", json!({ "list": "cost_centers", "id": center, "retired": true })).await;
-    assert!(p.all().await["lists"]["cost_centers"].as_array().unwrap().iter().any(|c| c["id"] == center && c["name"] == "Vertrieb" && c["retired"] == true));
-    assert!(p.call("change_list", json!({ "list": "projects", "id": "GIBTSNICHT", "name": "x" })).await.is_err());
+    // the answer comes at once, and so do the rights on the device
+    p.ok("set_person", json!({ "person": ben, "name": "Ben B.", "admin": true })).await;
+    assert_eq!(b.until(|s| s.me.admin).await.me.name, "Ben B.");
+    assert_eq!(p.all().await["people"].as_array().unwrap().iter().find(|x| x["id"] == ben.as_str()).unwrap()["admin"], true);
+    p.ok("set_person", json!({ "person": ben, "admin": "false" })).await;
+    b.until(|s| !s.me.admin).await;
+    assert!(p.call("set_person", json!({ "person": ben, "admin": "vielleicht" })).await.is_err());
 
     p.ok("set_person", json!({ "person": anna, "blocked": true })).await;
     a.until(|s| s.receipts.is_empty()).await;
@@ -82,27 +80,6 @@ async fn the_page_manages_everything() {
     let _d = s.join("Fremd").await;
     p.ok("reject_person", json!({ "person": id_of(&p.all().await, "Fremd") })).await;
     assert!(!p.all().await.to_string().contains("Fremd"));
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn rates_follow_each_other() {
-    let s = TestServer::new().await;
-    let p = Page::new(&s, true);
-    let of = |r: Value| -> Vec<(String, Value, i64)> {
-        r["structuredContent"]["rates"].as_array().unwrap().iter().filter(|r| r["place"] == "XX-TEST").map(|r| (r["from"].as_str().unwrap().into(), r["until"].clone(), r["full"].as_i64().unwrap())).collect()
-    };
-    let rate = |from: &str, full: Value| json!({ "place": "xx-test", "name": "Testland", "from": from, "until": "", "full": full, "part": 2000, "night": 9000 });
-    p.ok("set_rate", rate("2027-01-01", json!(3000))).await;
-    p.ok("set_rate", rate("2028-01-01", json!("3200"))).await;
-    p.ok("set_rate", rate("2026-01-01", json!(2800))).await;
-    let mut l = of(p.ok("list_rates", json!({})).await);
-    l.sort_by(|a, b| a.0.cmp(&b.0));
-    assert_eq!(l, [("2026-01-01".into(), json!("2026-12-31"), 2800), ("2027-01-01".into(), json!("2027-12-31"), 3000), ("2028-01-01".into(), Value::Null, 3200)]);
-    for bad in [json!("viel"), json!(-1), json!(99_999_999)] {
-        assert!(p.call("set_rate", rate("2029-01-01", bad)).await.is_err());
-    }
-    p.ok("remove_rate", json!({ "place": "XX-TEST", "from": "2028-01-01" })).await;
-    assert_eq!(of(p.ok("list_rates", json!({})).await).len(), 2);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -129,8 +106,13 @@ async fn a_model_sees_two_tools_and_without_the_page_one() {
     let tools = p.ask("tools/list", json!({})).await["result"]["tools"].clone();
     let open: Vec<_> = tools.as_array().unwrap().iter().filter(|t| t["_meta"]["ui"]["visibility"] != json!(["app"])).map(|t| t["name"].as_str().unwrap()).collect();
     assert_eq!(open, ["groschen_status", "groschen_admin"]);
+    // what admins do in the desktop app is not here as well
+    assert!(tools.as_array().unwrap().iter().all(|t| !t["title"].as_str().unwrap().is_empty() && !t["name"].as_str().unwrap().contains("rate") && !t["name"].as_str().unwrap().contains("list")));
     let uri = json!({ "uri": "ui://groschen/admin" });
-    assert!(p.ask("resources/read", uri.clone()).await["result"]["contents"][0]["text"].as_str().unwrap().contains("<title>Groschen</title>"));
+    let page = p.ask("resources/read", uri.clone()).await["result"]["contents"][0]["text"].as_str().unwrap().to_string();
+    assert!(page.contains("<title>Groschen</title>"));
+    // the frame of the platform blocks forms without a word: no button in one would do anything
+    assert!(!page.contains("h('form'") && !page.contains("onsubmit"));
     assert_eq!(p.ask("initialize", json!({ "protocolVersion": "2025-06-18" })).await["result"]["protocolVersion"], "2025-06-18");
     assert!(p.ask("gibt/es/nicht", json!({})).await["error"].is_object());
     assert!(p.0.handle(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" })).await.is_none());
