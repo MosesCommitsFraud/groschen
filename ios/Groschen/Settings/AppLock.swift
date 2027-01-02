@@ -72,6 +72,7 @@ private final class CoverWindow {
         if window == nil, let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first {
             let new = UIWindow(windowScene: scene)
             new.windowLevel = .alert + 1
+            new.overrideUserInterfaceStyle = Appearance.current.style
             window = new
         }
         window?.rootViewController = UIHostingController(rootView: LockedScreen(isLocked: isLocked, unlock: unlock))

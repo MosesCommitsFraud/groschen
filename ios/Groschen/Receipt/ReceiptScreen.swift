@@ -55,9 +55,6 @@ struct ReceiptScreen: View {
                     }
                 }
             }
-            .safeAreaBar(edge: .bottom) {
-                if capture.dictation.isActive { DictationBar(dictation: capture.dictation) }
-            }
             .fullScreenCover(item: $shown) { page in
                 PageViewer(pages: receipt.files.flatMap(\.pictures), start: page.id)
                     .navigationTransition(.zoom(sourceID: page.id, in: pages))

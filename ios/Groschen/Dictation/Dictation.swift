@@ -16,7 +16,7 @@ final class Dictation {
     /// Longer ones take too long and are hard to correct.
     static let limit: TimeInterval = 300
     /// As many as there is room for.
-    static let bars = 28
+    static let bars = 44
 
     private(set) var phase = Phase.idle
     var text = ""
