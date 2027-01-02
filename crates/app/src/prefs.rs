@@ -20,13 +20,21 @@ pub struct Prefs {
     /// What was put together last, one of `groschen_export::Kind::ALL`, and where it was saved.
     pub export: usize,
     pub export_dir: Option<PathBuf>,
+    /// Nothing moves, whatever the system says.
+    pub still: bool,
+    /// Starts with the receipts instead of the overview.
+    pub start_receipts: bool,
+    /// Once a receipt is checked, the next one opens.
+    pub go_on: bool,
+    /// Looks for new versions now and then.
+    pub auto_update: bool,
     #[serde(skip)]
     file: Option<PathBuf>,
 }
 
 impl Default for Prefs {
     fn default() -> Self {
-        Self { theme: Choice::System, window: None, maximized: false, grouped: None, folded: false, confirm_all: true, export: 0, export_dir: None, file: None }
+        Self { theme: Choice::System, window: None, maximized: false, grouped: None, folded: false, confirm_all: true, export: 0, export_dir: None, still: false, start_receipts: false, go_on: true, auto_update: true, file: None }
     }
 }
 
@@ -36,6 +44,11 @@ impl Prefs {
         let mut p: Self = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
         p.file = Some(file);
         p
+    }
+
+    pub fn apply_motion(&self, cx: &mut gpui_kit::App) {
+        use gpui_kit::base::{ReduceMotionPreference, set_reduce_motion_preference};
+        set_reduce_motion_preference(if self.still { ReduceMotionPreference::Reduce } else { ReduceMotionPreference::System }, cx);
     }
 
     /// Losing these is no harm, so nobody is told when it does not work.
