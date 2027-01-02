@@ -6,14 +6,14 @@ use gpui_kit::*;
 pub const REM: f32 = 14.;
 /// What stands above and below an open receipt, a trip, a person, so that their hairlines meet.
 pub const BAR: f32 = 48.;
-/// The bar over the whole width: where one is, search, the buttons of the window.
+/// The strip above the page, by which the window is moved.
 pub const TITLE_BAR: f32 = 48.;
 /// The heading of a page, without a line below it.
-pub const HEAD: f32 = 76.;
+pub const HEAD: f32 = 64.;
 /// Every button, field and select.
 pub const CONTROL: f32 = 28.;
 /// The bar on the left, and what is left of it when it is folded.
-pub const SIDE: f32 = 216.;
+pub const SIDE: f32 = 228.;
 pub const RAIL: f32 = 48.;
 /// Distance of everything from the edge of its pane.
 pub const EDGE: f32 = 24.;
@@ -24,8 +24,10 @@ pub const PANEL: f32 = 8.;
 #[derive(Clone, Debug)]
 pub struct Tokens {
     pub dark: bool,
-    /// The one ground of the window; nothing but hairlines divides it.
+    /// The ground of every page; nothing but hairlines divides it.
     pub surface: Hsla,
+    /// The bar on the left.
+    pub side: Hsla,
     /// Groups of values on a page, tables.
     pub card: Hsla,
     /// Menus, dialogs, everything that floats.
@@ -79,6 +81,7 @@ impl Tokens {
         Self {
             dark: false,
             surface: c(0xfdfdfd),
+            side: c(0xf7f8f7),
             card: c(0xffffff),
             raised: c(0xffffff),
             paper: c(0xf5f6f6),
@@ -112,6 +115,7 @@ impl Tokens {
         Self {
             dark: true,
             surface: c(0x131413),
+            side: c(0x0f100f),
             card: c(0x181a19),
             raised: c(0x1b1d1c),
             paper: c(0x0d0f0e),

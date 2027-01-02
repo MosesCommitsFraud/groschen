@@ -172,8 +172,6 @@ pub struct Desk {
     pub preparing: usize,
     /// How wide the bar with the pages is in this frame.
     pub side_w: f32,
-    /// The folded bar on the left stands open over the page.
-    pub side_over: bool,
     pub home: crate::home::Home,
     pub review: Option<crate::review::Review>,
     pub palette: Option<crate::palette::Palette>,
@@ -264,7 +262,6 @@ impl Desk {
             asking: false,
             preparing: 0,
             side_w: 0.,
-            side_over: false,
             home: Default::default(),
             review: None,
             palette: None,
@@ -322,7 +319,7 @@ impl Desk {
         // what had the keyboard is gone with the page it was on
         if before != self.state.standing {
             window.focus(&self.focus, cx);
-            self.page = Page::Home;
+            self.page = self.start_page();
         }
         self.arrange(cx);
         if self.open.is_some() && self.open_receipt().is_none() {
@@ -340,6 +337,9 @@ impl Desk {
             self.look_for_people(window, cx);
         }
         self.go_on_reviewing(window, cx);
+        if self.page == Page::Settings {
+            self.retry_settings(cx);
+        }
         // somebody is an admin no longer
         if !self.pages().contains(&self.page) && self.page != Page::Settings && !(self.page == Page::Review && self.state.me.admin) {
             self.go(Page::Receipts, window, cx);
@@ -370,6 +370,11 @@ impl Desk {
         }
         // a large window gives the picture more room
         if w < SHEET + 40. { w } else { (w * 0.7).clamp(SHEET, 1120.) }
+    }
+
+    /// Where the app begins.
+    pub fn start_page(&self) -> Page {
+        if self.prefs.start_receipts { Page::Receipts } else { Page::Home }
     }
 
     pub fn pages(&self) -> Vec<Page> {
@@ -450,11 +455,14 @@ impl Desk {
         if self.page == Page::Review && page != Page::Review {
             self.leave_review(window, cx);
         }
+        if page == Page::Settings && self.page != Page::Settings {
+            self.settings.back = if self.page == Page::Review { Page::Home } else { self.page };
+        }
         self.page = page;
         match page {
             Page::People => self.load_people(window, cx),
             Page::Lists => self.fill_lists(true, window, cx),
-            Page::Settings => self.load_devices(cx),
+            Page::Settings => self.load_settings(cx),
             Page::Payouts => self.choose_payout_if_gone(window),
             _ => {}
         }
@@ -610,7 +618,7 @@ impl Desk {
             self.toast(format!("{done} Belege geprüft"), None, cx);
         }
         // one after the other, without the mouse
-        if single && done == 1 && let Some(n) = next {
+        if single && done == 1 && self.prefs.go_on && let Some(n) = next {
             self.reveal(&n);
             if self.open.is_some() {
                 self.open(Some(n), window, cx);
@@ -686,6 +694,8 @@ impl Desk {
                 self.choose_payout(None, cx);
             } else if one && self.page == Page::People && self.leave_person(window, cx) {
                 cx.notify();
+            } else if self.page == Page::Settings {
+                self.go(self.settings.back, window, cx);
             } else {
                 self.go(Page::Receipts, window, cx);
             }
@@ -991,7 +1001,6 @@ impl Render for Desk {
             .track_focus(&self.focus)
             .relative()
             .flex()
-            .flex_col()
             .size_full()
             .bg(t.surface)
             .text_color(t.ink)
@@ -1059,7 +1068,7 @@ impl Render for Desk {
                 let files = p.paths().iter().cloned().map(groschen_intake::Incoming::Path).collect();
                 this.drop_files(w.mouse_position().x.into(), files, w, cx);
             }))
-            .map(|d| d.child(if side == 0. { self.title_bar(window, cx) } else { self.header(window, cx) }))
+            .when(side > 0., |d| d.child(self.sidebar(window, cx)))
             .child({
                 let page = match self.page {
                     _ if !ready => self.render_connect(window, cx),
@@ -1072,10 +1081,10 @@ impl Render for Desk {
                     Page::MonthEnd => self.render_month_end(cx),
                     Page::People => self.render_people(window, cx),
                     Page::Lists => self.render_lists(window, cx),
-                    Page::Settings => self.render_settings(cx),
+                    Page::Settings => self.render_settings(window, cx),
                 };
                 let page = div().flex().flex_col().flex_1().min_w_0().min_h_0().w_full().child(page);
-                div().flex().flex_1().min_h_0().w_full().map(|d| if side > 0. { d.child(self.sidebar(cx)).child(page.h_full()) } else { d.child(page.border_t_1().border_color(t.line)) })
+                div().flex().flex_col().flex_1().min_w_0().h_full().map(|d| if side > 0. { d.child(self.header(window, cx)).child(page) } else { d.child(self.title_bar(window, cx)).child(page.border_t_1().border_color(t.line)) })
             })
             .children(self.render_compose(window, cx))
             .children(self.render_export(window, cx))

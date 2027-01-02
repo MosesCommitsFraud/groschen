@@ -87,7 +87,11 @@ Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte ver
 ### Desktop
 
 - Start ist die **Übersicht**: oben groß, was noch offen ist, darunter, was auf die Person wartet, erst was zu tun ist und dann wofür. Danach die Ausgaben im Monat oder Jahr, als Balken mit einer Tabelle nach Kategorie, Reise oder Person in derselben Karte.
-- Links eine Leiste, die zur Übersicht und zu den Belegen führt: nach dem, was zu tun ist (Du bist dran, Zu prüfen, Auszahlen, Erledigt), nach Reise und, für Admins, nach Person. Die Überschriften „Reisen“ und „Personen“ öffnen deren Seiten, Meine/Alle steht im Menü unter dem Firmennamen, unten die Einstellungen. Sie lässt sich bis auf die Icons einklappen. Im schmalen Fenster wird daraus ein Menü in der Titelleiste.
+- Links eine Leiste, die zur Übersicht und zu den Belegen führt: nach dem, was zu tun ist (Du bist dran, Zu prüfen, Auszahlen, Erledigt), nach Reise und, für Admins, nach Person. Die Überschriften „Reisen“ und „Personen“ öffnen deren Seiten. Sie reicht über die ganze Höhe: Oben stehen der Firmenname, unter dem Admins zwischen allen und den eigenen Belegen wählen, und die Suche, unten die Einstellungen. Sie lässt sich bis auf die Icons einklappen. Auswählen und Einklappen gehen sofort, nichts darin bewegt sich. Im schmalen Fenster wird daraus ein Menü in der Titelleiste.
+- Der Streifen über der Seite nennt die Seite nicht noch einmal: Er klappt die Leiste ein, sagt, was gerade läuft, und hat „Neuer Beleg“.
+- **Einstellungen:** Ihre Bereiche stehen in der Leiste anstelle der Seiten, Esc führt zurück. Allgemein (Farben, Animationen, Start, Prüfen, Zusammenstellen), Zugang (Wiederherstellungsschlüssel, trennen, alles löschen), Geräte, Nutzung, KI, Speicher, für Admins Verwaltung (Personen, Listen, Tagegeld), Tastatur, Über Groschen.
+- **Nutzung** zeigt für 30 Tage oder 12 Monate, wie viele Belege eingetragen wurden, als Foto, PDF oder E-Rechnung, wer die Felder ausgefüllt hat und was sie an Platz brauchen, aufgeschlüsselt nach Person oder Modell.
+- **Solange etwas lädt,** läuft ein Stück eines dünnen Rings um. Was schneller geht, zeigt keinen.
 - Strg+K öffnet ein **Befehlsmenü**, das Belege, Reisen, Personen, Seiten und Befehle findet.
 - **Prüfen am Stück** (Admins): der Beleg, das Gelesene und je eine Taste für Geprüft, Rückfrage, Ablehnen und Überspringen. Auffälliges kommt zuerst.
 - Die Belege sind eine Tabelle, sortierbar über die Spaltenköpfe. Ein Beleg öffnet sich als Blatt von rechts mit Bild und Feldern nebeneinander, die Liste bleibt dahinter. Mit der Tastatur bedienbar.
@@ -116,9 +120,9 @@ Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte ver
 - Änderbare Werte sehen antippbar aus. Knöpfe stehen in einer Flucht.
 - **Schrift:** Familjen Grotesk (OFL), am Desktop dazu Geist Mono (OFL) für Spaltenköpfe, Zähler und Tasten, liegt in `crates/app/assets/fonts/`.
 - **Farbe:** Minze `#35D98F` ist die Farbe der App. Am Desktop steht sie nur für die eine wichtige Aktion, die Auswahl und Erledigtes, Bernstein für alles, was auf jemanden wartet, alles andere ist neutral. Am iPhone ist auch „Du bist dran“ Minze.
-- Desktop: ruhiges Arbeitsfenster. Alles liegt auf einem Grund, geteilt durch Haarlinien; Karten und Tabellen haben einen feinen Rand. Tabellenzeilen mit Haarlinien und dem Zeichen der Kategorie davor, der Stand wie auf dem iPhone: seine Münzen und daneben das Wort. Spaltenköpfe sind klein, in Großbuchstaben und dicktengleich. Felder stehen als Zeilen in Karten (Name links, Wert rechts), ein leerer Wert heißt „Leer“, was fehlt oder unsicher ist, hat eine bernsteinfarbene Zeile. Die Hauptaktion steht rechts.
+- Desktop: ruhiges Arbeitsfenster. Jede Seite liegt auf einem Grund, geteilt durch Haarlinien, die Leiste links ist etwas abgesetzt; Karten und Tabellen haben einen feinen Rand. Tabellenzeilen mit Haarlinien und dem Zeichen der Kategorie davor, der Stand wie auf dem iPhone: seine Münzen und daneben das Wort. Spaltenköpfe sind klein, in Großbuchstaben und dicktengleich. Felder stehen als Zeilen in Karten (Name links, Wert rechts), ein leerer Wert heißt „Leer“, was fehlt oder unsicher ist, hat eine bernsteinfarbene Zeile. Die Hauptaktion steht rechts.
 - **Diagramme:** schlichte Balken in einer Farbe mit eckigen Kanten, darunter eine Haarlinie, nur das erste und das letzte Datum. Kein Raster, keine Legende, keine Verzierung. Der Balken unter dem Zeiger behält seine Farbe, die anderen treten zurück, ein kleines Feld nennt Tag, Belege und Beträge. Unter dem Diagramm stehen dieselben Zahlen als Tabelle.
-- Bewegung nur, wo sie etwas erklärt: Das Blatt gleitet herein, die Auswahl in der Leiste wandert mit, die Münzen drehen sich um, wenn ein Beleg geprüft ist, Ziffern rollen weiter, wenn sich ein Betrag ändert. Wer im System weniger Bewegung eingestellt hat, sieht keine.
+- Bewegung nur, wo sie etwas erklärt: Das Blatt gleitet herein, die Münzen drehen sich um, wenn ein Beleg geprüft ist, Ziffern rollen weiter, wenn sich ein Betrag ändert. Wer im System weniger Bewegung eingestellt oder die Animationen in den Einstellungen ausgeschaltet hat, sieht keine.
 - iPhone: Der Grund ist neutral, dazu **eine** kräftige Farbe: Minze `#35d98f`, für das Eintragen, den Hauptknopf und alles, was auf die Person wartet. Darauf steht nur Dunkles (`#101213`), nie Weiß. Als Textfarbe auf Weiß `#007e3b`. Schrift ist Familjen Grotesk (OFL), die Dateien liegen für alle Apps in `crates/app/assets/fonts/`. Farben und Schrift stehen nur in `ios/Shared/Theme.swift`.
 - iPhone: Vor jedem Beleg steht eine **Münze** mit der Kategorie. Blass mit einem Beleg darauf: wird gelesen. Hell: offen. Minze: du bist dran. Dunkel mit einer zweiten dahinter: geprüft. Drei: erstattet. Mit einem Kreuz: abgelehnt. Das Wort steht daneben, außer bei „Offen“. Eine Sache pro Bildschirm.
 - iPhone: Glas nur für Bedienelemente, Überschriften ohne Blase, Filter ohne Symbole, kein Logo über der Liste.
@@ -222,7 +226,9 @@ Der Reihe nach. Jeder endet lauffähig, mit Tests, neuer Version und aktualisier
 - [x] TestFlight vorbereitet, aber nicht hochgeladen: [`TESTFLIGHT.de.md`](TESTFLIGHT.de.md)
 - [x] Der Installer öffnet ein eigenes Setup-Fenster, das die App zeichnet: Fallende Münzen sind der Fortschritt, am Ende bilden sie die Münzreihe aus dem Icon. Jeder Merge, der die Desktop-App ändert, veröffentlicht ihre Version als Release auf GitHub
 - [x] iPhone: ohne Server nutzbar, Geräte, Wiederherstellungsschlüssel, KI, Speicher und Kategorien in den Einstellungen, Kalender
-- [ ] Desktop: Icons der Kategorien zeigen und auswählen, Kalender, Wiederherstellungsschlüssel, KI und Speicher in den Einstellungen wie auf dem iPhone
+- [x] Desktop: Wiederherstellungsschlüssel, KI, Speicher und Nutzung in den Einstellungen
+- [ ] Desktop: Icons der Kategorien zeigen und auswählen, Kalender
+- [ ] Desktop: eine andere Schriftart aussuchen
 - [x] App Store Connect: App angelegt, Store-Seite auf Deutsch und Englisch, Texte in [`APPSTORE.de.md`](APPSTORE.de.md). Nichts hochgeladen oder eingereicht
 
 *Fertig, wenn Installation und Update auf einem frischen Windows durchlaufen.*

@@ -4,6 +4,7 @@
 //! `GROSCHEN_VIEW` choose what is to be seen. With the view `fill` the server has no AI.
 
 use crate::desk::Desk;
+use crate::settings::Part;
 use crate::theme::Choice;
 use gpui_kit::*;
 use groschen_client::{Standing, State};
@@ -117,6 +118,18 @@ impl Preview {
             }
             "lists" => d.go(crate::desk::Page::Lists, window, cx),
             "settings" => d.go(crate::desk::Page::Settings, window, cx),
+            "busy" => {
+                d.go(crate::desk::Page::Home, window, cx);
+                d.preparing = 2;
+            }
+            "access" => d.show_part(Part::Access, window, cx),
+            "devices" => d.show_part(Part::Devices, window, cx),
+            "usage" => d.show_part(Part::Usage, window, cx),
+            "ai" => d.show_part(Part::Ai, window, cx),
+            "storage" => d.show_part(Part::Storage, window, cx),
+            "company" => d.show_part(Part::Company, window, cx),
+            "keys" => d.show_part(Part::Keys, window, cx),
+            "about" => d.show_part(Part::About, window, cx),
             "export" => d.export_list(window, cx),
             "several" => {
                 d.list.picked = d.listed().into_iter().skip(1).take(4).collect();

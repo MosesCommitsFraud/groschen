@@ -205,26 +205,9 @@ pub fn ring(share: f32, cx: &App) -> impl IntoElement + use<> {
     canvas(
         |_, _, _| {},
         move |b, _, window, _| {
-            let (middle, r) = (b.center(), px(5.75));
-            let at = |turn: f32| {
-                let a = turn * std::f32::consts::TAU;
-                middle + point(r * a.sin(), -r * a.cos())
-            };
-            let mut arc = |from: f32, to: f32, color: Hsla| {
-                let mut p = PathBuilder::stroke(px(2.5));
-                p.move_to(at(from));
-                // in short pieces, because one arc cannot close a circle
-                let n = ((to - from) * 24.).ceil().max(1.) as usize;
-                for i in 1..=n {
-                    p.arc_to(point(r, r), px(0.), false, true, at(from + (to - from) * i as f32 / n as f32));
-                }
-                if let Ok(p) = p.build() {
-                    window.paint_path(p, color);
-                }
-            };
-            arc(share.clamp(0., 1.), 1., rest);
+            crate::coin::arc(b.center(), 5.75, share.clamp(0., 1.), 1., 2.5, rest, window);
             if share > 0. {
-                arc(0., share.min(1.), done);
+                crate::coin::arc(b.center(), 5.75, 0., share.min(1.), 2.5, done, window);
             }
         },
     )
@@ -257,6 +240,11 @@ pub fn card(rows: Vec<Div>, cx: &App) -> Div {
     let last = rows.len().saturating_sub(1);
     // the corners of a coloured row would stick out
     div().flex().flex_col().rounded(px(PANEL)).border_1().border_color(t.line).bg(t.card).children(rows.into_iter().enumerate().map(|(i, r)| r.when(i > 0, |r| r.border_t_1().border_color(t.line)).when(i == 0, |r| r.rounded_t(px(PANEL - 1.))).when(i == last, |r| r.rounded_b(px(PANEL - 1.)))))
+}
+
+pub fn panel(cx: &App) -> Div {
+    let t = cx.look();
+    div().flex().flex_col().w_full().min_w_0().rounded(px(PANEL)).border_1().border_color(t.line).bg(t.card)
 }
 
 pub use crate::coin::spinner;

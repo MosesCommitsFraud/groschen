@@ -357,6 +357,35 @@ async fn pages_for_admins_are_only_for_them(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+async fn the_settings_lead_back_to_where_one_was(cx: &mut TestAppContext) {
+    use crate::settings::Part;
+    let a = open(cx, true).await;
+    cx.update_window(a.window, |_, w, cx| a.desk.update(cx, |d, cx| d.go(Page::Trips, w, cx))).unwrap();
+    // every part is drawn, beside the bar and folded
+    for part in Part::groups(true).into_iter().flat_map(|g| g.1) {
+        cx.update_window(a.window, |_, w, cx| a.desk.update(cx, |d, cx| {
+            d.prefs.folded ^= true;
+            d.show_part(part, w, cx)
+        }))
+        .unwrap();
+        a.keys(cx, &[]);
+        assert_eq!(a.read(cx, |d| (d.page, d.settings.part)), (Page::Settings, part));
+    }
+    a.keys(cx, &["escape"]);
+    assert_eq!(a.read(cx, |d| d.page), Page::Trips);
+}
+
+#[gpui_kit::test]
+async fn a_checked_receipt_stays_open_if_one_wants_that(cx: &mut TestAppContext) {
+    let a = open(cx, true).await;
+    a.desk.update(cx, |d, _| d.prefs.go_on = false);
+    a.show(cx, "Mittagessen");
+    let id = a.open_id(cx);
+    a.keys(cx, &[&main("enter")]);
+    assert_eq!((a.read(cx, |d| d.state.receipt(&id).unwrap().status), a.open_id(cx)), (Status::Checked, id));
+}
+
+#[gpui_kit::test]
 async fn a_question_before_removing_is_answered_with_keys(cx: &mut TestAppContext) {
     let a = open(cx, false).await;
     let ask = |a: &App1, cx: &mut TestAppContext| cx.update_window(a.window, |_, w, cx| a.desk.update(cx, |d, cx| d.confirm("Weg?", "", "Weg", |d, _, _| d.list.filter_open = true, w, cx))).unwrap();

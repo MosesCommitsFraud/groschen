@@ -131,7 +131,7 @@ Hat der Server eine KI, beantwortet „Fragen“ in der Desktop-App Fragen zu de
 
 ## Gerät verloren
 
-Ein Admin entfernt es unter „Personen“, oder man selbst in den Einstellungen eines anderen eigenen Geräts. Für das neue Gerät öffnet der Admin die Person und wählt „Neuer Code“: Damit gehört es sofort derselben Person. Meldet sie sich stattdessen über den Firmencode an, ordnet der Admin es der vorhandenen Person zu („Ist schon dabei“). Wer auf dem iPhone einen Wiederherstellungsschlüssel erstellt hat (Einstellungen, „Geräte“), fügt ihn statt eines Codes ein und braucht keinen Admin.
+Ein Admin entfernt es unter „Personen“, oder man selbst in den Einstellungen eines anderen eigenen Geräts. Für das neue Gerät öffnet der Admin die Person und wählt „Neuer Code“: Damit gehört es sofort derselben Person. Meldet sie sich stattdessen über den Firmencode an, ordnet der Admin es der vorhandenen Person zu („Ist schon dabei“). Wer einen Wiederherstellungsschlüssel erstellt hat (Einstellungen, auf dem iPhone „Geräte“, auf dem Computer „Zugang“), fügt ihn statt eines Codes ein und braucht keinen Admin.
 
 ## Wer sieht was
 

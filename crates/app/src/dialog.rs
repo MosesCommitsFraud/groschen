@@ -36,6 +36,8 @@ enum What {
     /// Who is to come, by name.
     Invite { name: Entity<InputState>, _sub: Subscription },
     Code { title: String, text: &'static str, code: String, until: Option<Instant> },
+    /// To be kept, not scanned.
+    Secret { title: &'static str, text: &'static str, secret: String },
 }
 
 /// Everything behind a dialog: dimmed, and a click on it is `leave`.
@@ -74,6 +76,10 @@ impl Desk {
             }
         })
         .detach();
+    }
+
+    pub fn show_secret(&mut self, title: &'static str, text: &'static str, secret: String, window: &mut Window, cx: &mut Context<Self>) {
+        self.show_dialog(What::Secret { title, text, secret }, window, cx);
     }
 
     /// An invitation for one person; the code for everybody is one click further.
@@ -239,6 +245,21 @@ impl Desk {
                     .child(button("dialog-no", Kind::Quiet, cx).child("Abbrechen").on_click(cx.listener(|this, _, w, cx| this.close_dialog(w, cx))))
                     .child(button("dialog-yes", Kind::Danger, cx).child(*yes).on_click(cx.listener(|this, _, w, cx| this.accept_dialog(w, cx)))),
             ),
+            What::Secret { title, text, secret } => {
+                let copy = secret.clone();
+                body(440.)
+                    .child(div().title().child(*title))
+                    .child(div().text_color(t.muted).child(*text))
+                    .child(div().p(px(14.)).rounded(px(8.)).border_1().border_color(t.line).bg(t.card).font_family(crate::theme::MONO).small().child(secret.clone()))
+                    .child(
+                        foot()
+                            .child(button("dialog-copy", Kind::Plain, cx).child(icon("copy")).child("Kopieren").on_click(cx.listener(move |this, _, _, cx| {
+                                cx.write_to_clipboard(ClipboardItem::new_string(copy.clone()));
+                                this.say("Schlüssel kopiert", cx);
+                            })))
+                            .child(button("dialog-done", Kind::Primary, cx).child("Fertig").on_click(cx.listener(|this, _, w, cx| this.close_dialog(w, cx)))),
+                    )
+            }
             What::Code { title, text, code, until } => {
                 let left = until.map(|u| u.saturating_duration_since(Instant::now()).as_secs());
                 let over = left == Some(0);
