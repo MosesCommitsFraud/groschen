@@ -172,16 +172,6 @@ final class Store {
         }
     }
 
-    /// What does not have to be kept goes from the server, and everything from here.
-    func deleteAll() async {
-        do {
-            try await core.deleteAll()
-            for old in inbox.waiting() { inbox.remove(old.folder) }
-        } catch {
-            failure = message(of: error)
-        }
-    }
-
     /// What no server has yet, with what still waits in the inbox.
     var unsent: Int { Int(home.unsent) + inbox.waiting().count }
 

@@ -63,6 +63,9 @@ struct CaptureHost: ViewModifier {
             .fullScreenCover(item: $capture.entry) { job in
                 NavigationStack { EntryPage(job: job).tint(.onAction) }.calmMotion()
             }
+            .sheet(isPresented: Binding { capture.dictation.isActive } set: { if !$0 { capture.dictation.close() } }) {
+                DictationSheet(dictation: capture.dictation).tint(.ink).calmMotion()
+            }
     }
 
     private func handIn(_ urls: [URL]) throws {

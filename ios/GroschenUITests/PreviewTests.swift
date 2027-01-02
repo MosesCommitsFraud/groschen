@@ -117,6 +117,10 @@ final class PreviewTests: Walk {
         XCTAssert(app.buttons["Verwerfen"].waitForExistence(timeout: 10))
         snap("diktat")
         audit("Diktat")
+        tap(app.buttons["Fertig"])
+        XCTAssert(app.buttons["Eintragen"].waitForExistence(timeout: 10))
+        snap("diktat-text")
+        audit("Diktat, Text")
         tap(app.buttons["Verwerfen"])
 
         tap(app.buttons["Mehr"])
@@ -361,9 +365,8 @@ final class PreviewTests: Walk {
         XCTAssert(thing("Wiederherstellungsschlüssel").waitForExistence(timeout: 10))
         snap("schluessel")
         tap(app.buttons["Schließen"])
-        tap(app.buttons["Alles auf dem Server löschen"])
-        snap("alles-loeschen")
-        tap(app.alerts.buttons["Abbrechen"])
+        reach(app.buttons["Dieses iPhone trennen"])
+        XCTAssertFalse(app.buttons["Alles auf dem Server löschen"].exists, "that is for an admin to decide")
         back()
 
         endPreview()
@@ -421,8 +424,8 @@ final class PreviewTests: Walk {
         XCTAssert(thing(with: "Januar").waitForExistence(timeout: 5))
     }
 
-    /// A category of one's own, from the settings to a receipt.
-    func testCategories() {
+    /// What can be looked at in the settings, and the little that can be changed there.
+    func testSettings() {
         startPreview(at: "Einstellungen")
         tap(app.buttons["KI"])
         XCTAssert(thing(with: "Liest deine Belege").waitForExistence(timeout: 10))
@@ -431,34 +434,36 @@ final class PreviewTests: Walk {
         back()
         tap(app.buttons["Speicher"])
         XCTAssert(thing(with: "Belege auf dem Server").waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label ENDSWITH 'freigeben'")).firstMatch.exists)
         snap("speicher")
         audit("Speicher")
         back()
         tap(app.buttons["Kategorien"])
+        XCTAssert(thing("Bewirtung").waitForExistence(timeout: 10))
+        XCTAssertFalse(app.navigationBars.buttons["Neue Kategorie"].exists)
         snap("kategorien")
         audit("Kategorien")
-        tap(app.navigationBars.buttons["Neue Kategorie"])
-        XCTAssertFalse(app.buttons["Anlegen"].isEnabled)
-        type("Blumen", into: field("Name"))
-        tap(app.buttons["Geschenk"])
-        snap("neu")
-        audit("Neue Kategorie")
-        tap(app.buttons["Anlegen"])
-        reach(thing("Blumen"))
-        snap("angelegt")
+        back()
+        tap(app.buttons["Über Groschen"])
+        for name in ["Datenschutz", "Hilfe", "Lizenzen"] { XCTAssert(thing(name).waitForExistence(timeout: 10), name) }
+        snap("ueber")
+        audit("Über Groschen")
         back()
 
-        open("Eintragen")
-        enter("12")
-        tap(app.buttons["Weiter"])
-        tap(app.buttons["Blumen"])
-        snap("wofuer")
-        tap(save)
-        XCTAssert(app.buttons["Fertig"].waitForExistence(timeout: 10))
-        tap(app.buttons["Fertig"])
-        open("Belege")
-        reach(row("Blumen"))
-        snap("in-der-liste")
+        for look in ["Dunkel", "Hell"] {
+            tap(app.buttons["Darstellung"])
+            tap(app.buttons[look])
+            wait("it is set") { self.value(self.app.buttons["Darstellung"]) == look }
+            snap(look)
+            // the page for the amount is always light, and must not take the others with it
+            open("Eintragen")
+            snap("\(look)-eintragen")
+            open("Belege")
+            snap("\(look)-belege")
+            open("Einstellungen")
+        }
+        tap(app.buttons["Darstellung"])
+        tap(app.buttons["Automatisch"])
     }
 
     /// An iPhone that belonged to another server and still has two things for it. The launch argument sets that up.
@@ -554,7 +559,7 @@ final class PreviewTests: Walk {
         open("Einstellungen")
         snap("einstellungen")
         audit("Einstellungen")
-        for page in ["Geräte", "KI", "Speicher", "Kategorien"] {
+        for page in ["Geräte", "KI", "Speicher", "Kategorien", "Über Groschen"] {
             tap(app.buttons[page])
             XCTAssert(app.navigationBars[page].waitForExistence(timeout: 10))
             snap(page)

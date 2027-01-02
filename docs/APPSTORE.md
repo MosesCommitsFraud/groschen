@@ -130,7 +130,7 @@ These are suggestions. You make these declarations to Apple, so read them first 
 | Tracking | No | No ads, no identifiers, no outside services in the app |
 | Age rating | “No” or “None” throughout | No outside content, no web access, no purchases. Questions and answers belong to a receipt and only pass between admin and employee of the same company. If Apple asks about messages between users, you have to decide whether that counts |
 | Encryption | Apple asks for every build, because `ITSAppUsesNonExemptEncryption` is not in it. Suggestion: yes, the app uses encryption, with standard algorithms in addition to those in iOS | The app encrypts the connection to the server with standard methods (TLS 1.3), but with a library of its own instead of the one in iOS. Apple may want a document for France, unless the app is not offered there. Whether an exemption applies is for you to decide |
-| Content rights | No third-party content | The symbols come from iOS, the libraries are freely licensed and listed in the app under settings, “Lizenzen”. The receipts of the preview are made up |
+| Content rights | No third-party content | The symbols come from iOS, the libraries are freely licensed and listed in the app under settings, “Über Groschen”, “Lizenzen”. The receipts of the preview are made up |
 | Trader in the EU (DSA) | Not a trader, if you offer the app as a private person and for free | If the developer account belongs to a company or the app is part of your profession, you are a trader. Apple then shows address, phone number and e-mail publicly |
 
 ## What is still missing before submitting

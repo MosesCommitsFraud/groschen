@@ -54,6 +54,7 @@ private struct StartView: View {
                 .overlay { ShareCardForScreenshot() }
                 .modifier(Connected(store: store))
                 .modifier(LockCover())
+                .modifier(AppearanceHost())
                 .environment(store)
                 .calmMotion()
                 .id(ObjectIdentifier(store))

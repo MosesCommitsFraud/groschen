@@ -41,7 +41,7 @@ Der Schlüssel eines Geräts liegt im Schlüsselspeicher des Systems.
 
 Beide Codes sind zufällig und lang, und sie nennen den Server und seinen Schlüssel. Ohne Code kommt niemand bis zur Anmeldung, deshalb braucht es weder E-Mail-Adresse noch Passwort.
 
-Die iPhone-App läuft auch ohne Server: Belege bleiben auf dem Gerät und werden gesendet, sobald es gekoppelt ist. Eine Person kann alles Eigene auf dem Server löschen: Noch nicht geprüfte Belege und Reisen liegen 30 Tage im Papierkorb, alle Geräte und der Schlüssel gelten nicht mehr, geprüfte Belege bleiben, solange sie aufbewahrt werden müssen.
+Die iPhone-App läuft auch ohne Server: Belege bleiben auf dem Gerät und werden gesendet, sobald es gekoppelt ist. Auf dem iPhone löscht eine Person einzelne Belege und Reisen, die noch nicht geprüft sind. Den Server leeren oder Speicher freigeben kann sie dort nicht: Was wegdarf, soll ein Admin festlegen.
 
 | | Mitarbeiter | Admin |
 |---|---|---|
@@ -54,7 +54,7 @@ Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte ver
 
 ## Beleg
 
-**Felder:** was, wer, Anlass, Händler, Datum, Brutto, Netto und Steuer je Satz, Währung, Zahlart, Kategorie, Reise, Kunde oder Projekt, Kostenstelle. Die KI schlägt alles vor, alles ist änderbar. Kategorien und Kostenstellen kommen aus Listen, die der Admin pflegt. Eine Kategorie mit Namen und Phosphor-Icon kann jeder anlegen; sie gilt dann für die ganze Firma, ändern und ausblenden können sie nur Admins. Die Kostenstelle ist pro Person vorbelegt und Sache derer, die prüfen: Das iPhone fragt nicht danach und zeigt sie nur, wenn etwas daran nicht stimmt.
+**Felder:** was, wer, Anlass, Händler, Datum, Brutto, Netto und Steuer je Satz, Währung, Zahlart, Kategorie, Reise, Kunde oder Projekt, Kostenstelle. Die KI schlägt alles vor, alles ist änderbar. Kategorien und Kostenstellen kommen aus Listen, die der Admin pflegt. Kategorien sind Sache der Admins: Das iPhone zeigt sie nur an. Die Kostenstelle ist pro Person vorbelegt und Sache derer, die prüfen: Das iPhone fragt nicht danach und zeigt sie nur, wenn etwas daran nicht stimmt.
 
 **Status:** `wird gelesen → offen → geprüft → erstattet`, dazu `Rückfrage` und `abgelehnt`, jeweils mit Text.
 
@@ -77,7 +77,7 @@ Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte ver
 - **Eintragen** wie in einer Bezahl-App: großer Betrag und Ziffern auf voller Farbe. „Weiter“ fragt, wofür und wann, danach kommt die Bestätigung mit der Münze. Von hier geht es auch zu Scannen, Diktat und Datei.
 - **Belege:** oben, was noch offen ist, immer, auch beim Suchen. Darunter, was diesen Monat und insgesamt ausgegeben wurde: Die App sammelt alle Spesen, nicht nur die offenen. Dann eine Karte für alles, was auf die Person wartet, und der Rest nach Monat. Suche und Filter erscheinen erst über die Lupe.
 - **Kalender:** ein Monat mit dem Betrag an jedem Tag, darunter, wofür das Geld war, als schlichte Liste mit Betrag und Anzahl der Belege. Ein Tipp auf einen Tag oder eine Kategorie zeigt die Belege.
-- **Einstellungen:** Geräte (koppeln, Wiederherstellungsschlüssel, trennen, alles löschen), KI (an oder aus für die eigenen Belege, das Modell für Admins), Speicher auf dem Server und auf dem iPhone, Kategorien, Sperre und ein Schalter für die Vorschau mit erfundenen Belegen. Die Vorschau ist aus, bis jemand sie einschaltet.
+- **Einstellungen:** Geräte (koppeln, Wiederherstellungsschlüssel, trennen), KI (an oder aus für die eigenen Belege, das Modell für Admins), Speicher auf dem Server und auf dem iPhone und die Kategorien (beides nur zum Ansehen), hell oder dunkel, Sperre, Über Groschen (Version, Datenschutz, Hilfe, Lizenzen) und ein Schalter für die Vorschau mit erfundenen Belegen. Die Vorschau ist aus, bis jemand sie einschaltet.
 - **Was man antippen kann, sieht auch so aus:** Zeilen, die etwas öffnen oder ändern, liegen zusammen auf einer grauen Fläche mit Linien dazwischen und einem Pfeil, einzelne Symbole auf einem grauen Kreis (`Panel`, `roundKey`). Was nur zu lesen ist, steht auf der Seite selbst.
 - **Solange jemand wartet,** dreht sich eine flache Münze um ihre Kante (`TurningCoin`): Verbinden, Aktualisieren, Gesprochenes aufschreiben. Ein Beleg, der gelesen wird, bewegt sich nicht: Er ist eine blasse Münze mit einem Beleg darauf und den Worten „Wird gelesen“, und dreht sich einmal auf seine Kategorie um, sobald er gelesen ist. Keine Punktraster, keine Balken.
 - **Beleg:** Münze, Titel und Betrag in der Mitte. Darunter entweder die eine Sache, die zu tun ist, oder der Stand (eingetragen, geprüft, erstattet). Jeder Wert ist eine Zeile, ein Tipp öffnet den Schritt dafür.
@@ -128,7 +128,7 @@ Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte ver
 - iPhone: Der Grund ist neutral, dazu **eine** kräftige Farbe: Minze `#35d98f`, für das Eintragen, den Hauptknopf und alles, was auf die Person wartet. Darauf steht nur Dunkles (`#101213`), nie Weiß. Als Textfarbe auf Weiß `#007e3b`. Schrift ist Familjen Grotesk (OFL), die Dateien liegen für alle Apps in `crates/app/assets/fonts/`. Farben und Schrift stehen nur in `ios/Shared/Theme.swift`.
 - iPhone: Vor jedem Beleg steht eine **Münze** mit der Kategorie. Blass mit einem Beleg darauf: wird gelesen. Hell: offen. Minze: du bist dran. Dunkel mit einer zweiten dahinter: geprüft. Drei: erstattet. Mit einem Kreuz: abgelehnt. Das Wort steht daneben, außer bei „Offen“. Eine Sache pro Bildschirm.
 - iPhone: Glas nur für Bedienelemente, Überschriften ohne Blase, Filter ohne Symbole, kein Logo über der Liste.
-- Diktat schreibt live ins Feld und lässt es danach offen.
+- Diktat schreibt live ins Feld und lässt es danach offen. Auf dem iPhone ist es ein Blatt wie jeder andere Schritt: die Worte groß, darunter, wie laut es ist, ein Knopf in Minze. Keine Blase, kein Rot.
 - Nichts, was nach Baukasten oder KI-generiert aussieht: keine Zierverläufe, kein Glanz, keine Illustrationen.
 
 ### Icon
@@ -230,6 +230,8 @@ Der Reihe nach. Jeder endet lauffähig, mit Tests, neuer Version und aktualisier
 - [x] TestFlight vorbereitet, aber nicht hochgeladen: [`TESTFLIGHT.de.md`](TESTFLIGHT.de.md)
 - [x] Der Installer öffnet ein eigenes Setup-Fenster, das die App zeichnet: Fallende Münzen sind der Fortschritt, am Ende bilden sie die Münzreihe aus dem Icon. Jeder Merge, der die Desktop-App ändert, veröffentlicht ihre Version als Release auf GitHub
 - [x] iPhone: ohne Server nutzbar, Geräte, Wiederherstellungsschlüssel, KI, Speicher und Kategorien in den Einstellungen, Kalender
+- [x] iPhone: hell oder dunkel und „Über Groschen“ in den Einstellungen, Kategorien und Speicher nur zum Ansehen, Diktat als Blatt
+- [ ] Desktop und Server: Nur Admins legen Kategorien an (der Server nimmt neue noch von allen an), und Admins legen fest, was gelöscht werden darf und wann Geräte Speicher freigeben. Bis dahin bietet der Desktop beides noch allen an
 - [x] Desktop: Wiederherstellungsschlüssel, KI, Speicher und Nutzung in den Einstellungen
 - [ ] Desktop: Icons der Kategorien zeigen und auswählen, Kalender
 - [ ] Desktop: eine andere Schriftart aussuchen

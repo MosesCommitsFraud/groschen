@@ -48,7 +48,8 @@ struct CalendarScreen: View {
         .toolbar {
             if !isThisMonth { ToolbarItem(placement: .topBarTrailing) { Button("Heute") { go(to: .now) } } }
         }
-        .sensoryFeedback(.selection, trigger: day)
+        // another month or another day, once even if both change
+        .sensoryFeedback(.selection, trigger: [String(month.isoDay.prefix(7)), day])
     }
 
     private var isThisMonth: Bool { Self.calendar.isDate(month, equalTo: .now, toGranularity: .month) }

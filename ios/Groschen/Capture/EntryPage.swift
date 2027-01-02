@@ -48,7 +48,7 @@ struct EntryPage: View {
     /// In its tab with nothing above it. What opens above it follows the phone, light or dark.
     private var isAlone: Bool {
         job == .new && navigator.page == .entry && navigator.path.isEmpty && !asksPurpose
-            && !capture.scans && !capture.picks && capture.entry == nil
+            && !capture.scans && !capture.picks && capture.entry == nil && !capture.dictation.isActive
     }
 
     var body: some View {
@@ -112,24 +112,20 @@ struct EntryPage: View {
                 PagesPane(pages: pictures).frame(maxHeight: .infinity)
                 figure(48).padding(.vertical, 4)
             }
-            if job == .new, capture.dictation.isActive {
-                DictationBar(dictation: capture.dictation).padding(.horizontal, -Metrics.edge)
-            } else {
-                Keypad(entry: $entry, refusals: $refusals, isLow: !pictures.isEmpty)
-                HStack(spacing: 10) {
-                    if job == .new {
-                        // there is no room for the word beside the other
-                        let isLarge = size.isAccessibilitySize
-                        Button { capture.start(.photo) } label: {
-                            if isLarge { Glyph.camera.image.accessibilityLabel("Scannen") } else { Label("Scannen", glyph: .camera) }
-                        }
-                        .buttonStyle(.big(.besideOnAction))
+            Keypad(entry: $entry, refusals: $refusals, isLow: !pictures.isEmpty)
+            HStack(spacing: 10) {
+                if job == .new {
+                    // there is no room for the word beside the other
+                    let isLarge = size.isAccessibilitySize
+                    Button { capture.start(.photo) } label: {
+                        if isLarge { Glyph.camera.image.accessibilityLabel("Scannen") } else { Label("Scannen", glyph: .camera) }
                     }
-                    if case .amount = job {
-                        Button("Fertig") { if keepAmount() { dismiss() } }.buttonStyle(.big(.onAction))
-                    } else {
-                        Button("Weiter") { if keepAmount() { asksPurpose = true } }.buttonStyle(.big(.onAction))
-                    }
+                    .buttonStyle(.big(.besideOnAction))
+                }
+                if case .amount = job {
+                    Button("Fertig") { if keepAmount() { dismiss() } }.buttonStyle(.big(.onAction))
+                } else {
+                    Button("Weiter") { if keepAmount() { asksPurpose = true } }.buttonStyle(.big(.onAction))
                 }
             }
         }
