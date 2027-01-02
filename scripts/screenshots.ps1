@@ -36,7 +36,7 @@ $views = @(
     @("zusammenstellen", "admin", "dark", "1440x900", "export"),
     @("auszahlen", "admin", "light", "1440x900", "payouts"),
     @("ausgezahlt", "admin", "dark", "1200x800", "paid"),
-    @("abgelehnt", "person", "light", "1440x900", "rejected"),
+    @("abgelehnt", "admin", "light", "1440x900", "rejected"),
     @("personen", "admin", "light", "1200x800", "people"),
     @("person", "admin", "dark", "1200x800", "person"),
     @("einladen", "admin", "light", "1200x800", "invite"),
