@@ -132,8 +132,8 @@ impl Desk {
         let mac = cfg!(target_os = "macos") && !window.is_fullscreen();
         let (folded, admin) = (self.is_slim(), self.state.me.admin);
         let company = self.state.company.clone();
-        // the first letter stands where the icons of the entries do, folded or not
-        let name = div().flex().items_center().h(px(if mac { 36. } else { TITLE_BAR })).pl(px(7.)).child(wordmark(23., folded, cx));
+        // the coins stand in the middle above the icons of the entries, folded or not
+        let name = div().flex().items_center().h(px(if mac { 36. } else { TITLE_BAR })).pl(px(5.)).child(wordmark(23., folded, cx));
         let whose = if self.state.all { "Alle Belege" } else { "Nur meine Belege" };
         let (first, second) = if company.is_empty() { (whose.to_string(), "") } else { (company.clone(), if admin { whose } else { "" }) };
         let words = div().flex_1().min_w_0().child(div().truncate().strong().text_color(t.ink).child(first.clone())).when(!second.is_empty(), |d| d.child(div().truncate().small().font_weight(FontWeight::NORMAL).text_color(t.muted).child(second)));

@@ -87,7 +87,7 @@ Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte ver
 ### Desktop
 
 - Start ist die **Übersicht**: oben die Zahlen, auf die es ankommt, jede führt zu dem, woraus sie besteht: noch offen, auszuzahlen (Admins), du bist dran, zu prüfen. Darunter die Ausgaben im Monat oder Jahr, als Balken mit einer Tabelle nach Kategorie, Reise oder Person in derselben Karte. Daneben, was auf die Person wartet, erst was zu tun ist und dann wofür, und die neuesten Belege; im kleineren Fenster steht das untereinander.
-- Links eine Leiste, die zur Übersicht und zu den Belegen führt: nach dem, was zu tun ist (Du bist dran, Zu prüfen, Auszahlen, Erledigt), nach Reise und, für Admins, nach Person. Die Überschriften „Reisen“ und „Personen“ öffnen deren Seiten. Sie reicht über die ganze Höhe: Oben stehen der Name der App als Schriftzug, dann der Firmenname, unter dem Admins zwischen allen und den eigenen Belegen wählen, und die Suche, unten die Einstellungen. Sie lässt sich mit dem Knopf über der Seite oder Strg+B bis auf die Icons einklappen und gleitet dabei. Im schmalen Fenster wird daraus ein Menü in der Titelleiste.
+- Links eine Leiste, die zur Übersicht und zu den Belegen führt: nach dem, was zu tun ist (Du bist dran, Zu prüfen, Auszahlen, Erledigt), nach Reise und, für Admins, nach Person. Die Überschriften „Reisen“ und „Personen“ öffnen deren Seiten. Sie reicht über die ganze Höhe: Oben stehen die Münzen des Icons ohne den grünen Grund und der Name der App, beide in der Textfarbe (eingeklappt nur die Münzen), dann der Firmenname, unter dem Admins zwischen allen und den eigenen Belegen wählen, und die Suche, unten die Einstellungen. Sie lässt sich mit dem Knopf über der Seite oder Strg+B bis auf die Icons einklappen und gleitet dabei. Im schmalen Fenster wird daraus ein Menü in der Titelleiste.
 - Der Streifen über der Seite nennt die Seite nicht noch einmal: Er klappt die Leiste ein, sagt, was gerade läuft, und hat „Neuer Beleg“.
 - **Einstellungen:** Ihre Bereiche stehen in der Leiste anstelle der Seiten, Esc führt zurück. Allgemein (Farben, Animationen, Start, Prüfen, Zusammenstellen), Zugang (Wiederherstellungsschlüssel, trennen, alles löschen), Geräte, Nutzung, KI, Speicher, für Admins Verwaltung (Personen, Listen, Tagegeld), Tastatur, Über Groschen.
 - **Nutzung** zeigt für 30 Tage oder 12 Monate, wie viele Belege eingetragen wurden, als Foto, PDF oder E-Rechnung, wer die Felder ausgefüllt hat und was sie an Platz brauchen, aufgeschlüsselt nach Person oder Modell.
@@ -141,6 +141,7 @@ Die **Münzreihe**: drei Münzen hintereinander, flach, ohne Verlauf und Schatte
 | `assets/icon.svg` | Windows, Mac, GitHub |
 | `assets/icon-ios.svg` | iPhone, ohne runde Ecken, die schneidet iOS selbst |
 | `assets/icon-klein.svg` | bis 32 Pixel, etwa Taskleiste: nur zwei Münzen, damit die Zwischenräume offen bleiben |
+| `assets/coins.svg` | nur die drei Münzen ohne Grund, einfarbig: neben dem Namen in der Desktop-App |
 
 Grund Minze `#35D98F`, Münzen `#101213`. Die Minze ist auch die Farbe der Apps. Form und Farben nicht ohne Rückfrage ändern.
 
