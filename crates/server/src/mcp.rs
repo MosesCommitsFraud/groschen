@@ -18,7 +18,10 @@ const VERSIONS: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-
 
 /// The page (MCP Apps): a platform shows it in a frame of its own and passes its tool calls on.
 const PAGE: &str = include_str!("admin.html");
-const PAGE_URI: &str = "ui://groschen/admin";
+/// With the version in it: a platform that keeps pages by their address asks for the new one after an update.
+const PAGE_URI: &str = concat!("ui://groschen/admin/", env!("CARGO_PKG_VERSION"));
+/// The address without a version. Still answered, for whoever does not know the version.
+const PAGE_URI_PLAIN: &str = "ui://groschen/admin";
 const PAGE_TYPE: &str = "text/html;profile=mcp-app";
 /// How long the status waits for the AI and the speech model.
 const PATIENCE: Duration = Duration::from_secs(6);
@@ -295,8 +298,8 @@ impl Tools {
                 Err(e) => json!({ "content": [{ "type": "text", "text": format!("{e:#}") }], "isError": true }),
             },
             Some("resources/list") => json!({ "resources": if self.config.admin_tools { vec![json!({ "uri": PAGE_URI, "name": "Groschen", "mimeType": PAGE_TYPE })] } else { vec![] } }),
-            Some("resources/read") if self.config.admin_tools && params.get("uri").and_then(Value::as_str) == Some(PAGE_URI) => {
-                json!({ "contents": [{ "uri": PAGE_URI, "mimeType": PAGE_TYPE, "text": PAGE, "_meta": { "ui": { "prefersBorder": false } } }] })
+            Some("resources/read") if self.config.admin_tools && matches!(params.get("uri").and_then(Value::as_str), Some(PAGE_URI | PAGE_URI_PLAIN)) => {
+                json!({ "contents": [{ "uri": params["uri"], "mimeType": PAGE_TYPE, "text": PAGE, "_meta": { "ui": { "prefersBorder": false } } }] })
             }
             Some("resources/read") => return error(-32002, "Resource not found".into()),
             // an answer to a question this server never asks
