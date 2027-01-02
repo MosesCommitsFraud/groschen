@@ -2,6 +2,7 @@
 
 use crate::compose::{Leave, Purpose};
 use crate::desk::Desk;
+use crate::popup::Choice;
 use crate::theme::{BAR, EDGE, Look as _, TITLE_BAR, Type as _, glide};
 use crate::ui::*;
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -92,6 +93,19 @@ impl Desk {
         }
     }
 
+    /// Admins: for somebody who does not do it themselves.
+    pub fn open_add_for(&mut self, person: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_add(window, cx);
+        self.adding_for = person;
+    }
+
+    /// On to the next step of adding, without forgetting for whom.
+    pub fn go_on_adding(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let whose = self.adding_for.take();
+        self.close_dialog(window, cx);
+        self.adding_for = whose;
+    }
+
     pub fn is_adding(&self) -> bool {
         matches!(self.dialog, Some(Dialog { what: What::Add, .. }))
     }
@@ -105,6 +119,7 @@ impl Desk {
 
     pub fn close_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(d) = self.dialog.take() {
+            self.adding_for = None;
             window.focus(&d.back.unwrap_or(self.focus.clone()), cx);
             cx.notify();
         }
@@ -114,7 +129,7 @@ impl Desk {
         let run = match self.dialog.as_ref().map(|d| &d.what) {
             Some(What::Confirm { run, .. }) => Some(run.clone()),
             Some(What::Add) => {
-                self.close_dialog(window, cx);
+                self.go_on_adding(window, cx);
                 return self.choose_files(window, cx);
             }
             Some(What::Invite { name, .. }) => {
@@ -145,7 +160,16 @@ impl Desk {
                 .flex()
                 .flex_col()
                 .w(px(480f32.min(wide - 32.)))
-                .child(div().flex().h(px(BAR)).items_center().pl(px(EDGE)).pr(px(14.)).border_b_1().border_color(t.line).child(div().flex_1().title().child("Neuer Beleg")).child(icon_button("dialog-close", "x", "Schließen (Esc)", cx).on_click(cx.listener(|this, _, w, cx| this.close_dialog(w, cx)))))
+                .child(div().flex().h(px(BAR)).items_center().pl(px(EDGE)).pr(px(14.)).border_b_1().border_color(t.line).child(div().title().child(if self.state.me.admin && self.state.all { "Neuer Beleg für" } else { "Neuer Beleg" })).child(div().flex_1().min_w_0().flex().pl(px(6.)).when(self.state.me.admin && self.state.all, |d| {
+                    let whose = self.adding_for.clone().unwrap_or(self.state.me.id.clone());
+                    d.child(div().w(px(200.)).child(self.select_field("add-for", "Für", self.state.person_name(&whose).to_string(), true, move |this, w, cx| {
+                        let all = this.state.people.iter().filter(|p| p.access == groschen_model::Access::Active).map(|p| Choice::new(&p.id, &p.name)).collect();
+                        this.choose("add-for", all, &whose, false, |this, v, _, cx| {
+                            this.adding_for = Some(v.into());
+                            cx.notify();
+                        }, w, cx)
+                    }, cx)))
+                })).child(icon_button("dialog-close", "x", "Schließen (Esc)", cx).on_click(cx.listener(|this, _, w, cx| this.close_dialog(w, cx)))))
                 .child(
                     div()
                         .id("drop-here")
@@ -180,12 +204,12 @@ impl Desk {
                         .border_t_1()
                         .border_color(t.line)
                         .child(button("by-hand", Kind::Plain, cx).child("Ohne Beleg eintragen").on_click(cx.listener(|this, _, w, cx| {
-                            this.close_dialog(w, cx);
+                            this.go_on_adding(w, cx);
                             this.add_by_hand(w, cx);
                         })))
                         .when(self.state.dictation, |d| {
                             d.child(button("by-voice", Kind::Plain, cx).child(icon("microphone")).child("Diktieren").tip(if cfg!(target_os = "macos") { "⌘D" } else { "Strg+D" }).on_click(cx.listener(|this, _, w, cx| {
-                                this.close_dialog(w, cx);
+                                this.go_on_adding(w, cx);
                                 this.compose(Purpose::New, true, w, cx);
                             })))
                         })

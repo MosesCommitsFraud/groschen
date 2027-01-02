@@ -100,6 +100,9 @@ Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte ver
 
 - Derselbe Aufbau mit allen Personen, kein eigenes Programm.
 - Beleg ansehen, prüfen, rückfragen, ablehnen, Original herunterladen.
+- **„Fragen“:** ein Gespräch mit der KI der Firma über die Belege, die man sehen darf. Sie hat keine Werkzeuge und ändert nichts. Alle Summen rechnet der Server vorher aus; ein Betrag in der Antwort, der in keinem Beleg und keiner Summe steht, wird gemeldet. Belege in der Antwort öffnen sich mit einem Klick. Gespräche bleiben nur auf dem Computer. Belege von Personen, die die KI nicht nutzen, fehlen, und die Antwort sagt, wie viele.
+- **„Monatsabschluss“ (Admins):** was in einem Monat noch fehlt, jeweils mit dem Weg dorthin, die Summen je Person und ein Knopf, der PDF und Excel in einen Ordner schreibt. Ersetzt wird dort nichts.
+- Admins wählen bei „Neuer Beleg“, wessen Beleg es ist.
 - **„Auszahlen“:** links alle, die etwas bekommen, mit ihrer Summe, darunter die bisherigen Auszahlungen. Rechts, was darin steckt, jeder Posten lässt sich weglassen, und ein Knopf: „Ausgezahlt“. Ein Hinweis bietet an, es rückgängig zu machen. Was noch ungeprüft ist, steht darunter.
 - **Seite einer Person:** was offen ist, was dieses Jahr ausgezahlt wurde und was auf die Prüfung wartet, die letzten Auszahlungen, Geräte und Zugang.
 - Zusammenstellung auf einen Blick: wer, was, wofür, wie viel. Als PDF mit Summen und Belegen, als ZIP der Originale und als Excel.
@@ -236,7 +239,10 @@ Der Reihe nach. Jeder endet lauffähig, mit Tests, neuer Version und aktualisier
 ### 9. Monatsabschluss
 
 - [x] Prüfen am Stück: großer Beleg, Eingabetaste für „Geprüft“, dann der nächste, Auffälliges zuerst
-- [ ] Einen Monat abschließen: was noch fehlt, dann PDF und Excel mit einem Klick
+- [x] Einen Monat abschließen: was noch fehlt, dann PDF und Excel mit einem Klick
+- [x] Der KI Fragen zu den Belegen stellen, in der Desktop-App
+- [x] Admins tragen Belege für andere ein
+- [ ] Der KI auf dem iPhone Fragen stellen
 
 *Fertig, wenn ein Admin einen Monat allein mit der Tastatur schafft.*
 

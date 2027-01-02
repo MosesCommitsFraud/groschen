@@ -228,6 +228,9 @@ impl Desk {
         };
 
         rows.push(page(Page::Home, None, &mut y, &mut chosen, cx));
+        if self.state.ai {
+            rows.push(page(Page::Ask, None, &mut y, &mut chosen, cx));
+        }
         group(&mut rows, &mut y);
         let mut counts = self.place_counts();
         for (i, place) in Place::STATES.into_iter().enumerate() {
@@ -245,6 +248,9 @@ impl Desk {
             let (name, sign) = (if pays { Page::Payouts.name().into() } else { self.place_name(&place) }, glyph(place.icon(), color));
             rows.push(line(format!("place-{i}").into(), on, cx).child(sign).child(label(name)).when(counts[i] > 0 || i == 0, |d| d.child(number(counts[i], if hot { t.warn } else { t.muted }))).on_click(cx.listener(move |this, _, w, cx| if pays { this.go(Page::Payouts, w, cx) } else { this.go_place(place.clone(), w, cx) })).into_any_element());
             y += ENTRY;
+        }
+        if admin && self.state.all {
+            rows.push(page(Page::MonthEnd, None, &mut y, &mut chosen, cx));
         }
         group(&mut rows, &mut y);
         rows.push(page(Page::Trips, None, &mut y, &mut chosen, cx));

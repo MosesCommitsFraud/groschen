@@ -100,6 +100,9 @@ The server checks on **every** request who a receipt belongs to. Only the admin 
 
 - The same layout with all people, not a separate program.
 - View a receipt, check it, ask a question, reject it, download the original.
+- **“Fragen” (ask):** a conversation with the company's AI about the receipts somebody may see. It has no tools and changes nothing. The server works out all sums beforehand; an amount in the answer that is in no receipt and no sum is pointed out. Receipts in the answer open with a click. Conversations are only kept on the computer. Receipts of people who do not use the AI are left out, and the answer says how many.
+- **“Monatsabschluss” (month end, admins):** what is still missing in a month, each with the way there, the sums per person, and one button that writes PDF and Excel into a folder. Nothing is replaced there.
+- Admins choose in “Neuer Beleg” whose receipt it is.
 - **“Auszahlen” (pay out):** on the left everybody who gets something, with the sum, below them the payouts so far. On the right what is in it, each item can be left out, and one button: “Ausgezahlt”. A note offers to undo it. What is still unchecked is named below.
 - **A person's page:** what is open, what was paid this year and what waits to be checked, the last payouts, devices and access.
 - Compilation at a glance: who, what, what for, how much. As a PDF with sums and receipts, as a ZIP of the originals and as Excel.
@@ -236,7 +239,10 @@ In order. Each one ends runnable, with tests, a new version and an updated plan.
 ### 9. Month end
 
 - [x] Checking in one go: large receipt, Enter for “Geprüft”, then the next one, conspicuous ones first
-- [ ] Closing a month: what is still missing, then PDF and Excel with one click
+- [x] Closing a month: what is still missing, then PDF and Excel with one click
+- [x] Asking the AI about the receipts, in the desktop app
+- [x] Admins enter receipts for somebody else
+- [ ] Asking the AI on the iPhone
 
 *Done when an admin gets through a month with the keyboard alone.*
 

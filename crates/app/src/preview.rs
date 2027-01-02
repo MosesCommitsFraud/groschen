@@ -80,6 +80,17 @@ impl Preview {
             "compose" => d.compose(crate::compose::Purpose::New, true, window, cx),
             "trip" => d.go(crate::desk::Page::Trips, window, cx),
             "people" => d.go(crate::desk::Page::People, window, cx),
+            "ask" => d.go(crate::desk::Page::Ask, window, cx),
+            "told" => {
+                d.go(crate::desk::Page::Ask, window, cx);
+                d.ask.text.update(cx, |t, cx| t.set_value("Was ist noch nicht geprüft?", window, cx));
+                d.send_question(window, cx);
+            }
+            "month-end" => d.go(crate::desk::Page::MonthEnd, window, cx),
+            "add-for" => {
+                let ben = d.state.people.iter().find(|p| p.id != d.state.me.id).map(|p| p.id.clone());
+                d.open_add_for(ben, window, cx);
+            }
             "payouts" => d.go(crate::desk::Page::Payouts, window, cx),
             "paid" => {
                 if let Some(p) = d.paid().first().map(|p| p.id.clone()) {

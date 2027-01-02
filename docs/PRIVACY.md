@@ -28,7 +28,7 @@ The server stores people, devices, receipts with their originals, and trips. For
 
 **Who sees receipts:** you and the admins of your company. Other employees do not see your receipts.
 
-**AI:** If your company has set up an AI, the server passes the receipt on to it: image and text, together with your name, your trips from that time and details from earlier receipts, so that it can classify the new one. That can be a computer of the company's own or an outside service. Your company knows which one it is. The apps themselves never talk to an AI.
+**AI:** If your company has set up an AI, the server passes the receipt on to it: image and text, together with your name, your trips from that time and details from earlier receipts, so that it can classify the new one. That can be a computer of the company's own or an outside service. Your company knows which one it is. If you ask something under “Fragen”, the server passes on your question, the conversation so far and the details of the receipts and trips you may see, without their pictures. Admins may ask about everybody's receipts; those of people who have switched the AI off are left out. Conversations are only kept on your computer. The apps themselves never talk to an AI.
 
 **Dictation:** The recording goes to the server and from there to the speech model your company has set up. The server does not store it. Only the text stays with the receipt.
 

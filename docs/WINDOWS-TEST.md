@@ -55,6 +55,15 @@ The app is in German. Its labels are quoted here as they appear on screen.
 - [ ] “Auszahlen”: pay one person, then “Rückgängig”. Pay again: the person's iPhone notifies them once the app has been in the background for a while.
 - [ ] Reject a receipt with a reason: the iPhone notifies and shows the reason.
 
+- [ ] “Neuer Beleg” for somebody else, once with a file and once dictated: both belong to that person.
+
+## Month end (admin)
+- [ ] “Monatsabschluss”, “PDF und Excel speichern”: choose a folder, both files are in it and open. Once more: the first ones are still there.
+
+## Asking
+- [ ] “Fragen” with the company's real AI: a question about a sum, one about a single receipt, one after that which refers to it. The amounts are right and the receipts open.
+- [ ] Cancel while it is answering, then ask again.
+
 ## All receipts (admin)
 - [ ] “Alle” asks for Windows Hello. Cancelling leaves “Meine” in place.
 - [ ] Without Windows Hello set up, it carries on without asking.
