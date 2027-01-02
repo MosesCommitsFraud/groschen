@@ -39,7 +39,6 @@ private struct Alone: View {
 }
 
 private struct Connected: View {
-    @Environment(Session.self) private var session
     @Environment(Store.self) private var store
     @State private var devices: [DeviceInfo]?
     @State private var account: AccountInfo?
@@ -48,8 +47,6 @@ private struct Connected: View {
     @State private var connects = false
     @State private var removing: DeviceInfo?
     @State private var leaves = false
-    @State private var deletes = false
-    @State private var isDeleting = false
 
     var body: some View {
         let home = store.home, isWaiting = home.standing == .waiting
@@ -74,15 +71,8 @@ private struct Connected: View {
                 Panel { ActionRow(title: "Gerät hinzufügen", glyph: .plus) { connects = true } }.padding(.top, 8)
                 if let account { KeyRows(account: account) { await load() } }
             }
-            Panel {
-                ActionRow(title: "Dieses iPhone trennen", glyph: .leave, isDangerous: true) { leaves = true }
-                if !isWaiting {
-                    ActionRow(title: "Alles auf dem Server löschen", glyph: .trash, isDangerous: true) { deletes = true }
-                        .disabled(isDeleting)
-                        .opacity(isDeleting ? 0.5 : 1)
-                }
-            }
-            .padding(.top, 28)
+            Panel { ActionRow(title: "Dieses iPhone trennen", glyph: .leave, isDangerous: true) { leaves = true } }
+                .padding(.top, 28)
         }
         .task(id: "\(connects) \(home.online) \(isWaiting)") { await load() }
         .refreshable {
@@ -96,12 +86,6 @@ private struct Connected: View {
             Button("Abbrechen", role: .cancel) {}
         } message: { _ in
             Text("Es bekommt nichts mehr vom Server. Was es noch nicht gesendet hat, fehlt dir.")
-        }
-        .alert("Alles auf dem Server löschen?", isPresented: $deletes) {
-            Button("Löschen", role: .destructive, action: deleteAll)
-            Button("Abbrechen", role: .cancel) {}
-        } message: {
-            Text("Deine Belege und Reisen verschwinden, und alle deine Geräte werden getrennt. Was schon geprüft ist, muss die Firma aufbewahren und bleibt dort. Das lässt sich nicht rückgängig machen.")
         }
         .onAppear {
             #if DEBUG
@@ -131,15 +115,6 @@ private struct Connected: View {
         Task {
             do { try await store.core.removeDevice(id: device.id) } catch { store.failure = message(of: error) }
             await load()
-        }
-    }
-
-    private func deleteAll() {
-        guard !store.home.demo else { return session.endPreview() }
-        isDeleting = true
-        Task {
-            await store.deleteAll()
-            isDeleting = false
         }
     }
 }

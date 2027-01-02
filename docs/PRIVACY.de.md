@@ -79,8 +79,7 @@ Du kannst jeden Zugriff ablehnen. Der Rest der App funktioniert weiter.
 - **Einen Beleg:** im Beleg unter „Mehr“, dann „Löschen“. Das geht, solange er nicht geprüft ist.
 - **Alles auf dem iPhone:** Einstellungen, „Geräte“, „Dieses iPhone trennen“. Die Belege auf dem iPhone und der Schlüssel werden gelöscht, das Gerät wird am Server abgemeldet. Auf dem Server bleiben die Belege.
 - **Alles auf dem Computer:** Einstellungen, „Gerät trennen“. Beim Deinstallieren unter Windows fragt Groschen, ob auch die Belege auf dem Computer gelöscht werden sollen.
-- **Deine Belege auf dem Server:** Einstellungen auf dem iPhone, „Geräte“, „Alles auf dem Server löschen“. Noch nicht geprüfte Belege und Reisen verschwinden nach 30 Tagen endgültig, und alle deine Geräte werden abgemeldet. Geprüfte Belege bleiben, solange deine Firma sie aufbewahren muss.
-- **Alles andere auf dem Server:** Wende dich an deine Firma. Der Anbieter der Apps hat keinen Zugang zu ihrem Server.
+- **Alles andere auf dem Server:** Wende dich an deine Firma, auch wenn alle deine Belege weg sollen. Geprüfte Belege bleiben, solange deine Firma sie aufbewahren muss. Der Anbieter der Apps hat keinen Zugang zu ihrem Server.
 
 ## Absturzberichte und App Store
 

@@ -1,7 +1,7 @@
 import GroschenCore
 import SwiftUI
 
-/// How much there is, at the server and on this iPhone.
+/// How much there is, at the server and on this iPhone. Only to look at: what may go is for an admin to decide.
 struct StorageScreen: View {
     @Environment(Store.self) private var store
     @State private var account: AccountInfo?
@@ -41,15 +41,6 @@ struct StorageScreen: View {
                 SectionHead(text: "Auf diesem iPhone")
                 ValueRow(label: "Belege", text: "\(room.all.receipts)", action: nil)
                 StoredRows(stored: room.all)
-                if room.free.bytes > 0 {
-                    Panel {
-                        ActionRow(title: "\(room.free.size) freigeben", glyph: .storage) {
-                            store.attempt { try store.core.freeRoom() }
-                        }
-                    }
-                    .padding(.top, 8)
-                    Note(text: "Entfernt Bilder, die auch auf dem Server liegen. Beim Öffnen werden sie wieder geladen.")
-                }
             }
         }
         .task(id: store.revision) {

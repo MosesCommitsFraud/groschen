@@ -6,7 +6,7 @@ enum Route: Hashable {
     case trip(String)
     /// What was spent on a category in the month of this day.
     case spent(month: String, category: String)
-    case devices, ai, storage, categories, licences
+    case devices, ai, storage, categories, about, licences
 }
 
 /// Which of the five pages is open, and what lies on top of each.
@@ -93,6 +93,7 @@ struct RootView: View {
                         case .ai: AIScreen()
                         case .storage: StorageScreen()
                         case .categories: CategoriesScreen()
+                        case .about: AboutScreen()
                         case .licences: LicencesScreen()
                         }
                     }
@@ -120,6 +121,7 @@ struct RootView: View {
         case "ai": navigator.open(.ai)
         case "storage": navigator.open(.storage)
         case "categories": navigator.open(.categories)
+        case "about": navigator.open(.about)
         case "licences": navigator.open(.licences)
         default: break
         }

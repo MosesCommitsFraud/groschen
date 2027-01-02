@@ -152,6 +152,8 @@ struct SectionHead: View {
 struct StepSheet<Content: View>: View {
     @Environment(\.dismiss) private var dismiss
     let title: String
+    /// What the way out is called.
+    var leave = "Abbrechen"
     let heights: Set<PresentationDetent>
     @ViewBuilder let content: Content
 
@@ -161,7 +163,7 @@ struct StepSheet<Content: View>: View {
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", glyph: .close, role: .close) { dismiss() } }
+                    ToolbarItem(placement: .cancellationAction) { Button(leave, glyph: .close, role: .close) { dismiss() } }
                 }
         }
         .calmSheet(heights)

@@ -11,7 +11,6 @@ nonisolated enum Glyph: String, CaseIterable, Sendable {
     case choose = "caret-up-down"
     case check
     case done = "check-circle"
-    case send = "arrow-up"
     case erase = "backspace"
     case search = "magnifying-glass"
     case forward = "caret-right"
@@ -30,7 +29,6 @@ nonisolated enum Glyph: String, CaseIterable, Sendable {
     case history = "clock-counter-clockwise"
     case crop
     case pictures = "images"
-    case stop
     case light = "flashlight"
 
     // things
@@ -60,6 +58,10 @@ nonisolated enum Glyph: String, CaseIterable, Sendable {
     case categories = "shapes"
     case lock = "shield-check"
     case preview = "eye"
+    case look = "circle-half"
+    case about = "info"
+    case privacy = "hand-palm"
+    case outside = "arrow-square-out"
 
     // what is the matter
     case warning
@@ -131,27 +133,6 @@ nonisolated enum Glyph: String, CaseIterable, Sendable {
 
     /// What stands for a category: the name of its icon, as the core has it. One that only a newer version knows gets the tag.
     static func category(_ icon: String) -> Glyph { Glyph(rawValue: icon) ?? .tag }
-
-    /// What a category of one's own can have, in the order in which they are offered, and what VoiceOver calls it. All of
-    /// them are in ios/Icons/fill.
-    static let forCategories: [(glyph: Glyph, name: String)] = [
-        (.ride, "Zug"), (.plane, "Flugzeug"), (.car, "Auto"), (.taxi, "Taxi"),
-        (.bus, "Bus"), (.bicycle, "Fahrrad"), (.boat, "Schiff"), (.truck, "Lastwagen"),
-        (.bed, "Bett"), (.suitcase, "Koffer"), (.ticket, "Eintrittskarte"), (.globe, "Weltkugel"),
-        (.fuel, "Zapfsäule"), (.parking, "Parkplatz"), (.house, "Haus"), (.buildings, "Gebäude"),
-        (.meal, "Besteck"), (.food, "Tasse"), (.wine, "Weinglas"), (.cake, "Torte"),
-        (.basket, "Einkaufswagen"), (.bag, "Einkaufstasche"), (.merchant, "Laden"), (.gift, "Geschenk"),
-        (.office, "Paket"), (.tech, "Laptop"), (.monitor, "Bildschirm"), (.printer, "Drucker"),
-        (.headset, "Headset"), (.camera, "Kamera"), (.phone, "Telefon"), (.post, "Brief"),
-        (.book, "Buch"), (.newspaper, "Zeitung"), (.learning, "Doktorhut"), (.idea, "Glühbirne"),
-        (.megaphone, "Megafon"), (.guests, "Personen"), (.project, "Aktentasche"), (.badge, "Ausweis"),
-        (.wrench, "Schraubenschlüssel"), (.hammer, "Hammer"), (.brush, "Pinsel"), (.plugs, "Stecker"),
-        (.key, "Schlüssel"), (.shirt, "T-Shirt"), (.washing, "Waschmaschine"), (.leaf, "Blatt"),
-        (.health, "Verbandskasten"), (.heart, "Herz"), (.baby, "Baby"), (.dog, "Hund"),
-        (.flower, "Blume"), (.music, "Noten"), (.trophy, "Pokal"), (.star, "Stern"),
-        (.cash, "Geldschein"), (.bank, "Bank"), (.percent, "Prozent"), (.tip, "Hand mit Münzen"),
-        (.scales, "Waage"), (.receipt, "Beleg"), (.tag, "Etikett"),
-    ]
 }
 
 /// A page with nothing to show, and why.
