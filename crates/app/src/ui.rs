@@ -371,12 +371,12 @@ pub fn enter<E: IntoElement + Styled + 'static>(e: E, id: impl Into<ElementId>, 
 /// the text. `short`: only the coins, where there is no room for more.
 pub fn wordmark(size: f32, short: bool, cx: &App) -> Div {
     let ink = cx.look().ink;
-    let high = (size * 0.87).round();
+    let high = (size * 0.61).round();
     div()
         .flex()
         .flex_shrink_0()
         .items_center()
-        .gap(px(high * 0.4))
+        .gap(px(high * 0.5))
         .child(svg().path("app/coins.svg").flex_shrink_0().w(px(high * 66. / 42.)).h(px(high)).text_color(ink))
         // the typeface stands low in its line: lifted until its capital is level with the middle of the coins
         .when(!short, |d| d.child(div().relative().top(px(size * -0.065)).font_family(BRAND).font_weight(FontWeight::SEMIBOLD).text_size(px(size)).line_height(px(size * 1.3)).whitespace_nowrap().text_color(ink).child("Groschen")))
