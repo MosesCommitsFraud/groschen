@@ -264,6 +264,7 @@ In order. Each one ends runnable, with tests, a new version and an updated plan.
 - One branch with a worktree per topic, pull request to `main`, merge it yourself as soon as the CI is green. Then delete branch and worktree. Push regularly.
 - Commits with the noreply address, without Claude as a co-author and without “Generated with”.
 - Raise the version with every new state. On the iPhone the build number goes up by exactly one each time.
+- A new server image takes three steps in this order: merge with the new version in `Cargo.toml`, set the tag `server-v<version>`, and only when its CI is green raise `plugin.json`, `mcp.json` and `compose.example.yml` to it in a pull request of its own. That one leaves `Cargo.toml` and the iPhone alone. Platforms read the plugin from `main` and must never find a version without an image; the CI checks that.
 
 ### Language
 

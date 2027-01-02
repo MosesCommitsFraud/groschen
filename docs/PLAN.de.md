@@ -264,6 +264,7 @@ Der Reihe nach. Jeder endet lauffähig, mit Tests, neuer Version und aktualisier
 - Ein Branch mit Worktree pro Thema, Pull Request nach `main`, selbst mergen, sobald die CI grün ist. Danach Branch und Worktree löschen. Regelmäßig pushen.
 - Commits mit der noreply-Adresse, ohne Claude als Co-Autor und ohne „Generated with“.
 - Mit jedem neuen Stand die Version erhöhen. Auf dem iPhone steigt die Build-Nummer jedes Mal um genau eins.
+- Ein neues Server-Image braucht drei Schritte in dieser Reihenfolge: mit der neuen Version in `Cargo.toml` mergen, den Tag `server-v<Version>` setzen, und erst wenn dessen CI grün ist, `plugin.json`, `mcp.json` und `compose.example.yml` in einem eigenen Pull Request darauf erhöhen. Dieser lässt `Cargo.toml` und das iPhone in Ruhe. Plattformen lesen das Plugin aus `main` und dürfen dort nie eine Version ohne Image finden; die CI prüft das.
 
 ### Sprache
 
