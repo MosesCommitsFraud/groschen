@@ -87,7 +87,11 @@ The server checks on **every** request who a receipt belongs to. Only the admin 
 ### Desktop
 
 - It starts on the **overview**: on top what is still open as one large amount, below it what waits for the person, first what there is to do and then for what. Then what was spent in the month or year, as bars with a table by category, trip or person in the same card.
-- On the left a bar that leads to the overview and to the receipts: by what has to be done (“Du bist dran”, your turn; “Zu prüfen”, to check; “Auszahlen”, pay out; “Erledigt”, done), by trip and, for admins, by person. The headings “Reisen” (trips) and “Personen” (people) open their pages, mine/all is in the menu under the company name, the settings at the bottom. It folds down to its icons. In a narrow window it turns into a menu in the title bar.
+- On the left a bar that leads to the overview and to the receipts: by what has to be done (“Du bist dran”, your turn; “Zu prüfen”, to check; “Auszahlen”, pay out; “Erledigt”, done), by trip and, for admins, by person. The headings “Reisen” (trips) and “Personen” (people) open their pages. It takes the whole height: at the top the company name, under which admins choose between everybody's receipts and their own, and the search, at the bottom the settings. It folds down to its icons. Choosing and folding happen at once, nothing in it moves. In a narrow window it turns into a menu in the title bar.
+- The strip above the page does not name the page again: it folds the bar, says what is going on and has “Neuer Beleg” (new receipt).
+- **Settings:** their parts stand in the bar in place of the pages, Esc leads back. General (colors, animations, start, checking, compiling), access (recovery key, disconnecting, deleting everything), devices, usage, AI, storage, for admins the company (people, lists, per diem), keyboard, about.
+- **Usage** (“Nutzung”) shows for 30 days or 12 months how many receipts were entered, as a photo, PDF or e-invoice, who filled in the fields and what space they take, broken down by person or model.
+- **While something loads,** a piece of a thin ring runs around. What is faster shows none.
 - Ctrl+K opens a **command menu** that finds receipts, trips, people, pages and commands.
 - **Checking one after the other** (“Prüfen”, admins): the receipt, what was read, and one key each for checked, ask, reject and skip. What looks odd comes first.
 - The receipts are a table that sorts by its column heads. A receipt opens as a sheet from the right with image and fields side by side, the list stays behind it. Usable with the keyboard.
@@ -113,9 +117,9 @@ The server checks on **every** request who a receipt belongs to. Only the admin 
 - Values that can be changed look tappable. Buttons line up.
 - **Typeface:** Familjen Grotesk (OFL), on the desktop also Geist Mono (OFL) for column heads, counts and keys, in `crates/app/assets/fonts/`.
 - **Color:** mint `#35D98F` is the color of the app. On the desktop it only stands for the one important action, the selection and what is done, amber for whatever waits for somebody, everything else is neutral. On the iPhone “Du bist dran” (your turn) is mint as well.
-- Desktop: a calm working window. Everything lies on one ground, divided by hairlines; cards and tables have a fine border. Table rows with hairlines and the sign of the category in front, the status as on the iPhone: its coins and the word beside them. Column heads are small, in capitals and monospaced. Fields are rows in cards (name on the left, value on the right), an empty value reads “Leer”, what is missing or doubtful has an amber row. The main action is on the right.
+- Desktop: a calm working window. Every page lies on one ground, divided by hairlines, the bar on the left is set off a little; cards and tables have a fine border. Table rows with hairlines and the sign of the category in front, the status as on the iPhone: its coins and the word beside them. Column heads are small, in capitals and monospaced. Fields are rows in cards (name on the left, value on the right), an empty value reads “Leer”, what is missing or doubtful has an amber row. The main action is on the right.
 - **Charts:** plain bars in one color with square corners, a hairline below them, only the first and the last date. No grid, no legend, no decoration. The bar under the pointer keeps its color, the others step back, a small box names the day, the receipts and the amounts. Below the chart the same figures as a table.
-- Motion only where it explains something: the sheet slides in, the selection in the bar moves along, the coins turn over when a receipt has been checked, digits roll on when an amount changes. Whoever has set the system to less motion sees none.
+- Motion only where it explains something: the sheet slides in, the coins turn over when a receipt has been checked, digits roll on when an amount changes. Whoever has set the system to less motion, or turned the animations off in the settings, sees none.
 - iPhone: neutral ground and **one** strong color: mint `#35d98f`, for entering, the main button and everything that waits for the person. Only dark (`#101213`) stands on it, never white. As text on white it is `#007e3b`. The typeface is Familjen Grotesk (OFL), its files for all apps lie in `crates/app/assets/fonts/`. Colors and typeface are set only in `ios/Shared/Theme.swift`.
 - iPhone: a **coin** with the category stands before every receipt. Pale with a receipt on it: being read. Light: open. Mint: your turn. Dark with a second one behind it: checked. Three: refunded. With a cross: rejected. The word stands beside it, except for “Offen”. One thing per screen.
 - iPhone: glass only for controls, headings without a bubble, filters without symbols, no logo above the list.
@@ -220,8 +224,10 @@ In order. Each one ends runnable, with tests, a new version and an updated plan.
 - [x] The installer opens a setup window of its own, drawn by the app: falling coins are the progress, at the end they form the row of the icon. Every merge that changes the desktop app publishes its version as a release on GitHub
 - [x] iPhone: usable without a server, devices, recovery key, AI, storage and categories in the settings, calendar
 - [x] iPhone: light or dark and “Über Groschen” in the settings, categories and storage only to look at, dictation as a sheet
-- [ ] Desktop and server: only admins add categories (the server still accepts new ones from everybody), and admins set what may be deleted and when iPhones free storage
-- [ ] Desktop: show the icons of the categories and pick them, calendar, recovery key, AI and storage in the settings as on the iPhone
+- [ ] Desktop and server: only admins add categories (the server still accepts new ones from everybody), and admins set what may be deleted and when devices free storage. Until then the desktop still offers both to everybody
+- [x] Desktop: recovery key, AI, storage and usage in the settings
+- [ ] Desktop: show the icons of the categories and pick them, calendar
+- [ ] Desktop: pick another typeface
 - [x] App Store Connect: app created, store page in German and English, texts in [`APPSTORE.md`](APPSTORE.md). Nothing uploaded or submitted
 
 *Done when installation and update run through on a fresh Windows.*

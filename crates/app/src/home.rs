@@ -62,11 +62,6 @@ fn slots<'a>(receipts: &[&'a Receipt], span: Span, today: NaiveDate) -> Vec<Slot
     }
 }
 
-fn panel(cx: &App) -> Div {
-    let t = cx.look();
-    div().flex().flex_col().w_full().min_w_0().rounded(px(PANEL)).border_1().border_color(t.line).bg(t.card)
-}
-
 fn receipts(n: usize) -> String {
     if n == 1 { "1 Beleg".into() } else { format!("{n} Belege") }
 }

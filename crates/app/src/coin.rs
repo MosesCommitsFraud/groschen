@@ -1,5 +1,5 @@
-//! Coins, flat and seen from the front: where a receipt stands, and that something is going on. They turn over when
-//! something changes. And figures whose digits roll on when they change.
+//! Coins, flat and seen from the front: where a receipt stands. They turn over when something changes. Also the ring for
+//! what takes a while, and figures whose digits roll on when they change.
 
 use crate::setup::{coins::{Disc, Tone}, paint};
 use crate::theme::{Look as _, Tokens, Type as _, alpha};
@@ -123,12 +123,38 @@ fn frame(face: Face, r: f32, turn: f32, t: &Tokens) -> Div {
     )
 }
 
-/// Something is going on: a coin that keeps turning.
+/// Something is going on: a thin ring, of which a piece runs around. What takes less than a moment shows none.
 pub fn spinner(size: f32, color: Hsla) -> impl IntoElement {
-    let r = size * 0.38;
-    div().size(px(size)).flex_shrink_0().with_animation("wait", Animation::new(Duration::from_millis(1500)).repeat(), move |d, x| {
-        d.child(canvas(|_, _, _| {}, move |b, _, window, _| paint(&disc(size / 2., size / 2., r, x), color, b.origin, window)).size_full())
-    })
+    let wide = (size * 0.1).clamp(1.5, 2.5);
+    let r = size * 0.42 - wide / 2.;
+    let ring = div().size_full().with_animation("wait", Animation::new(Duration::from_millis(900)).repeat(), move |d, x| {
+        d.child(
+            canvas(
+                |_, _, _| {},
+                move |b, _, window, _| {
+                    arc(b.center(), r, 0., 1., wide, alpha(color, 0.2), window);
+                    arc(b.center(), r, x, x + 0.28, wide, color, window);
+                },
+            )
+            .size_full(),
+        )
+    });
+    div().size(px(size)).flex_shrink_0().child(ring).with_animation("wait-in", Animation::new(Duration::from_millis(450)), |d, x| d.opacity(((x - 0.6) / 0.4).clamp(0., 1.)))
+}
+
+/// A piece of a circle; `from` and `to` in turns, clockwise from the top.
+pub fn arc(middle: Point<Pixels>, r: f32, from: f32, to: f32, wide: f32, color: Hsla, window: &mut Window) {
+    let at = |turn: f32| middle + point(px(r * (turn * TAU).sin()), px(-r * (turn * TAU).cos()));
+    let mut p = PathBuilder::stroke(px(wide));
+    p.move_to(at(from));
+    // in short pieces, because one arc cannot close a circle
+    let n = ((to - from) * 24.).ceil().max(1.) as usize;
+    for i in 1..=n {
+        p.arc_to(point(px(r), px(r)), px(0.), false, true, at(from + (to - from) * i as f32 / n as f32));
+    }
+    if let Ok(p) = p.build() {
+        window.paint_path(p, color);
+    }
 }
 
 /// A figure whose digits roll on when it changes. `line`: the height of its type.

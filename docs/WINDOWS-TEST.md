@@ -24,10 +24,12 @@ The app is in German. Its labels are quoted here as they appear on screen.
 - [ ] A link `groschen:GR1-…` opens the app with the code.
 
 ## Window
-- [ ] The window can be dragged by the strip at the very top: left of the company name and between search and window buttons. Nothing further down drags it. A double click there maximizes. Search, company menu and window buttons react to the first click.
+- [ ] The window can be dragged by the strip at the very top: between the button that folds the bar and “Neuer Beleg”. Nothing further down drags it. A double click there maximizes. Company menu, “Neuer Beleg” and window buttons react to the first click.
 - [ ] The typefaces (Familjen Grotesk, and Geist Mono in column heads and counts) are sharp at 100, 125 and 150 percent, umlauts, ß and € are right.
 - [ ] Ctrl+K opens the command menu from every page, also while typing in a field. Arrow keys, Enter and Esc work in it.
-- [ ] Fold the bar on the left: only the icons stay, the pointer over it brings the names back. After restarting the app it is still folded.
+- [ ] Fold the bar on the left: only the icons stay, a tip shows the name of each. The coins beside the company name are sharp at 100, 125 and 150 percent. After restarting the app it is still folded.
+- [ ] Settings: make a recovery key under “Zugang” and use it on another device. Turn the AI off and on. Under “Speicher”, free space and open a receipt afterwards: its picture comes back. Turn “Animationen” off: the receipt appears at once.
+- [ ] Settings, “Zusammenstellen”: choose a folder. The next compilation suggests it.
 - [ ] On the overview, move the pointer along the bars: the box with the amounts follows without flickering. Changing between “Monat” and “Jahr” does not stutter.
 - [ ] A receipt slides in from the right and out again with Esc, the cross or a click beside it, without stuttering. With animation effects turned off in Windows it appears at once.
 - [ ] Hovering over “Maximize” shows the snap layouts (Windows 11), Win+arrow keys and dragging to the edge work.
