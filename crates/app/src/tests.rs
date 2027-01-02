@@ -381,6 +381,19 @@ async fn a_rate_stays_open_until_the_server_has_it(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+async fn the_bar_folds_with_a_key_and_comes_to_rest(cx: &mut TestAppContext) {
+    let a = open(cx, true).await;
+    let key = if cfg!(target_os = "macos") { "cmd-b" } else { "ctrl-b" };
+    for folded in [true, false] {
+        a.keys(cx, &[key]);
+        assert_eq!(a.read(cx, |d| (d.prefs.folded, d.folding)), (folded, true));
+        cx.background_executor.advance_clock(desk::FOLD * 2);
+        a.keys(cx, &[]);
+        assert_eq!(a.read(cx, |d| (d.prefs.folded, d.folding)), (folded, false));
+    }
+}
+
+#[gpui_kit::test]
 async fn the_settings_lead_back_to_where_one_was(cx: &mut TestAppContext) {
     use crate::settings::Part;
     let a = open(cx, true).await;
