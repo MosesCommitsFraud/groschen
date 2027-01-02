@@ -194,6 +194,7 @@ private struct ReceiptButtons: View {
 
 /// What the month's money went to. Each one opens what it is made of.
 private struct Shares: View {
+    @Environment(\.dynamicTypeSize) private var size
     let month: String
     let shares: [Share]
 
@@ -204,7 +205,9 @@ private struct Shares: View {
             SectionHead(text: "Wofür")
             ForEach(shares, id: \.id) { share in
                 NavigationLink(value: Route.spent(month: month, category: share.id)) {
-                    HStack(spacing: 12) {
+                    // large type: one below the other, or long words break in the middle
+                    let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 12))
+                    layout {
                         Coin(glyph: .category(share.icon))
                         VStack(alignment: .leading, spacing: 2) {
                             Text(share.name).fontWeight(.semibold)
