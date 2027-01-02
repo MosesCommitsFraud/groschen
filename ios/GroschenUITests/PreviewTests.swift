@@ -464,7 +464,8 @@ final class PreviewTests: Walk {
     /// An iPhone that belonged to another server and still has two things for it. The launch argument sets that up.
     func testOtherServer() {
         launch(["-otherServer", "YES"])
-        let waiting = thing(with: "Noch nicht gesendet: 2 Einträge")
+        // what an earlier run has left counts as well
+        let waiting = thing(from: "Noch nicht gesendet: ")
         XCTAssert(waiting.waitForExistence(timeout: 20))
         snap("nicht-gesendet")
         tap(app.buttons["Code einfügen"])
@@ -481,7 +482,7 @@ final class PreviewTests: Walk {
         tap(alert.buttons["Löschen und verbinden"])
         snap("verbindet")
         // that server does not exist: whoever is not connected has lost nothing
-        wait("it says that it did not work", for: 60) { self.app.buttons["Verbinden"].exists && self.app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Server'")).firstMatch.exists }
+        wait("it says that it did not work", for: 60) { self.app.buttons["Verbinden"].exists && self.thing(with: "nicht erreichbar").exists }
         snap("nicht-verbunden")
         tap(app.buttons["Abbrechen"])
         XCTAssert(waiting.waitForExistence(timeout: 10))

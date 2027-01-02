@@ -49,6 +49,7 @@ extension Home {
 
 /// Leads to a page of its own; on the right what stands there.
 struct PageRow: View {
+    // large type: the words need the room of the symbol
     @Environment(\.dynamicTypeSize) private var size
     let title: String
     let glyph: Glyph
@@ -59,7 +60,7 @@ struct PageRow: View {
     var body: some View {
         NavigationLink(value: route) {
             HStack(spacing: 12) {
-                glyph.image.frame(width: column).accessibilityHidden(true)
+                if !size.isAccessibilitySize { glyph.image.frame(width: column).accessibilityHidden(true) }
                 let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 12))
                 layout {
                     Text(title).fontWeight(.semibold).frame(maxWidth: .infinity, alignment: .leading)
@@ -81,6 +82,7 @@ struct PageRow: View {
 }
 
 struct SwitchRow: View {
+    @Environment(\.dynamicTypeSize) private var size
     let title: String
     var glyph: Glyph?
     @Binding var isOn: Bool
@@ -89,7 +91,7 @@ struct SwitchRow: View {
     var body: some View {
         Toggle(isOn: $isOn) {
             HStack(spacing: 12) {
-                if let glyph { glyph.image.frame(width: column).accessibilityHidden(true) }
+                if let glyph, !size.isAccessibilitySize { glyph.image.frame(width: column).accessibilityHidden(true) }
                 Text(title).fontWeight(.semibold)
             }
         }
@@ -102,6 +104,7 @@ struct SwitchRow: View {
 
 /// Does something at once, or after a question.
 struct ActionRow: View {
+    @Environment(\.dynamicTypeSize) private var size
     let title: String
     let glyph: Glyph
     var isDangerous = false
@@ -111,7 +114,7 @@ struct ActionRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                glyph.image.frame(width: column).accessibilityHidden(true)
+                if !size.isAccessibilitySize { glyph.image.frame(width: column).accessibilityHidden(true) }
                 Text(title).fontWeight(.semibold)
             }
             .foregroundStyle(isDangerous ? Color.danger : .actionText)

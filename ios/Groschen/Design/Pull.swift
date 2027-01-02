@@ -14,13 +14,14 @@ struct Pull: ViewModifier {
             .onScrollPhaseChange { old, new in
                 if old == .interacting, new != .interacting, pull >= Self.far { refresh() }
             }
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    TurningCoin(size: 28, held: isBusy ? nil : pull / Self.far)
-                        .scaleEffect(isBusy ? 1 : min(1, 0.5 + pull / Self.far / 2))
-                        .opacity(isBusy ? 1 : min(1, pull / Self.far))
-                        .animation(.snappy, value: isBusy)
-                }
+            .overlay(alignment: .top) {
+                // in the middle of the bar, which is empty on these pages; as an item of the bar it would go with its title
+                TurningCoin(size: 28, held: isBusy ? nil : pull / Self.far)
+                    .scaleEffect(isBusy ? 1 : min(1, 0.5 + pull / Self.far / 2))
+                    .opacity(isBusy ? 1 : min(1, pull / Self.far))
+                    .animation(.snappy, value: isBusy)
+                    .offset(y: -40)
+                    .allowsHitTesting(false)
             }
             .sensoryFeedback(.impact(weight: .light), trigger: isBusy) { _, now in now }
             .accessibilityAction(named: "Aktualisieren", refresh)
