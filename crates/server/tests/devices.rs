@@ -312,6 +312,8 @@ async fn admins_say_what_may_be_deleted() {
     a.client.act(Action::Answer { receipt: ids[0].clone(), text: "Kundentermin".into() }).unwrap();
     assert!(a.client.state().receipt(&ids[0]).unwrap().status == Status::Open && delete(&ids[0]).is_err());
     delete(&ids[1]).unwrap();
+    // it has to be there before the rules change: the server goes by those of the moment it arrives
+    a.until(|s| s.unsent.is_empty() && s.receipts.len() == 3).await;
     set(Policy { delete: Deletable::Nothing, ..Default::default() }).await;
     assert!(delete(&ids[2]).is_err());
     set(Policy { delete: Deletable::Unchecked, ..Default::default() }).await;
