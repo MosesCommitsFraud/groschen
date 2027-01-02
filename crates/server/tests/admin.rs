@@ -108,7 +108,13 @@ async fn a_model_sees_two_tools_and_without_the_page_one() {
     assert_eq!(open, ["groschen_status", "groschen_admin"]);
     // what admins do in the desktop app is not here as well
     assert!(tools.as_array().unwrap().iter().all(|t| !t["title"].as_str().unwrap().is_empty() && !t["name"].as_str().unwrap().contains("rate") && !t["name"].as_str().unwrap().contains("list")));
-    let uri = json!({ "uri": "ui://groschen/admin" });
+    // the address changes with the version, so that no platform shows an old page after an update
+    let address = tools.as_array().unwrap().iter().find(|t| t["name"] == "groschen_admin").unwrap()["_meta"]["ui"]["resourceUri"].clone();
+    assert_eq!(address, concat!("ui://groschen/admin/", env!("CARGO_PKG_VERSION")));
+    assert_eq!(p.ask("resources/list", json!({})).await["result"]["resources"][0]["uri"], address);
+    let uri = json!({ "uri": address });
+    let plain = p.ask("resources/read", json!({ "uri": "ui://groschen/admin" })).await;
+    assert_eq!(plain["result"]["contents"][0]["uri"], "ui://groschen/admin");
     let page = p.ask("resources/read", uri.clone()).await["result"]["contents"][0]["text"].as_str().unwrap().to_string();
     assert!(page.contains("<title>Groschen</title>"));
     // the frame of the platform blocks forms without a word: no button in one would do anything
