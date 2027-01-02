@@ -135,6 +135,19 @@ pub enum Admin {
     Withdraw { person: String },
     /// The model that reads the receipts of everybody. Empty = the one from the settings of the server.
     SetModel { model: String },
+    /// The same for one of the things the AI does. Empty = chosen by the server.
+    SetModelFor { job: Job, model: String },
+}
+
+/// What the AI is used for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Job {
+    /// Reading receipts.
+    Read,
+    /// Answering questions about them.
+    Ask,
+    /// Writing down what was said.
+    Listen,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -205,6 +218,20 @@ pub struct AiState {
     pub models: Vec<String>,
     /// Why it does not answer; empty = it does.
     pub problem: String,
+    /// What admins have chosen; None for everybody else, and from a server that only knows one model for everything.
+    pub chosen: Option<Chosen>,
+    /// What can be chosen for dictation, for admins.
+    pub speech_models: Vec<String>,
+}
+
+/// A model for each [`Job`]; empty = none was chosen.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Chosen {
+    pub read: String,
+    /// Without one the questions go to the model that reads.
+    pub ask: String,
+    pub listen: String,
 }
 
 /// What the server makes of this device.
@@ -341,6 +368,7 @@ impl Request {
                 Admin::Invite { .. } => "invite",
                 Admin::Withdraw { .. } => "withdraw",
                 Admin::SetModel { .. } => "set-model",
+                Admin::SetModelFor { .. } => "set-model-for",
             },
         }
     }

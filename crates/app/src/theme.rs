@@ -164,12 +164,26 @@ pub enum Choice {
     Dark,
 }
 
+struct Letters(f32);
+impl Global for Letters {}
+
+/// How large everything is written, from the next [`install`] on.
+pub fn set_letters(size: f32, cx: &mut App) {
+    cx.set_global(Letters(size));
+}
+
+/// A size of type that grows with the others.
+pub fn pt(size: f32) -> Rems {
+    rems(size / REM)
+}
+
 /// Sets the colours, also for the kit, whose text fields draw with its own theme.
 pub fn install(t: Tokens, cx: &mut App) {
     use component::{Theme, ThemeMode};
+    let size = cx.try_global::<Letters>().map_or(REM, |l| l.0);
     let kit = Theme::global_mut(cx);
     kit.mode = if t.dark { ThemeMode::Dark } else { ThemeMode::Light };
-    kit.font_size = px(REM);
+    kit.font_size = px(size);
     kit.font_family = FONT.into();
     kit.radius = px(RADIUS);
     kit.foreground = t.ink;

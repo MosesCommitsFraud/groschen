@@ -4,7 +4,7 @@ mod common;
 
 use common::*;
 use groschen_client::{NewFile, Standing};
-use groschen_link::proto::{Admin, DeviceKind};
+use groschen_link::proto::{Admin, DeviceKind, Job};
 use groschen_model::rules::Found;
 use groschen_model::{Access, Action, Change, Deletable, FileRef, Mark, Policy, Receipt, Source, Status, file_id};
 use groschen_server::reading::{Answer, Context, Files, Problem, Reader};
@@ -424,6 +424,13 @@ async fn whoever_wants_no_ai_has_none() {
     assert!(a.client.admin(groschen_link::proto::Admin::SetModel { model: "x".into() }).await.is_err());
     b.client.admin(groschen_link::proto::Admin::SetModel { model: "gross".into() }).await.unwrap();
     assert_eq!(b.client.ai_state().await.unwrap().model, "gross");
+    // one for each thing it does, and only admins hear and say which
+    let set = |c: &Arc<groschen_client::Client>, job, model: &str| { let (c, model) = (c.clone(), model.to_string()); async move { c.admin(Admin::SetModelFor { job, model }).await } };
+    assert!(set(&a.client, Job::Ask, "x").await.is_err() && ai.chosen.is_none() && ai.speech_models.is_empty());
+    set(&b.client, Job::Ask, "klug").await.unwrap();
+    set(&b.client, Job::Listen, "ohr").await.unwrap();
+    let chosen = b.client.ai_state().await.unwrap().chosen.unwrap();
+    assert_eq!([chosen.read, chosen.ask, chosen.listen], ["gross", "klug", "ohr"]);
     a.client.add(vec![picture(1, 2_000)], "", vec![]).unwrap();
     until(async || seen.0.lock().unwrap().len() == 1).await;
     b.client.add(vec![picture(2, 2_000)], "", vec![]).unwrap();

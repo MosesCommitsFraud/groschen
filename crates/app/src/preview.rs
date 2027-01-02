@@ -122,19 +122,33 @@ impl Preview {
                 d.go(crate::desk::Page::Rates, window, cx);
                 d.open_rate(crate::rates::Open::Known("FR".into(), chrono::NaiveDate::from_ymd_opt(2027, 1, 1).unwrap_or_default()), window, cx);
             }
-            "settings" => d.go(crate::desk::Page::Settings, window, cx),
+            "settings" => d.open_settings(Part::General, window, cx),
+            "find" => {
+                d.open_settings(Part::General, window, cx);
+                d.look_for_setting("modell", window, cx);
+            }
+            "look" => d.open_settings(Part::Look, window, cx),
+            "large" => {
+                d.prefs.letters = crate::prefs::Letters::Large;
+                d.apply_theme(window, cx);
+                d.go(crate::desk::Page::Home, window, cx);
+            }
+            "large-list" => {
+                d.prefs.letters = crate::prefs::Letters::Large;
+                d.apply_theme(window, cx);
+                d.open(d.listed().first().cloned(), window, cx);
+            }
             "busy" => {
                 d.go(crate::desk::Page::Home, window, cx);
                 d.preparing = 2;
             }
-            "access" => d.show_part(Part::Access, window, cx),
-            "devices" => d.show_part(Part::Devices, window, cx),
-            "usage" => d.show_part(Part::Usage, window, cx),
-            "ai" => d.show_part(Part::Ai, window, cx),
-            "storage" => d.show_part(Part::Storage, window, cx),
-            "company" => d.show_part(Part::Company, window, cx),
-            "keys" => d.show_part(Part::Keys, window, cx),
-            "about" => d.show_part(Part::About, window, cx),
+            "access" => d.open_settings(Part::Access, window, cx),
+            "devices" => d.open_settings(Part::Devices, window, cx),
+            "ai" => d.open_settings(Part::Ai, window, cx),
+            "storage" => d.open_settings(Part::Storage, window, cx),
+            "company" => d.open_settings(Part::Company, window, cx),
+            "keys" => d.open_settings(Part::Keys, window, cx),
+            "about" => d.open_settings(Part::About, window, cx),
             "export" => d.export_list(window, cx),
             "several" => {
                 d.list.picked = d.listed().into_iter().skip(1).take(4).collect();

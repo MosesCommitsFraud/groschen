@@ -43,12 +43,12 @@ fn explain(e: &cpal::Error) -> String {
 }
 
 impl Recorder {
-    /// Opens the microphone the system prefers. Returns when it runs, which can take seconds the first time.
-    pub fn start() -> Result<Self, String> {
+    /// Opens the microphone with this name, or the one the system prefers if it is empty or not there. Returns when it runs, which can take seconds the first time.
+    pub fn start(name: String) -> Result<Self, String> {
         let shared = Arc::new(Shared::default());
         let (tx, rx) = mpsc::channel();
         let s = shared.clone();
-        std::thread::spawn(move || match open(&s) {
+        std::thread::spawn(move || match open(&s, &name) {
             Ok((stream, rate)) => {
                 if tx.send(Ok(rate)).is_ok() {
                     while !s.stop.load(Ordering::Relaxed) {
@@ -101,8 +101,22 @@ impl Drop for Recorder {
     }
 }
 
-fn open(shared: &Arc<Shared>) -> Result<(cpal::Stream, u32), String> {
-    let device = cpal::default_host().default_input_device().ok_or("Kein Mikrofon gefunden.")?;
+fn name_of(d: &cpal::Device) -> Option<String> {
+    d.description().ok().map(|d| d.name().to_string())
+}
+
+/// Their names, as the system has them.
+pub fn microphones() -> Vec<String> {
+    let mut all: Vec<String> = cpal::default_host().input_devices().map(|l| l.filter_map(|d| name_of(&d)).collect()).unwrap_or_default();
+    all.sort();
+    all.dedup();
+    all
+}
+
+fn open(shared: &Arc<Shared>, name: &str) -> Result<(cpal::Stream, u32), String> {
+    let host = cpal::default_host();
+    let wanted = if name.is_empty() { None } else { host.input_devices().ok().and_then(|mut l| l.find(|d| name_of(d).as_deref() == Some(name))) };
+    let device = wanted.or_else(|| host.default_input_device()).ok_or("Kein Mikrofon gefunden.")?;
     let config = device.default_input_config().map_err(|e| explain(&e))?;
     let (channels, rate, format) = (config.channels().max(1) as usize, config.sample_rate(), config.sample_format());
     let config: cpal::StreamConfig = config.into();

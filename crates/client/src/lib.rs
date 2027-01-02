@@ -548,12 +548,12 @@ impl Client {
         .await
     }
 
-    /// Turns a recording (WAV, 16 kHz, mono) into text.
-    pub async fn transcribe(self: &Arc<Self>, wav: Vec<u8>) -> Result<String, ClientError> {
+    /// Turns a recording (WAV, 16 kHz, mono) into text. `language`: "de"; None = the model finds out itself.
+    pub async fn transcribe(self: &Arc<Self>, wav: Vec<u8>, language: Option<String>) -> Result<String, ClientError> {
         if self.demo {
             return Ok("Taxi vom Bahnhof zum Kunden, 23 Euro 50, bar bezahlt".into());
         }
-        self.ask(|l| async move { l.transcribe(wav, Some("de")).await }).await
+        self.ask(|l| async move { l.transcribe(wav, language.as_deref()).await }).await
     }
 
     /// Asks the AI something about the receipts. `all`: about those of everybody.

@@ -2,7 +2,7 @@
 //! ask about receipts they may not see. Questions and answers are neither stored nor logged.
 
 use crate::server::Server;
-use crate::store::{MODEL, Refused};
+use crate::store::Refused;
 use groschen_link::ai::{AiError, AiServer};
 use groschen_link::proto::{ErrorCode, MAX_BEFORE, MAX_QUESTION, Reply, Told, Turn};
 use groschen_reading::talk::{LITTLE_ROOM, ROOM};
@@ -29,7 +29,8 @@ impl Server {
         let material = tokio::task::spawn_blocking(move || store.material(&d, all)).await.map_err(|e| Refused(ErrorCode::Internal, e.to_string()))??;
         self.asked.once_more(device, PER_HOUR, "Fragen")?;
         let _slot = self.questions.acquire().await.map_err(|e| Refused(ErrorCode::Internal, e.to_string()))?;
-        let model = self.store.meta::<String>(MODEL)?.filter(|m| !m.is_empty()).unwrap_or_else(|| self.config.ai.model.clone());
+        let chosen = self.store.chosen()?;
+        let model = [chosen.ask, chosen.read].into_iter().find(|m| !m.is_empty()).unwrap_or_else(|| self.config.ai.model.clone());
         let ai = AiServer { model, ..self.config.ai.clone() };
         let before: Vec<(String, String)> = before.iter().map(|t| (t.question.clone(), t.answer.clone())).collect();
         let mut problem = String::new();

@@ -22,6 +22,7 @@ enum Do {
     Theme(theme::Choice),
     Everybody(bool),
     Go(Page),
+    Settings,
     Place(Place),
     Trip(String),
     Receipt(String),
@@ -114,7 +115,8 @@ impl Desk {
         if s.me.admin {
             all.push(if s.all { e("Befehle", "user", "Nur meine Belege", "", Do::Everybody(false)) } else { e("Befehle", "users", "Belege aller zeigen", "", Do::Everybody(true)) });
         }
-        all.extend(self.pages().into_iter().chain([Page::Settings]).map(|p| e("Seiten", p.icon(), p.name(), "gehe zu", Do::Go(p))));
+        all.extend(self.pages().into_iter().map(|p| e("Seiten", p.icon(), p.name(), "gehe zu", Do::Go(p))));
+        all.push(e("Seiten", "gear", "Einstellungen", "gehe zu optionen", Do::Settings));
         // whoever pays has a page for it
         let pays = self.pages().contains(&Page::Payouts);
         all.extend(Place::STATES[1..].iter().filter(|p| !pays || **p != Place::Refund).map(|p| e("Seiten", p.icon(), &self.place_name(p), "belege", Do::Place(p.clone()))));
@@ -161,6 +163,7 @@ impl Desk {
             Do::Theme(c) => self.set_theme(c, window, cx),
             Do::Everybody(all) => self.switch_all(all, window, cx),
             Do::Go(p) => self.go(p, window, cx),
+            Do::Settings => self.open_settings(Default::default(), window, cx),
             Do::Place(p) => self.go_place(p, window, cx),
             Do::Trip(t) => {
                 self.go(Page::Trips, window, cx);

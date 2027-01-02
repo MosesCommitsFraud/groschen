@@ -28,6 +28,7 @@ mod preview;
 mod rates;
 mod record;
 mod review;
+mod schemes;
 mod settings;
 mod setup;
 mod several;
@@ -38,7 +39,6 @@ mod theme;
 mod trips;
 mod ui;
 mod update;
-mod usage;
 
 use futures::StreamExt as _;
 use futures::channel::mpsc::{UnboundedSender, unbounded};
@@ -121,6 +121,7 @@ fn main() {
         if let Some(t) = preview.theme {
             prefs.theme = t;
         }
+        theme::set_letters(prefs.letters.size(), cx);
         theme::install(theme::Tokens::of(prefs.theme, cx.window_appearance()), cx);
         prefs.apply_motion(cx);
         desk::bind_keys(cx);

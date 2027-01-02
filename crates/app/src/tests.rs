@@ -351,7 +351,7 @@ async fn pages_for_admins_are_only_for_them(cx: &mut TestAppContext) {
     assert_eq!(a.read(cx, |d| d.page), desk::Page::Receipts);
     let b = open(cx, true).await;
     assert_eq!(b.read(cx, |d| d.waiting()), 1);
-    cx.update_window(b.window, |_, w, cx| b.desk.update(cx, |d, cx| d.go(desk::Page::Settings, w, cx))).unwrap();
+    cx.update_window(b.window, |_, w, cx| b.desk.update(cx, |d, cx| d.open_settings(Default::default(), w, cx))).unwrap();
     b.keys(cx, &["escape"]);
     assert_eq!(b.read(cx, |d| d.page), desk::Page::Receipts);
 }
@@ -405,7 +405,7 @@ async fn admins_set_what_others_may_do(cx: &mut TestAppContext) {
     let client = a.read(cx, |d| d.client.clone());
     client.admin(Admin::SetPolicy { policy }).await.unwrap();
     for part in [crate::settings::Part::Company, crate::settings::Part::Storage, crate::settings::Part::Access] {
-        cx.update_window(a.window, |_, w, cx| a.desk.update(cx, |d, cx| d.show_part(part, w, cx))).unwrap();
+        cx.update_window(a.window, |_, w, cx| a.desk.update(cx, |d, cx| d.open_settings(part, w, cx))).unwrap();
         a.keys(cx, &[]);
     }
     assert_eq!(a.read(cx, |d| d.state.policy), policy);
@@ -420,14 +420,49 @@ async fn the_settings_lead_back_to_where_one_was(cx: &mut TestAppContext) {
     for part in Part::groups(true).into_iter().flat_map(|g| g.1) {
         cx.update_window(a.window, |_, w, cx| a.desk.update(cx, |d, cx| {
             d.prefs.folded ^= true;
-            d.show_part(part, w, cx)
+            d.open_settings(part, w, cx)
         }))
         .unwrap();
         a.keys(cx, &[]);
-        assert_eq!(a.read(cx, |d| (d.page, d.settings.part)), (Page::Settings, part));
+        assert_eq!(a.read(cx, |d| (d.page, d.settings.open, d.settings.part)), (Page::Trips, true, part));
     }
     a.keys(cx, &["escape"]);
-    assert_eq!(a.read(cx, |d| d.page), Page::Trips);
+    assert_eq!(a.read(cx, |d| (d.page, d.settings.open)), (Page::Trips, false));
+}
+
+#[gpui_kit::test]
+async fn the_search_of_the_settings_leads_there(cx: &mut TestAppContext) {
+    use crate::settings::Part;
+    for admin in [true, false] {
+        let a = open(cx, admin).await;
+        cx.update_window(a.window, |_, w, cx| a.desk.update(cx, |d, cx| d.open_settings(Part::General, w, cx))).unwrap();
+        a.keys(cx, &[]);
+        assert_eq!(a.desk.update(cx, |d, cx| d.lost_hits(cx)), Vec::<&str>::new());
+    }
+    let a = open(cx, true).await;
+    cx.update_window(a.window, |_, w, cx| a.desk.update(cx, |d, cx| {
+        d.open_settings(Part::General, w, cx);
+        d.find_setting(w, cx);
+    })).unwrap();
+    a.keys(cx, &["=mikrofon", "enter"]);
+    assert_eq!(a.read(cx, |d| (d.settings.open, d.settings.part)), (true, Part::Ai));
+    // first out of the search, then out of the settings
+    cx.update_window(a.window, |_, w, cx| a.desk.update(cx, |d, cx| d.find_setting(w, cx))).unwrap();
+    a.keys(cx, &["=x", "escape"]);
+    assert!(a.read(cx, |d| d.settings.open));
+    a.keys(cx, &["escape"]);
+    assert!(a.read(cx, |d| !d.settings.open));
+}
+
+#[gpui_kit::test]
+async fn keys_do_not_reach_the_receipt_behind_the_settings(cx: &mut TestAppContext) {
+    let a = open(cx, true).await;
+    a.show(cx, "Mittagessen");
+    let id = a.open_id(cx);
+    let before = a.read(cx, |d| d.state.receipt(&id).unwrap().status);
+    cx.update_window(a.window, |_, w, cx| a.desk.update(cx, |d, cx| d.open_settings(Default::default(), w, cx))).unwrap();
+    a.keys(cx, &[&main("enter"), "delete"]);
+    assert_eq!(a.read(cx, |d| d.state.receipt(&id).map(|r| (r.status, r.deleted))), Some((before, None)));
 }
 
 #[gpui_kit::test]

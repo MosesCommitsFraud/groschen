@@ -2,7 +2,7 @@
 
 use crate::{Client, Inner, State, apply, lock, shown_all};
 use chrono::NaiveDate;
-use groschen_link::proto::{Account, AiState, Device, DeviceKind, LogEntry, Me, PersonDevices, Stored, Told};
+use groschen_link::proto::{Account, AiState, Chosen, Device, DeviceKind, LogEntry, Me, PersonDevices, Stored, Told};
 use groschen_link::{Address, Reach, Ticket, net};
 use groschen_model::format::money;
 use groschen_model::receipt::{Hint, HintKind, Reading};
@@ -183,7 +183,17 @@ pub fn account(s: &State) -> Account {
 }
 
 pub fn ai(s: &State) -> AiState {
-    AiState { there: true, on: s.ai, model: "beispiel-modell".into(), models: if s.me.admin { vec!["beispiel-modell".into(), "kleines-modell".into()] } else { vec![] }, problem: String::new() }
+    let admin = s.me.admin;
+    let names = |l: &[&str]| if admin { l.iter().map(|m| m.to_string()).collect() } else { vec![] };
+    AiState {
+        there: true,
+        on: s.ai,
+        model: "beispiel-modell".into(),
+        models: names(&["beispiel-modell", "kleines-modell"]),
+        problem: String::new(),
+        chosen: admin.then(Chosen::default),
+        speech_models: names(&["beispiel-sprache", "beispiel-sprache-schnell"]),
+    }
 }
 
 pub fn devices() -> Vec<Device> {

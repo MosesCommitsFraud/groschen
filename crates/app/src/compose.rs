@@ -89,7 +89,7 @@ impl Desk {
     }
 
     fn start_recording(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let demo = self.client.is_demo();
+        let (demo, microphone) = (self.client.is_demo(), self.prefs.microphone.clone());
         let Some(c) = self.compose.as_mut().filter(|c| c.recorder.is_none() && !c.opening && !c.busy) else { return };
         c.before = c.text.read(cx).value().to_string();
         (c.opening, c.problem, c.said) = (true, None, None);
@@ -97,7 +97,7 @@ impl Desk {
         let run = c.run;
         cx.notify();
         cx.spawn_in(window, async move |this, cx| {
-            let r = if demo { Ok(Recorder::silent()) } else { cx.background_spawn(async { Recorder::start() }).await };
+            let r = if demo { Ok(Recorder::silent()) } else { cx.background_spawn(async move { Recorder::start(microphone) }).await };
             let running = this.update(cx, |this, cx| {
                 let Some(c) = this.compose.as_mut().filter(|c| c.run == run) else { return false };
                 c.opening = false;
@@ -133,7 +133,7 @@ impl Desk {
 
     /// Shows what has been understood so far. Mistakes are ignored here: the end counts.
     fn listen_in(&mut self, run: u64, window: &mut Window, cx: &mut Context<Self>) {
-        let client = self.client.clone();
+        let (client, language) = (self.client.clone(), self.prefs.spoken_language());
         cx.spawn_in(window, async move |this, cx| {
             loop {
                 cx.background_executor().timer(Duration::from_millis(1800)).await;
@@ -145,7 +145,7 @@ impl Desk {
                 };
                 let Some(r) = so_far.filter(|r| r.is_useful()) else { continue };
                 let wav = cx.background_spawn(async move { r.wav() }).await;
-                let Ok(said) = client.transcribe(wav).await else { continue };
+                let Ok(said) = client.transcribe(wav, language.clone()).await else { continue };
                 this.update_in(cx, |this, w, cx| {
                     if let Some(c) = this.compose.as_mut().filter(|c| c.run == run && c.recorder.is_some()) {
                         let all = join(&c.before, &said);
@@ -185,13 +185,13 @@ impl Desk {
     }
 
     fn understand(&mut self, send: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let client = self.client.clone();
+        let (client, language) = (self.client.clone(), self.prefs.spoken_language());
         let Some(c) = self.compose.as_mut() else { return };
         let Some(wav) = c.said.clone() else { return };
         (c.busy, c.problem) = (true, None);
         let run = c.run;
         cx.spawn_in(window, async move |this, cx| {
-            let said = client.transcribe(wav).await;
+            let said = client.transcribe(wav, language).await;
             this.update_in(cx, |this, w, cx| {
                 let Some(c) = this.compose.as_mut().filter(|c| c.run == run) else { return };
                 c.busy = false;

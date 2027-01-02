@@ -28,13 +28,49 @@ pub struct Prefs {
     pub go_on: bool,
     /// Looks for new versions now and then.
     pub auto_update: bool,
+    pub letters: Letters,
+    /// What is dictated in, "de"; "auto" = the model finds out.
+    pub speaks: String,
+    /// Name of the microphone; empty = the one the system prefers.
+    pub microphone: String,
     #[serde(skip)]
     file: Option<PathBuf>,
 }
 
+/// How large everything is written.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Letters {
+    Small,
+    #[default]
+    Normal,
+    Large,
+}
+
+impl Letters {
+    pub const ALL: [Letters; 3] = [Letters::Small, Letters::Normal, Letters::Large];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Letters::Small => "Klein",
+            Letters::Normal => "Normal",
+            Letters::Large => "Groß",
+        }
+    }
+
+    /// Of the window, in which all type is measured.
+    pub fn size(self) -> f32 {
+        match self {
+            Letters::Small => 13.,
+            Letters::Normal => crate::theme::REM,
+            Letters::Large => 15.5,
+        }
+    }
+}
+
 impl Default for Prefs {
     fn default() -> Self {
-        Self { theme: Choice::System, window: None, maximized: false, grouped: None, folded: false, confirm_all: true, export: 0, export_dir: None, still: false, start_receipts: false, go_on: true, auto_update: true, file: None }
+        Self { theme: Choice::System, window: None, maximized: false, grouped: None, folded: false, confirm_all: true, export: 0, export_dir: None, still: false, start_receipts: false, go_on: true, auto_update: true, letters: Letters::Normal, speaks: "de".into(), microphone: String::new(), file: None }
     }
 }
 
@@ -44,6 +80,11 @@ impl Prefs {
         let mut p: Self = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
         p.file = Some(file);
         p
+    }
+
+    /// As the server wants it; None = it is to find out.
+    pub fn spoken_language(&self) -> Option<String> {
+        (self.speaks != "auto").then(|| self.speaks.clone())
     }
 
     pub fn apply_motion(&self, cx: &mut gpui_kit::App) {

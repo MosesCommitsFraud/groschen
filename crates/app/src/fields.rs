@@ -379,7 +379,7 @@ impl Desk {
             .py(px(3.))
             .pr(px(6.))
             .when(missing || doubt.is_some(), |d| d.bg(t.warn_soft))
-            .child(div().w(px(LABEL)).pl(px(14.)).flex_shrink_0().h(px(CONTROL)).flex().items_center().text_color(t.muted).child(field.label()))
+            .child(div().w(crate::theme::pt(LABEL)).pl(px(14.)).flex_shrink_0().h(px(CONTROL)).flex().items_center().text_color(t.muted).child(field.label()))
             .child(
                 div()
                     .flex_1()
@@ -604,7 +604,7 @@ impl Desk {
             .when(unsent, |d| d.child(div().id("unsent").pl(px(6.)).text_color(t.muted).child(icon("cloud-arrow-up")).tip("Noch nicht übertragen")))
             .child(div().flex_1())
             .when_some(at.filter(|_| n > 1), |d, i| {
-                d.child(div().pr(px(4.)).flex_shrink_0().text_size(px(13.)).digits().text_color(t.muted).child(format!("{} von {n}", i + 1)))
+                d.child(div().pr(px(4.)).flex_shrink_0().text_size(crate::theme::pt(13.)).digits().text_color(t.muted).child(format!("{} von {n}", i + 1)))
                     .child(walk("previous", "caret-left", "Voriger Beleg (↑)", -1, i == 0, cx))
                     .child(walk("following", "caret-right", "Nächster Beleg (↓)", 1, i + 1 == n, cx))
             })
