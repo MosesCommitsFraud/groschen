@@ -17,6 +17,8 @@ pub struct Prefs {
     pub folded: bool,
     /// Ask for Windows Hello or Touch ID before the receipts of everybody are shown.
     pub confirm_all: bool,
+    /// When somebody last proved that way to be the one at this computer, in seconds since 1970.
+    pub confirmed: Option<i64>,
     /// What was put together last, one of `groschen_export::Kind::ALL`, and where it was saved.
     pub export: usize,
     pub export_dir: Option<PathBuf>,
@@ -34,11 +36,20 @@ pub struct Prefs {
 
 impl Default for Prefs {
     fn default() -> Self {
-        Self { theme: Choice::System, window: None, maximized: false, grouped: None, folded: false, confirm_all: true, export: 0, export_dir: None, still: false, start_receipts: false, go_on: true, auto_update: true, file: None }
+        Self { theme: Choice::System, window: None, maximized: false, grouped: None, folded: false, confirm_all: true, confirmed: None, export: 0, export_dir: None, still: false, start_receipts: false, go_on: true, auto_update: true, file: None }
     }
 }
 
+/// Whoever has proved to be the one at this computer is not asked again for a week, also after a restart.
+const TRUSTED: i64 = 7 * 24 * 3600;
+
 impl Prefs {
+    /// Whether everybody's receipts are shown without asking first.
+    pub fn is_trusted(&self, now: i64) -> bool {
+        // a clock that was set back counts for nothing
+        !self.confirm_all || self.confirmed.is_some_and(|at| (0..TRUSTED).contains(&(now - at)))
+    }
+
     pub fn load(dir: &Path) -> Self {
         let file = dir.join("app.json");
         let mut p: Self = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
@@ -73,6 +84,17 @@ pub fn home() -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nobody_is_asked_twice_in_a_week() {
+        let day = 24 * 3600;
+        let mut p = Prefs::default();
+        assert!(!p.is_trusted(100 * day));
+        p.confirmed = Some(100 * day);
+        assert_eq!([99, 100, 106, 107].map(|d| p.is_trusted(d * day)), [false, true, true, false]);
+        p.confirm_all = false;
+        assert!(p.is_trusted(0));
+    }
 
     #[test]
     fn survive_a_restart_and_a_broken_file() {

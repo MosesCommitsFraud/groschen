@@ -92,8 +92,8 @@ pub struct Settings {
 const THEMES: [Choice; 3] = [Choice::System, Choice::Light, Choice::Dark];
 const PROJECT: &str = "https://github.com/MosesCommitsFraud/groschen";
 /// The widest a part gets; the one with the chart gets more.
-const COLUMN: f32 = 720.;
-const WIDE: f32 = 920.;
+const COLUMN: f32 = 860.;
+const WIDE: f32 = 1200.;
 
 /// What is set on the left, in a few words what it means where the name does not say it, and on the right the control.
 fn setting(name: impl Into<SharedString>, note: impl Into<SharedString>, control: impl IntoElement, cx: &App) -> Div {
@@ -158,6 +158,29 @@ fn ago(at: i64, now: i64) -> String {
 }
 
 impl Desk {
+    /// The model that answers, once: the chat says who it talks to.
+    pub fn load_model(&mut self, cx: &mut Context<Self>) {
+        if self.settings.ai.is_some() {
+            return;
+        }
+        let client = self.client.clone();
+        cx.spawn(async move |this, cx| {
+            // without an answer there is just no name
+            if let Ok(a) = client.ai_state().await {
+                this.update(cx, |this, cx| {
+                    this.settings.ai = Some(a);
+                    cx.notify();
+                })
+                .ok();
+            }
+        })
+        .detach();
+    }
+
+    pub fn model(&self) -> Option<&str> {
+        self.settings.ai.as_ref().map(|a| a.model.as_str()).filter(|m| !m.is_empty())
+    }
+
     /// Everything only the server or the disk knows. What was there stays until the answer comes.
     pub fn load_settings(&mut self, cx: &mut Context<Self>) {
         let client = self.client.clone();
@@ -408,7 +431,7 @@ impl Desk {
             section("Zusammenstellen", vec![setting("Format", "", form, cx), setting("Ordner", "", folder, cx)], cx),
         ];
         if self.state.me.admin {
-            let hello = if cfg!(target_os = "macos") { "Nur nach Touch ID zeigen" } else { "Nur nach Windows Hello zeigen" };
+            let hello = if cfg!(target_os = "macos") { "Einmal in der Woche mit Touch ID bestätigen" } else { "Einmal in der Woche mit Windows Hello bestätigen" };
             all.insert(1, section("Prüfen", vec![
                 setting("Nächsten Beleg öffnen", "Sobald einer geprüft ist", switch("go-on", "Nächsten Beleg öffnen", self.prefs.go_on, cx).on_click(cx.listener(|this, _, _, cx| this.prefer(|p| p.go_on ^= true, cx))), cx),
                 setting("Belege aller schützen", hello, switch("confirm-all", "Belege aller schützen", self.prefs.confirm_all, cx).on_click(cx.listener(|this, _, w, cx| this.toggle_confirm(w, cx))), cx),
@@ -595,6 +618,7 @@ impl Desk {
                 row("Diktieren", &[keys("D")], cx),
                 row("In den Belegen suchen", &[keys("F")], cx),
                 row("Rückgängig", &[keys("Z")], cx),
+                row("Leiste ein- und ausklappen", &[keys("B")], cx),
             ], cx),
             section("In der Liste", vec![
                 row("Öffnen", &one(enter), cx),

@@ -643,7 +643,10 @@ async fn a_question_is_typed_and_answered(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
     let a = open(cx, true).await;
     a.on(cx, |d, w, cx| d.go(Page::Ask, w, cx));
-    // the field has the keyboard; Shift+Enter is a new line
+    // looking at the page does not take the keyboard
+    assert!(!a.on(cx, |d, w, cx| d.ask.has_keyboard(w, cx)));
+    a.on(cx, |d, w, cx| d.new_chat(w, cx));
+    // now the field has it; Shift+Enter is a new line
     a.keys(cx, &["=Was ist", "shift-enter", "=offen?"]);
     assert_eq!(a.read(cx, |d| d.chats().len()), 0);
     a.keys(cx, &["enter"]);
@@ -661,10 +664,19 @@ async fn a_question_is_typed_and_answered(cx: &mut TestAppContext) {
     a.on(cx, |d, w, cx| d.go(Page::Home, w, cx));
     a.on(cx, |d, w, cx| d.go(Page::Ask, w, cx));
     assert_eq!(a.read(cx, |d| d.ask.open.clone()), Some(chats[0].id.clone()));
-    a.on(cx, |d, w, cx| d.show_chat(None, w, cx));
+    assert!(!a.on(cx, |d, w, cx| d.ask.has_keyboard(w, cx)));
+    a.on(cx, |d, w, cx| d.new_chat(w, cx));
     a.keys(cx, &["=Neu", "enter"]);
     a.answered(cx).await;
     assert_eq!(a.read(cx, |d| d.chats().len()), 2);
+    // a receipt goes with the question it was put to, and only with that one
+    let id = a.read(cx, |d| d.state.receipts.iter().find(|r| r.deleted.is_none()).unwrap().id.clone());
+    a.on(cx, |d, w, cx| d.ask_about(id.clone(), w, cx));
+    a.keys(cx, &["=Stimmt der Betrag?", "enter"]);
+    a.answered(cx).await;
+    let newest = a.read(cx, |d| d.chats()[0].clone());
+    assert_eq!((newest.turns.len(), newest.turns[0].about.clone(), newest.turns[0].question.as_str()), (1, vec![id], "Stimmt der Betrag?"));
+    assert!(a.read(cx, |d| d.ask.about.is_empty()));
 }
 
 #[gpui_kit::test]

@@ -10,7 +10,9 @@ use gpui_kit::*;
 use groschen_model::overview::{day_of, group, GroupBy};
 use groschen_model::{Receipt, Status, format};
 
-const WIDTH: Pixels = px(720.);
+const WIDTH: f32 = 1280.;
+/// From here on what is missing and the sums stand side by side.
+const TWO: f32 = 900.;
 
 #[derive(Default)]
 pub struct MonthEnd {
@@ -101,7 +103,7 @@ impl Desk {
         }
     }
 
-    pub fn render_month_end(&self, cx: &mut Context<Self>) -> Div {
+    pub fn render_month_end(&self, window: &Window, cx: &mut Context<Self>) -> Div {
         let t = cx.look().clone();
         let month = self.month_to_close();
         let all = self.receipts_of(month);
@@ -161,19 +163,30 @@ impl Desk {
         }
         sums.push(line("Erstattung".into(), String::new(), sum.refund).strong());
         let part = |name: &'static str, body: Div| div().flex().flex_col().gap(px(12.)).child(div().title().child(name)).child(body);
+        let two = self.width(window) >= TWO;
+        let save = button("month-save", if gaps.is_empty() { Kind::Primary } else { Kind::Plain }, cx).child(icon("export")).child("PDF und Excel speichern").on_click(cx.listener(move |this, _, w, cx| this.export_month(month, w, cx)));
+        // what it comes to at a glance, before who spent it
+        let figures = div()
+            .flex()
+            .flex_wrap()
+            .gap(px(20.))
+            .child(stat("month-spent", "Ausgaben", format::money(spent.iter().filter_map(|r| r.euro()).sum(), "EUR"), n(spent.len(), "Beleg", "Belege"), cx).w_auto().min_w(px(200.)))
+            .child(stat("month-refund", "Erstattung", format::money(sum.refund, "EUR"), n(people.len(), "Person", "Personen"), cx).w_auto().min_w(px(200.)))
+            .child(stat("month-trips", "Pauschalen", format::money(sum.allowance, "EUR"), n(selection.trips.len(), "Reise", "Reisen"), cx).w_auto().min_w(px(200.)));
+        let half = |d: Div| if two { d.flex_1().min_w_0() } else { d.w_full() };
         page.child(
             div().id("month-end").flex_1().min_h_0().overflow_y_scroll().child(
                 div()
                     .flex()
                     .flex_col()
-                    .gap(px(28.))
-                    .max_w(WIDTH)
+                    .gap(px(24.))
+                    .max_w(px(WIDTH))
                     .px(px(EDGE))
                     .pt(px(4.))
                     .pb(px(28.))
-                    .child(part("Was noch fehlt", missing))
-                    .child(part("Summen", card(sums, cx)))
-                    .child(div().flex().justify_end().child(button("month-save", if gaps.is_empty() { Kind::Primary } else { Kind::Plain }, cx).child(icon("export")).child("PDF und Excel speichern").on_click(cx.listener(move |this, _, w, cx| this.export_month(month, w, cx))))),
+                    .child(figures)
+                    .child(div().flex().map(|d| if two { d.items_start() } else { d.flex_col() }).gap(px(24.)).child(half(part("Was noch fehlt", missing))).child(half(part("Summen", card(sums, cx)))))
+                    .child(div().flex().justify_end().child(save)),
             ),
         )
     }

@@ -2,7 +2,7 @@
 //! applies to everybody.
 
 use crate::desk::Desk;
-use crate::theme::{BAR, CONTROL, EDGE, Look as _, Type as _};
+use crate::theme::{BAR, CONTROL, EDGE, Look as _, PANEL, Type as _, glide};
 use crate::trips::labelled;
 use crate::ui::*;
 use chrono::{Datelike, NaiveDate};
@@ -12,8 +12,25 @@ use gpui_kit::*;
 use groschen_client::link::proto::Admin;
 use groschen_model::{Rate, format};
 
-const COLUMN: Pixels = px(76.);
+const INSET: f32 = 16.;
+const CODE: f32 = 110.;
+const FROM: f32 = 100.;
+const SUM: f32 = 112.;
 const EDITOR: Pixels = px(400.);
+
+/// Which columns there is room for, and how wide the sums are.
+#[derive(Clone, Copy)]
+struct Columns {
+    code: bool,
+    from: bool,
+    sum: f32,
+}
+
+impl Columns {
+    fn of(width: f32) -> Self {
+        Self { code: width >= 720., from: width >= 860., sum: if width < 620. { 64. } else { SUM } }
+    }
+}
 
 /// What the editor is about.
 #[derive(Clone, Debug, PartialEq)]
@@ -198,26 +215,48 @@ impl Desk {
 
     // ---- drawing
 
-    fn rate_row(&self, r: &Rate, twice: bool, i: usize, cx: &mut Context<Self>) -> Stateful<Div> {
+    fn rate_row(&self, r: &Rate, twice: bool, i: usize, last: bool, c: Columns, cx: &mut Context<Self>) -> Stateful<Div> {
         let t = cx.look().clone();
         let me = Open::Known(r.place.clone(), r.from);
         let on = self.rates.open.as_ref() == Some(&me);
-        let sum = |v| div().w(COLUMN).flex_shrink_0().text_right().digits().child(format::amount(v, "EUR"));
+        // "Frankreich – Paris": the country leads, the town says which part of it
+        let (land, town) = r.name.split_once(" – ").map_or((r.name.clone(), String::new()), |(a, b)| (a.into(), b.to_string()));
+        let sum = |v: i64, first: bool| cell(c.sum, true).child(if c.sum < SUM { format::amount(v, "EUR") } else { format::money(v, "EUR") }).map(|d| if first { d.strong() } else { d.text_color(t.mid) });
         div()
             .id(("rate", i))
             .flex()
             .items_center()
-            .h(px(36.))
-            .px(px(EDGE - 16.))
-            .mx(px(16.))
-            .rounded(px(6.))
+            .gap(px(16.))
+            .h(px(46.))
+            .px(px(INSET))
+            .when(!last, |d| d.border_b_1().border_color(t.line))
             .cursor_pointer()
             .tab_index(0)
-            .focus_visible(|s| s.bg(t.hover))
+            .focus_visible(|s| s.bg(t.selected))
             .map(|d| if on { d.bg(t.selected) } else { d.hover(|s| s.bg(t.hover)) })
-            .child(div().flex_1().min_w_0().truncate().child(if twice { format!("{}, ab {}", r.name, format::date(r.from)) } else { r.name.clone() }))
-            .children([r.full, r.part, r.night].map(sum))
+            .child(div().flex().flex_1().min_w_0().gap(px(8.)).child(div().truncate().strong().child(land)).when(!town.is_empty(), |d| d.child(div().truncate().text_color(t.muted).child(town))).when(twice && !c.from, |d| d.child(div().flex_shrink_0().digits().text_color(t.muted).child(format!("ab {}", format::date(r.from))))))
+            .when(c.code, |d| d.child(cell(CODE, false).child(div().meta().text_color(t.muted).child(if r.place.is_empty() { "DE".to_string() } else { r.place.clone() }))))
+            .when(c.from, |d| d.child(cell(FROM, false).digits().text_color(t.mid).child(format::date(r.from))))
+            .child(sum(r.full, true))
+            .child(sum(r.part, false))
+            .child(sum(r.night, false))
+            .when(c.code, |d| d.child(icon("caret-right").size(px(12.)).text_color(t.faint)))
             .on_click(cx.listener(move |this, _, w, cx| this.open_rate(me.clone(), w, cx)))
+    }
+
+    /// What applies at home, large: that is what nearly every trip is about.
+    fn home_rate(&self, r: &Rate, wide: bool, cx: &mut Context<Self>) -> Div {
+        let one = |i: usize, name: &'static str, note: &'static str, v: i64, cx: &mut Context<Self>| {
+            let (t, me) = (cx.look().clone(), Open::Known(r.place.clone(), r.from));
+            stat(("home-rate", i), name, format::money(v, "EUR"), if wide { note } else { "" }, cx).min_w_0().cursor_pointer().hover(|s| s.border_color(t.line_strong)).on_click(cx.listener(move |this, _, w, cx| this.open_rate(me.clone(), w, cx)))
+        };
+        div()
+            .flex()
+            .flex_shrink_0()
+            .gap(px(if wide { 14. } else { 8. }))
+            .child(one(0, if wide { "Ganzer Tag" } else { "24 Std." }, "24 Stunden unterwegs", r.full, cx))
+            .child(one(1, if wide { "An- und Abreise" } else { "Über 8 Std." }, "oder mehr als 8 Stunden", r.part, cx))
+            .child(one(2, if wide { "Übernachtung" } else { "Nacht" }, "ohne Beleg", r.night, cx))
     }
 
     pub fn render_rates(&self, window: &Window, cx: &mut Context<Self>) -> Div {
@@ -227,11 +266,20 @@ impl Desk {
         if one && let Some(e) = editor {
             return div().flex().flex_1().min_h_0().w_full().child(e.flex_1());
         }
-        let rates = shown(&self.state.rates, year, &self.rates.search.read(cx).value());
+        let width = self.width(window) - if editor.is_some() { f32::from(EDITOR) } else { 0. } - 2. * EDGE;
+        let c = Columns::of(width);
+        let query = self.rates.search.read(cx).value().to_string();
+        let mut rates = shown(&self.state.rates, year, &query);
+        // the latest of them, above the table as long as nothing is looked for
+        let at_home = rates.iter().filter(|r| r.place.is_empty()).max_by_key(|r| r.from).copied().filter(|_| query.trim().is_empty());
+        if let Some(h) = at_home {
+            rates.retain(|r| !std::ptr::eq(*r, h));
+        }
         let twice: Vec<bool> = rates.iter().map(|r| rates.iter().filter(|o| o.place == r.place).count() > 1).collect();
-        let rows: Vec<_> = rates.iter().enumerate().map(|(i, r)| self.rate_row(r, twice[i], i, cx)).collect();
+        let n = rates.len();
+        let rows: Vec<_> = rates.iter().enumerate().map(|(i, r)| self.rate_row(r, twice[i], i, i + 1 == n, c, cx)).collect();
         let searching = self.rates.search.read(cx).focus_handle(cx).is_focused(window);
-        let years = button("rates-year", Kind::Plain, cx).relative().child(self.anchor("rates-year")).child(year.to_string()).child(icon("caret-down").size(px(14.))).on_click(cx.listener(move |this, _, w, cx| {
+        let years = button("rates-year", Kind::Plain, cx).relative().child(self.anchor("rates-year")).child(icon("calendar-blank").size(px(15.)).text_color(t.muted)).child(div().digits().child(year.to_string())).child(icon("caret-down").size(px(12.)).text_color(t.muted)).on_click(cx.listener(move |this, _, w, cx| {
             let mut all: Vec<i32> = this.state.rates.iter().map(|r| r.from.year()).chain([this.clock.year()]).collect();
             all.sort_unstable_by(|a, b| b.cmp(a));
             all.dedup();
@@ -241,13 +289,42 @@ impl Desk {
                 cx.notify();
             }, w, cx)
         }));
-        let head = self.page_head("Spesensätze", "", cx).child(years).child(button("new-rate", Kind::Plain, cx).child(icon("plus").size(px(14.))).child("Ort").tip("Einen Ort hinzufügen").on_click(cx.listener(|this, _, w, cx| this.open_rate(Open::New, w, cx))));
-        let search = div().px(px(EDGE)).pb(px(10.)).child(box_shell("rates-search", searching, cx).h(px(CONTROL)).px(px(9.)).child(icon("magnifying-glass").size(px(14.)).text_color(t.muted)).child(div().flex_1().min_w_0().child(input(&self.rates.search).appearance(false).px_0().body().aria_label("Ort suchen"))));
-        let column = |label: &'static str| div().w(COLUMN).flex_shrink_0().text_right().child(label);
-        let names = div().flex().items_center().h(px(28.)).px(px(EDGE)).small().text_color(t.muted).border_b_1().border_color(t.line).child(div().flex_1().child("Ort")).child(column("24 Std.")).child(column("Über 8 Std.")).child(column("Nacht"));
-        let none = rows.is_empty().then(|| div().px(px(EDGE)).py(px(12.)).text_color(t.muted).child("Nichts gefunden."));
-        let list = div().flex().flex_col().flex_1().min_w_0().h_full().child(head).child(search).child(names).child(div().id("rates").flex_1().min_h_0().overflow_y_scroll().py(px(6.)).children(rows).children(none));
-        div().flex().flex_1().min_h_0().w_full().child(list).children(editor.map(|e| e.w(EDITOR).flex_shrink_0().border_l_1().border_color(t.line)))
+        let head = self.page_head("Spesensätze", "", cx).child(years).child(button("new-rate", Kind::Plain, cx).child(icon("plus").size(px(14.))).child(if one { "Ort" } else { "Neuer Ort" }).on_click(cx.listener(|this, _, w, cx| this.open_rate(Open::New, w, cx))));
+        let search = box_shell("rates-search", searching, cx).h(px(CONTROL)).px(px(9.)).map(|d| if one { d.flex_1() } else { d.w(px(280.)) }).child(icon("magnifying-glass").size(px(14.)).text_color(t.muted)).child(div().flex_1().min_w_0().child(input(&self.rates.search).appearance(false).px_0().body().aria_label("Ort suchen")));
+        let bar = div().flex().flex_shrink_0().items_center().gap(px(12.)).child(div().flex_1().min_w_0().when(at_home.is_some() && !one, |d| d.child(div().title().child("Ausland")))).child(search);
+        let names = div()
+            .flex()
+            .flex_shrink_0()
+            .items_center()
+            .gap(px(16.))
+            .h(px(38.))
+            .px(px(INSET))
+            .border_b_1()
+            .border_color(t.line)
+            .rounded_t(px(PANEL - 1.))
+            .bg(t.head)
+            .text_color(t.muted)
+            .child(div().flex_1().min_w_0().child(meta("Ort")))
+            .when(c.code, |d| d.child(cell(CODE, false).child(meta("Kürzel"))))
+            .when(c.from, |d| d.child(cell(FROM, false).child(meta("Gilt ab"))))
+            .child(cell(c.sum, true).child(meta("24 Std.")))
+            .child(cell(c.sum, true).child(meta(if c.sum < SUM { "8 Std." } else { "Über 8 Std." })))
+            .child(cell(c.sum, true).child(meta("Nacht")))
+            .when(c.code, |d| d.child(div().w(px(12.)).flex_shrink_0()));
+        let none = rows.is_empty().then(|| div().px(px(INSET)).py(px(14.)).text_color(t.muted).child("Nichts gefunden."));
+        let full = (n.max(1) as f32) * 46. + 40.;
+        let table = div().flex().flex_col().flex_1().min_h_0().max_h(px(full)).rounded(px(PANEL)).border_1().border_color(t.line).bg(t.card).child(names).child(div().id("rates").flex_1().min_h_0().overflow_y_scroll().children(rows).children(none));
+        let list = div().flex().flex_col().flex_1().min_w_0().h_full().child(head).child(
+            div().flex().flex_col().flex_1().min_h_0().gap(px(14.)).px(px(EDGE)).pb(px(EDGE)).children(at_home.map(|r| {
+                let card = self.home_rate(r, width >= 620., cx);
+                div().flex().flex_col().flex_shrink_0().gap(px(12.)).pb(px(10.)).child(div().title().child(r.name.clone())).child(card)
+            })).child(bar).child(table),
+        );
+        let side = editor.map(|e| {
+            let e = div().h_full().w(EDITOR).flex_shrink_0().border_l_1().border_color(t.line).child(e);
+            div().flex().h_full().flex_shrink_0().overflow_hidden().child(e).with_animation("rate-in", Animation::new(std::time::Duration::from_millis(220)).with_easing(glide), |d, x| d.w(EDITOR * x))
+        });
+        div().flex().flex_1().min_h_0().w_full().child(list).children(side)
     }
 
     fn rate_editor(&self, open: &Open, one: bool, window: &Window, cx: &mut Context<Self>) -> Div {

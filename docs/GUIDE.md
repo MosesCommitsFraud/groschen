@@ -138,5 +138,5 @@ An admin removes it under “Personen”, or you do it yourself in the settings 
 ## Who sees what
 
 - Everyone sees only their own receipts.
-- Admins see everyone's receipts in the desktop app under “Alle”, if they wish only after Windows Hello or Touch ID. On the iPhone they, too, see only their own.
+- Admins see everyone's receipts in the desktop app under “Alle”, if they wish only after Windows Hello or Touch ID, which is asked for once a week. On the iPhone they, too, see only their own.
 - Whatever was read with doubt is marked and can be confirmed or changed with one click.

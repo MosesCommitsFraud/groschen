@@ -1,5 +1,5 @@
-//! The overview: what is still open, what there is to do, and what was spent. The open sum stands alone and large as
-//! on the phone; the chart and the table below it are one card.
+//! The overview: the figures that matter on top, below them what was spent and, beside it where there is room, what there
+//! is to do and what came in last. The chart and the table below it are one card.
 
 use crate::coin::rolling;
 use crate::desk::{Desk, Page};
@@ -31,12 +31,17 @@ pub struct Home {
 
 const BY: [GroupBy; 3] = [GroupBy::Category, GroupBy::Trip, GroupBy::Person];
 /// The widest the page gets.
-const WIDE: f32 = 1080.;
+const WIDE: f32 = 1440.;
+/// From here on what there is to do stands beside the chart.
+const TWO: f32 = 980.;
+const GAP: f32 = 20.;
 /// From the frame of a card to what stands in it.
 const INSET: f32 = 20.;
 const ROW: f32 = 40.;
-const PLOT: f32 = 112.;
-const BAR: f32 = 24.;
+const PLOT: f32 = 200.;
+const BAR: f32 = 32.;
+/// Of the latest receipts.
+const LATEST: usize = 6;
 /// Receipts named beside a bar; the others are only counted.
 const NAMED: usize = 5;
 
@@ -72,85 +77,136 @@ impl Desk {
     }
 
     pub fn render_home(&mut self, window: &Window, cx: &mut Context<Self>) -> Div {
-        let w = self.width(window).min(WIDE);
+        let w = self.width(window).min(WIDE) - 2. * EDGE;
+        let page = div().flex_1().min_h_0().w_full().flex().flex_col().child(div().w_full().max_w(px(WIDE)).mx_auto().child(self.home_head(cx)));
         if self.state.receipts.iter().all(|r| r.deleted.is_some()) {
-            return div().flex_1().w_full().px(px(EDGE)).pt(px(32.)).child(self.nothing(false, cx));
+            return page.child(div().w_full().px(px(EDGE)).pt(px(8.)).child(self.nothing(false, cx)));
         }
-        div().flex_1().min_h_0().w_full().flex().flex_col().child(
-            div().id("home").size_full().overflow_y_scroll().child(
-                div().flex().flex_col().w_full().max_w(px(WIDE)).mx_auto().px(px(EDGE)).pt(px(32.)).pb(px(48.)).gap(px(36.)).child(self.still_open(cx)).children(self.to_do(cx)).child(self.spent(w, cx)),
-            ),
-        )
+        let (stats, due, latest) = (self.stats(w, cx), self.to_do(cx), self.latest(cx));
+        let body = div().flex().flex_col().w_full().max_w(px(WIDE)).mx_auto().px(px(EDGE)).pt(px(4.)).pb(px(40.)).gap(px(GAP)).child(stats);
+        let body = if w >= TWO {
+            let side = (w * 0.36).min(460.);
+            body.child(
+                div()
+                    .flex()
+                    .items_start()
+                    .gap(px(GAP))
+                    .child(div().flex_1().min_w_0().child(self.spent(w - side - GAP, cx)))
+                    .child(div().flex().flex_col().flex_shrink_0().w(px(side)).gap(px(GAP)).children(due).child(latest)),
+            )
+        } else {
+            body.children(due).child(self.spent(w, cx)).child(latest)
+        };
+        page.child(div().id("home").flex_1().min_h_0().w_full().overflow_y_scroll().child(body))
     }
 
-    /// What is still to be paid back.
-    fn still_open(&self, cx: &mut Context<Self>) -> Div {
-        let t = cx.look().clone();
-        let there = || self.state.receipts.iter().filter(|r| r.deleted.is_none());
-        let (open, checked) = (sum(there()).open, sum(there().filter(|r| r.status == Status::Checked)).open);
-        let below = match (open, checked) {
-            (0, _) => "nichts mehr offen".to_string(),
-            (_, 0) => "noch offen".to_string(),
-            (a, b) if a == b => "noch offen, alles geprüft".to_string(),
-            _ => format!("noch offen, davon {} geprüft", format::money(checked, "EUR")),
-        };
+    fn home_head(&self, cx: &mut Context<Self>) -> Div {
         let queue = self.to_review().len();
         let pays = self.pages().contains(&Page::Payouts) && !self.dues().is_empty();
-        div()
-            .flex()
-            .items_center()
-            .gap(px(12.))
-            .child(div().flex_1().min_w_0().child(div().text_size(px(40.)).line_height(px(48.)).strong().child(rolling("open", &format::money(open, "EUR"), 48.))).child(div().digits().text_color(t.muted).child(below)))
+        self.page_head("Übersicht", "", cx)
             .when(pays, |d| d.child(button("pay", Kind::Plain, cx).child("Auszahlen").on_click(cx.listener(|this, _, w, cx| this.go(Page::Payouts, w, cx)))))
-            .when(queue > 0, |d| d.child(button("review", Kind::Plain, cx).child(format!("{} prüfen", receipts(queue))).on_click(cx.listener(|this, _, w, cx| this.start_review(w, cx)))))
+            .when(queue > 0, |d| d.child(button("review", Kind::Primary, cx).child(format!("{} prüfen", receipts(queue))).on_click(cx.listener(|this, _, w, cx| this.start_review(w, cx)))))
+    }
+
+    /// What is still to be paid back, what is ready for it, whose turn it is and what waits to be checked. Each leads to what it is made of.
+    fn stats(&self, width: f32, cx: &mut Context<Self>) -> Div {
+        let t = cx.look().clone();
+        let there = || self.state.receipts.iter().filter(|r| r.deleted.is_none());
+        let euro = |c: i64| format::money(c, "EUR");
+        let (open, checked) = (sum(there()).open, sum(there().filter(|r| r.status == Status::Checked)).open);
+        let note = match (open, checked) {
+            (0, _) => "nichts mehr offen".to_string(),
+            (_, 0) => "noch nichts davon geprüft".to_string(),
+            (a, b) if a == b => "alles geprüft".to_string(),
+            _ => format!("davon {} geprüft", euro(checked)),
+        };
+        let leads = |d: Stateful<Div>| d.cursor_pointer().tab_index(0).role(Role::Button).hover(|s| s.border_color(t.line_strong).bg(t.hover)).focus_visible(|s| s.border_color(t.accent));
+        let mut all = vec![stat("stat-open", "Noch offen", rolling("open", &euro(open), 36.), note, cx)];
+        if self.pages().contains(&Page::Payouts) {
+            let dues = self.dues();
+            let note = match dues.len() {
+                0 => "niemand wartet auf Geld".to_string(),
+                1 => "an 1 Person".to_string(),
+                n => format!("an {n} Personen"),
+            };
+            all.push(leads(stat("stat-pay", "Auszuzahlen", euro(dues.iter().map(|d| d.payout.total()).sum()), note, cx)).on_click(cx.listener(|this, _, w, cx| this.go(Page::Payouts, w, cx))));
+        }
+        let due: Vec<&Receipt> = there().filter(|r| self.is_at(r, &Place::Turn)).collect();
+        let note = if due.is_empty() { "alles erledigt".to_string() } else { euro(due.iter().filter_map(|r| r.euro()).sum()) };
+        all.push(leads(stat("stat-turn", "Du bist dran", receipts(due.len()), note, cx)).on_click(cx.listener(|this, _, w, cx| this.go_place(Place::Turn, w, cx))));
+        let waits: Vec<&Receipt> = there().filter(|r| self.is_at(r, &Place::Check)).collect();
+        all.push(leads(stat("stat-check", "Zu prüfen", receipts(waits.len()), if waits.is_empty() { "nichts wartet".to_string() } else { euro(waits.iter().filter_map(|r| r.euro()).sum()) }, cx)).on_click(cx.listener(|this, _, w, cx| this.go_place(Place::Check, w, cx))));
+        // two in a row where four would be cut off
+        let least = if width >= 820. { 0. } else { (width - GAP) / 2. - 1. };
+        div().flex().flex_wrap().gap(px(GAP)).children(all.into_iter().map(|s| s.w_auto().min_w(px(least))))
+    }
+
+    /// A line of a card that leads to something.
+    #[allow(clippy::too_many_arguments)]
+    fn entry(&self, id: impl Into<ElementId>, sign: &'static str, first: String, second: String, euro: Option<i64>, ends: (bool, bool), cx: &App) -> Stateful<Div> {
+        let t = cx.look().clone();
+        div()
+            .id(id)
+            .flex()
+            .w_full()
+            .min_h(px(56.))
+            .px(px(16.))
+            .py(px(8.))
+            .gap(px(12.))
+            .items_center()
+            .when(!ends.0, |d| d.border_t_1().border_color(t.line))
+            .when(ends.1, |d| d.rounded_b(px(PANEL - 1.)))
+            .cursor_pointer()
+            .tab_index(0)
+            .role(Role::Button)
+            .hover(|s| s.bg(t.hover))
+            .focus_visible(|s| s.bg(t.selected))
+            .child(plate(sign, cx))
+            .child(div().flex_1().min_w_0().child(div().truncate().strong().child(first)).when(!second.is_empty(), |d| d.child(div().truncate().small().text_color(t.muted).child(second))))
+            .children(euro.map(|e| div().digits().strong().flex_shrink_0().child(format::money(e, "EUR"))))
+    }
+
+    fn headed(&self, name: &'static str, more: Option<Stateful<Div>>, cx: &App) -> Div {
+        let t = cx.look();
+        panel(cx).child(div().flex().h(px(48.)).items_center().pl(px(16.)).pr(px(6.)).border_b_1().border_color(t.line).child(div().flex_1().title().child(name)).children(more))
     }
 
     /// Whoever sits here has to act on these. First what there is to do, and then for what, as on the phone.
     fn to_do(&self, cx: &mut Context<Self>) -> Option<Div> {
-        let t = cx.look().clone();
         let mut due: Vec<&Receipt> = self.state.receipts.iter().filter(|r| self.is_at(r, &Place::Turn)).collect();
         due.sort_by_key(|r| (r.status != Status::Question, day_of(r), &r.id));
         let (n, waiting) = (due.len(), self.waiting());
         if n + waiting == 0 {
             return None;
         }
-        let row = |id: SharedString, first: bool, last: bool| {
-            div()
-                .id(id)
-                .flex()
-                .w_full()
-                .min_h(px(56.))
-                .px(px(INSET))
-                .py(px(8.))
-                .gap(px(14.))
-                .items_center()
-                .when(!first, |d| d.border_t_1().border_color(t.line))
-                .when(first, |d| d.rounded_t(px(PANEL - 1.)))
-                .when(last, |d| d.rounded_b(px(PANEL - 1.)))
-                .cursor_pointer()
-                .tab_index(0)
-                .role(Role::Button)
-                .hover(|s| s.bg(t.hover))
-                .focus_visible(|s| s.bg(t.selected))
-        };
-        let words = |first: String, second: String| div().flex_1().min_w_0().child(div().truncate().strong().child(first)).when(!second.is_empty(), |d| d.child(div().truncate().small().text_color(t.muted).child(second)));
-        let on = || icon("caret-right").size(px(12.)).text_color(t.faint);
         let shown = n.min(5);
-        let rows = due.iter().take(5).enumerate().map(|(i, r)| {
-            let id = r.id.clone();
-            row(format!("due-{}", r.id).into(), i == 0 && waiting == 0, i + 1 == shown)
-                .child(icon(category_icon(&r.fields.category)).size(px(18.)).text_color(t.muted))
-                .child(words(self.why(r), [r.title().to_string(), self.short_day(r)].join(", ")))
-                .children(r.euro().map(|e| div().digits().flex_shrink_0().child(format::money(e, "EUR"))))
-                .child(on())
-                .on_click(cx.listener(move |this, _, w, cx| this.go_to_receipt(id.clone(), w, cx)))
-        });
         let people = (waiting > 0).then(|| {
             let text = if waiting == 1 { "1 Person möchte Zugang".to_string() } else { format!("{waiting} Personen möchten Zugang") };
-            row("due-people".into(), true, n == 0).child(icon("users").size(px(18.)).text_color(t.muted)).child(words(text, String::new())).child(on()).on_click(cx.listener(|this, _, w, cx| this.go(Page::People, w, cx)))
+            self.entry("due-people", "users", text, String::new(), None, (true, n == 0), cx).on_click(cx.listener(|this, _, w, cx| this.go(Page::People, w, cx)))
         });
+        let rows: Vec<_> = due.iter().take(5).enumerate().map(|(i, r)| {
+            let id = r.id.clone();
+            self.entry(SharedString::from(format!("due-{}", r.id)), category_icon(&r.fields.category), self.why(r), [r.title().to_string(), self.short_day(r)].join(", "), r.euro(), (i == 0 && waiting == 0, i + 1 == shown), cx)
+                .on_click(cx.listener(move |this, _, w, cx| this.go_to_receipt(id.clone(), w, cx)))
+        }).collect();
         let all = (n > 5).then(|| button("due-all", Kind::Quiet, cx).child(format!("Alle {n}")).on_click(cx.listener(|this, _, w, cx| this.go_place(Place::Turn, w, cx))));
-        Some(div().flex().flex_col().gap(px(12.)).child(div().flex().items_center().child(div().flex_1().title().child("Du bist dran")).children(all)).child(panel(cx).children(people).children(rows)))
+        Some(self.headed("Du bist dran", all, cx).children(people).children(rows))
+    }
+
+    /// What came in last.
+    fn latest(&self, cx: &mut Context<Self>) -> Div {
+        let mut l: Vec<&Receipt> = self.state.receipts.iter().filter(|r| r.deleted.is_none()).collect();
+        l.sort_by_key(|r| (std::cmp::Reverse(r.created), &r.id));
+        let n = l.len().min(LATEST);
+        let rows: Vec<_> = l.into_iter().take(LATEST).enumerate().map(|(i, r)| {
+            let id = r.id.clone();
+            let who = if self.state.all { self.state.person_name(&r.person).to_string() } else { self.state.lists.category(&r.fields.category).unwrap_or_default().to_string() };
+            let second = [self.short_day(r), who].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
+            self.entry(SharedString::from(format!("latest-{}", r.id)), category_icon(&r.fields.category), r.title().to_string(), second, r.euro(), (i == 0, i + 1 == n), cx)
+                .on_click(cx.listener(move |this, _, w, cx| this.go_to_receipt(id.clone(), w, cx)))
+        }).collect();
+        let all = button("latest-all", Kind::Quiet, cx).child("Alle").on_click(cx.listener(|this, _, w, cx| this.go_place(Place::All, w, cx)));
+        self.headed("Zuletzt", Some(all), cx).children(rows)
     }
 
     /// What somebody has to do with a receipt, in the words of whoever asks.
@@ -174,6 +230,8 @@ impl Desk {
         let there: Vec<&Receipt> = self.state.receipts.iter().filter(|r| r.deleted.is_none()).collect();
         let slots = slots(&there, self.home.span, self.clock);
         let total: i64 = slots.iter().map(|s| s.euro).sum();
+        let before = self.clock.with_day(1).unwrap_or(self.clock) - Months::new(1);
+        let last: i64 = self::slots(&there, Span::Month, before).iter().map(|s| s.euro).sum();
         let most = slots.iter().map(|s| s.euro).max().unwrap_or(0).max(1);
         let year = self.home.span == Span::Year;
         let spans = segments("span", &["Monat", "Jahr"], self.home.span as usize, move |i, _, cx| me.update(cx, |this, cx| {
@@ -230,7 +288,7 @@ impl Desk {
                     .items_start()
                     .px(px(INSET))
                     .pt(px(16.))
-                    .child(div().flex_1().min_w_0().child(div().text_color(t.muted).child(format!("Ausgaben {}", self.span().label(self.clock)))).child(div().pt(px(2.)).text_size(px(22.)).line_height(px(30.)).digits().child(format::money(total, "EUR"))))
+                    .child(div().flex_1().min_w_0().child(div().text_color(t.muted).child(format!("Ausgaben {}", self.span().label(self.clock)))).child(div().pt(px(2.)).figure().digits().child(format::money(total, "EUR"))).when(!year, |d| d.child(div().small().digits().text_color(t.muted).child(format!("{} im {}", format::money(last, "EUR"), format::month(before))))))
                     .child(spans),
             )
             .child(div().relative().flex().mx(px(INSET)).mt(px(24.)).h(px(PLOT + 1.)).border_b_1().border_color(t.line_strong).children(bars).children(tip))
@@ -249,7 +307,7 @@ impl Desk {
         let groups = group(&of, BY[by], &self.state.lists, &self.state.trips, |p| self.state.person_name(p).to_string());
         let tabs = ["Kategorie", "Reise", "Person"].into_iter().take(many).enumerate().map(|(i, l)| {
             let on = i == by;
-            div().id(("by", i)).cursor_pointer().tab_index(0).role(Role::Tab).text_color(if on { t.ink } else { t.faint }).hover(|s| s.text_color(t.ink)).focus_visible(|s| s.text_color(t.accent)).child(meta(l)).on_click(cx.listener(move |this, _, _, cx| {
+            div().id(("by", i)).cursor_pointer().tab_index(0).role(Role::Tab).text_color(if on { t.ink } else { t.faint }).hover(|s| s.text_color(t.ink)).focus_visible(|s| s.text_color(t.accent)).child(div().small().strong().child(l)).on_click(cx.listener(move |this, _, _, cx| {
                 this.home.by = i;
                 cx.notify();
             }))

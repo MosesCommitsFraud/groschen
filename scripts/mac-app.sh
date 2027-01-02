@@ -18,7 +18,7 @@ cp LICENSE "$app/Contents/Resources/Lizenzen/"
 cp crates/app/assets/icons/LICENSE.txt "$app/Contents/Resources/Lizenzen/Phosphor Icons.txt"
 cp crates/export/fonts/OFL-IBMPlexSans.txt "$app/Contents/Resources/Lizenzen/IBM Plex Sans.txt"
 cp crates/app/assets/fonts/OFL-FamiljenGrotesk.txt "$app/Contents/Resources/Lizenzen/Familjen Grotesk.txt"
-cp crates/app/assets/fonts/OFL-GeistMono.txt "$app/Contents/Resources/Lizenzen/Geist Mono.txt"
+cp crates/app/assets/fonts/OFL-Geist.txt "$app/Contents/Resources/Lizenzen/Geist.txt"
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

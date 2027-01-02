@@ -172,6 +172,8 @@ pub struct Chat {
     pub at: i64,
     /// About the receipts of everybody: only to be shown while those are.
     pub all: bool,
+    /// A name somebody gave it. Empty: its first question.
+    pub title: String,
     pub turns: Vec<Said>,
 }
 
@@ -179,6 +181,11 @@ pub struct Chat {
 #[serde(default)]
 pub struct Said {
     pub question: String,
+    /// Receipts somebody put to the question, by their ids.
+    pub about: Vec<String>,
+    /// When it was asked, and how many seconds the answer took.
+    pub at: i64,
+    pub took: u32,
     /// None: it is still on its way, or it never came.
     pub told: Option<Told>,
     pub problem: String,

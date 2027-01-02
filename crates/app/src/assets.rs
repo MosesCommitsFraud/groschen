@@ -12,12 +12,8 @@ pub struct Assets;
 
 impl AssetSource for Assets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
-        match path {
-            "app/icon.svg" => return Ok(Some(Cow::Borrowed(include_bytes!("../../../assets/icon.svg")))),
-            // up to 32 points: two coins, so that the gaps stay open. GPUI draws a picture at the size it gives itself
-            // and scales that without smoothing, so this one has to say how small it will be.
-            "app/icon-small.svg" => return Ok(Some(Cow::Owned(include_str!("../../../assets/icon-klein.svg").replacen("<svg ", "<svg width=\"22\" height=\"22\" ", 1).into_bytes()))),
-            _ => {}
+        if path == "app/icon.svg" {
+            return Ok(Some(Cow::Borrowed(include_bytes!("../../../assets/icon.svg"))));
         }
         let path = match path {
             "icons/close.svg" | "icons/circle-x.svg" => "icons/x.svg",

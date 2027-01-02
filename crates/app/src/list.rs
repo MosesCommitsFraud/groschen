@@ -165,6 +165,7 @@ struct Columns {
     date: bool,
     person: bool,
     category: bool,
+    trip: bool,
     status: bool,
 }
 
@@ -172,15 +173,16 @@ const COL_ICON: f32 = 34.;
 const COL_DATE: f32 = 88.;
 const COL_PERSON: f32 = 156.;
 const COL_CATEGORY: f32 = 150.;
+const COL_TRIP: f32 = 170.;
 const COL_STATUS: f32 = 138.;
-const COL_AMOUNT: f32 = 100.;
+const COL_AMOUNT: f32 = 112.;
 const BETWEEN: f32 = 16.;
 /// From this width on the head of the list has room for the choice of the category.
 const CATEGORY_FROM: f32 = 820.;
 
 impl Columns {
-    fn of(width: f32, everybody: bool) -> Self {
-        Self { date: width >= 620., status: width >= 620., person: everybody && width >= 860., category: width >= if everybody { 980. } else { 820. } }
+    fn of(width: f32, everybody: bool, trips: bool) -> Self {
+        Self { date: width >= 620., status: width >= 620., person: everybody && width >= 860., category: width >= if everybody { 980. } else { 820. }, trip: trips && width >= if everybody { 1180. } else { 1000. } }
     }
 }
 
@@ -684,13 +686,14 @@ impl Desk {
             .when(c.date, |d| d.child(cell(COL_DATE).child(head(Column::Date, "Datum", cx))))
             .when(c.person, |d| d.child(cell(COL_PERSON).child(head(Column::Person, "Person", cx))))
             .when(c.category, |d| d.child(cell(COL_CATEGORY).child(head(Column::Category, "Kategorie", cx))))
+            .when(c.trip, |d| d.child(cell(COL_TRIP).items_center().child(meta("Reise"))))
             .when(c.status, |d| d.child(cell(COL_STATUS).child(head(Column::Status, "Status", cx))))
             .child(cell(COL_AMOUNT).justify_end().child(head(Column::Amount, "Betrag", cx)))
     }
 
     pub fn render_list(&mut self, width: f32, window: &Window, cx: &mut Context<Self>) -> Div {
         let t = cx.look().clone();
-        let columns = Columns::of(width - 2. * EDGE, self.state.all);
+        let columns = Columns::of(width - 2. * EDGE, self.state.all, self.state.receipts.iter().any(|r| !r.fields.trip.is_empty()));
         let heads = columns.date;
         let words = self.filter_words();
         let filtered = !words.is_empty();
@@ -809,7 +812,7 @@ impl Desk {
         let person = self.state.person_name(&r.person).to_string();
         // what the receipt itself says, where the list shows euros
         let original = r.fields.gross.filter(|_| r.is_foreign() && r.euro().is_some()).map(|g| format::money(g, r.currency()));
-        let amount = div().flex().flex_col().w(px(COL_AMOUNT)).flex_shrink_0().items_end().child(div().digits().child(Self::amount_of(r))).when_some(original, |d, o| d.child(div().small().digits().text_color(t.muted).child(o))).when(!columns.status, |d| d.child(div().small().child(self.status(r, false, cx))));
+        let amount = div().flex().flex_col().w(px(COL_AMOUNT)).flex_shrink_0().items_end().child(div().digits().strong().text_size(px(14.5)).child(Self::amount_of(r))).when_some(original, |d, o| d.child(div().small().digits().text_color(t.muted).child(o))).when(!columns.status, |d| d.child(div().small().child(self.status(r, false, cx))));
         div()
             .relative()
             .w_full()
@@ -838,6 +841,7 @@ impl Desk {
                     .when(columns.date, |d| d.child(cell(COL_DATE).digits().child(day)))
                     .when(columns.person, |d| d.child(cell(COL_PERSON).child(who(&r.person, &person, 20., cx)).child(div().min_w_0().truncate().child(person))))
                     .when(columns.category, |d| d.child(cell(COL_CATEGORY).child(div().min_w_0().truncate().child(self.state.lists.category(&r.fields.category).unwrap_or("").to_string()))))
+                    .when(columns.trip, |d| d.child(cell(COL_TRIP).child(div().min_w_0().truncate().child(self.state.trip(&r.fields.trip).map(crate::trips::name).unwrap_or_default()))))
                     .when(columns.status, |d| d.child(cell(COL_STATUS).child(self.status(r, true, cx)).children(unsent)))
                     .child(amount),
             )

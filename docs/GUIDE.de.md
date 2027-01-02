@@ -136,5 +136,5 @@ Ein Admin entfernt es unter „Personen“, oder man selbst in den Einstellungen
 ## Wer sieht was
 
 - Jeder sieht nur die eigenen Belege.
-- Admins sehen in der Desktop-App unter „Alle“ die Belege aller Personen, auf Wunsch erst nach Windows Hello oder Touch ID. Auf dem iPhone sehen auch sie nur die eigenen.
+- Admins sehen in der Desktop-App unter „Alle“ die Belege aller Personen, auf Wunsch erst nach Windows Hello oder Touch ID, danach wird eine Woche lang nicht gefragt. Auf dem iPhone sehen auch sie nur die eigenen.
 - Was unsicher gelesen wurde, ist markiert und lässt sich mit einem Klick bestätigen oder ändern.

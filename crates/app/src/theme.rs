@@ -9,11 +9,11 @@ pub const BAR: f32 = 48.;
 /// The strip above the page, by which the window is moved.
 pub const TITLE_BAR: f32 = 48.;
 /// The heading of a page, without a line below it.
-pub const HEAD: f32 = 64.;
+pub const HEAD: f32 = 68.;
 /// Every button, field and select.
-pub const CONTROL: f32 = 28.;
+pub const CONTROL: f32 = 32.;
 /// The bar on the left, and what is left of it when it is folded.
-pub const SIDE: f32 = 228.;
+pub const SIDE: f32 = 248.;
 pub const RAIL: f32 = 48.;
 /// Distance of everything from the edge of its pane.
 pub const EDGE: f32 = 24.;
@@ -87,9 +87,9 @@ impl Tokens {
             paper: c(0xf5f6f6),
             head: c(0xf9faf9),
             ink: c(0x0f1110),
-            mid: c(0x464947),
-            muted: c(0x676a68),
-            faint: c(0x8b908d),
+            mid: c(0x3c3f3d),
+            muted: c(0x5b5f5d),
+            faint: c(0x7c817e),
             line: hsla(0., 0., 0., 0.082),
             line_strong: hsla(0., 0., 0., 0.145),
             hover: hsla(0., 0., 0., 0.032),
@@ -121,9 +121,9 @@ impl Tokens {
             paper: c(0x0d0f0e),
             head: c(0x1b1d1c),
             ink: c(0xedefee),
-            mid: c(0xbcbebd),
-            muted: c(0x989a99),
-            faint: c(0x757877),
+            mid: c(0xc8cac9),
+            muted: c(0xa3a6a4),
+            faint: c(0x7f8381),
             line: alpha(c(0xf2f2f2), 0.075),
             line_strong: alpha(c(0xf2f2f2), 0.133),
             hover: alpha(c(0xffffff), 0.04),
@@ -192,13 +192,23 @@ pub fn install(t: Tokens, cx: &mut App) {
     cx.set_global(t);
 }
 
-pub const FONT: &str = "Familjen Grotesk";
+/// Made for screens: open shapes that stay clear at the sizes of a desktop window. The phone has [`BRAND`] throughout,
+/// where type is larger.
+pub const FONT: &str = "Geist";
+/// Only the name of the app, see [`crate::ui::wordmark`].
+pub const BRAND: &str = "Familjen Grotesk";
 /// Names of columns and figures, keys: short words in capitals that are looked up, not read.
 pub const MONO: &str = "Geist Mono";
 
 /// Fixed weights: a variable font is not drawn the same way everywhere.
 pub fn load_fonts(cx: &App) {
-    let fonts: [&[u8]; 4] = [include_bytes!("../assets/fonts/FamiljenGrotesk-Regular.ttf"), include_bytes!("../assets/fonts/FamiljenGrotesk-Medium.ttf"), include_bytes!("../assets/fonts/FamiljenGrotesk-SemiBold.ttf"), include_bytes!("../assets/fonts/GeistMono-Medium.ttf")];
+    let fonts: [&[u8]; 5] = [
+        include_bytes!("../assets/fonts/Geist-Regular.ttf"),
+        include_bytes!("../assets/fonts/Geist-Medium.ttf"),
+        include_bytes!("../assets/fonts/Geist-SemiBold.ttf"),
+        include_bytes!("../assets/fonts/FamiljenGrotesk-SemiBold.ttf"),
+        include_bytes!("../assets/fonts/GeistMono-Medium.ttf"),
+    ];
     // without them the system's own face is drawn
     if let Err(e) = cx.text_system().add_fonts(fonts.map(std::borrow::Cow::Borrowed).into()) {
         eprintln!("fonts: {e}");
@@ -224,25 +234,25 @@ impl Look for App {
 pub trait Type: Styled + Sized {
     /// The name of a column or of a figure. Written in capitals by [`crate::ui::meta`].
     fn meta(self) -> Self {
-        self.font_family(MONO).text_size(rems(11. / REM)).line_height(rems(16. / REM)).strong()
+        self.font_family(MONO).text_size(rems(11.5 / REM)).line_height(rems(16. / REM)).strong()
     }
     /// Labels, second lines, hints.
     fn small(self) -> Self {
-        self.text_size(rems(12.5 / REM)).line_height(rems(17. / REM))
+        self.text_size(rems(13. / REM)).line_height(rems(18. / REM))
     }
     fn body(self) -> Self {
         self.text_size(rems(1.)).line_height(rems(20. / REM))
     }
     fn title(self) -> Self {
-        self.text_size(rems(15.5 / REM)).line_height(rems(22. / REM)).strong()
+        self.text_size(rems(16. / REM)).line_height(rems(22. / REM)).strong()
     }
     /// The name of a page.
     fn headline(self) -> Self {
-        self.text_size(rems(22. / REM)).line_height(rems(28. / REM)).strong()
+        self.text_size(rems(24. / REM)).line_height(rems(30. / REM)).strong()
     }
     /// The amount of a receipt.
     fn figure(self) -> Self {
-        self.text_size(rems(26. / REM)).line_height(rems(36. / REM)).strong()
+        self.text_size(rems(28. / REM)).line_height(rems(36. / REM)).strong()
     }
     fn strong(self) -> Self {
         self.font_weight(FontWeight::MEDIUM)

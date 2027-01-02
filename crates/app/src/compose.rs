@@ -26,6 +26,8 @@ pub enum Purpose {
     /// Why these receipts are not refunded.
     Reject(Vec<String>),
     RejectTrip(String),
+    /// To the AI.
+    Ask,
 }
 
 pub struct Compose {
@@ -61,6 +63,7 @@ impl Desk {
             Purpose::Add(_) => "Essen mit zwei Kunden, auf Kostenstelle Vertrieb",
             Purpose::Question(_) | Purpose::TripQuestion(_) => "Was fehlt oder ist unklar?",
             Purpose::Reject(_) | Purpose::RejectTrip(_) => "Warum wird das nicht erstattet?",
+            Purpose::Ask => "Was möchtest du wissen?",
         };
         let text = cx.new(|cx| TextareaState::new(window, cx).auto_grow(4, 12).placeholder(hint));
         let sub = cx.subscribe(&text, |_, _, e: &InputEvent, cx| {
@@ -243,6 +246,10 @@ impl Desk {
                     self.refresh(window, cx);
                 }
             }
+            Purpose::Ask => {
+                self.leave_compose(window, cx);
+                self.ask_spoken(text, window, cx);
+            }
             Purpose::TripQuestion(trip) | Purpose::RejectTrip(trip) => {
                 let status = if matches!(c.purpose, Purpose::RejectTrip(_)) { Status::Rejected } else { Status::Question };
                 if self.act(Action::SetTripStatus { trip, status, text }, cx) {
@@ -274,6 +281,7 @@ impl Desk {
             Purpose::Question(_) | Purpose::TripQuestion(_) => ("Rückfrage".to_string(), "Fragen"),
             Purpose::Reject(ids) if ids.len() > 1 => (format!("{} Belege ablehnen", ids.len()), "Ablehnen"),
             Purpose::Reject(_) | Purpose::RejectTrip(_) => ("Ablehnen".to_string(), "Ablehnen"),
+            Purpose::Ask => ("Frage diktieren".to_string(), "Fragen"),
         };
         let live = c.recorder.is_some();
         let ready = live || !(c.busy || c.opening || c.text.read(cx).value().trim().is_empty());
