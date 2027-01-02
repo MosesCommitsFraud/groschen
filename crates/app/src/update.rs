@@ -164,7 +164,14 @@ impl Desk {
         cx.spawn_in(window, async move |this, cx| {
             // the start belongs to the receipts
             cx.background_executor().timer(Duration::from_secs(10)).await;
-            while this.update_in(cx, |this, w, cx| this.look_for_update(w, cx)).is_ok() {
+            while this
+                .update_in(cx, |this, w, cx| {
+                    if this.prefs.auto_update {
+                        this.look_for_update(w, cx);
+                    }
+                })
+                .is_ok()
+            {
                 cx.background_executor().timer(EVERY).await;
             }
         })
