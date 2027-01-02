@@ -550,7 +550,7 @@ impl Desk {
         let sum = self.list.sum;
         let count = if sum.count == 1 { "1 Beleg".to_string() } else { format!("{} Belege", sum.count) };
         let money = |v: i64| div().strong().digits().child(format::money(v, "EUR"));
-        let below = div().flex().gap(px(4.)).text_color(t.muted).text_size(px(13.)).whitespace_nowrap().map(|d| match sum.open {
+        let below = div().flex().gap(px(4.)).text_color(t.muted).text_size(crate::theme::pt(13.)).whitespace_nowrap().map(|d| match sum.open {
             _ if sum.count == 0 => d.child(count),
             0 => d.child(format!("{count},")).child(money(sum.euro)),
             open => d.child(format!("{count}, noch offen")).child(money(open)),
@@ -803,7 +803,7 @@ impl Desk {
         let below = if columns.date { merchant } else { [day.clone(), merchant].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ") };
         // the name of a photo is not what it was for, as long as somebody is still finding that out
         let unknown = r.status == Status::Reading && r.fields.what.is_empty() && r.fields.merchant.is_empty();
-        let title = div().truncate().line_height(px(19.)).strong().when(unknown, |d| d.text_color(t.muted)).child(if unknown { "Neuer Beleg".to_string() } else { r.title().to_string() });
+        let title = div().truncate().line_height(crate::theme::pt(19.)).strong().when(unknown, |d| d.text_color(t.muted)).child(if unknown { "Neuer Beleg".to_string() } else { r.title().to_string() });
         let what = div().flex_1().min_w_0().child(title).when(!below.is_empty(), |d| d.child(div().truncate().small().text_color(t.muted).child(below)));
         let cell = |w: f32| div().flex().w(px(w)).flex_shrink_0().items_center().gap(px(8.)).text_color(t.mid);
         let person = self.state.person_name(&r.person).to_string();

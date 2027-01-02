@@ -778,7 +778,7 @@ fn sums(s: &Settlement, cx: &App) -> Div {
 
 /// A control with its name before it.
 pub fn labelled(label: &'static str, control: impl IntoElement, cx: &App) -> Div {
-    div().flex().child(div().w(px(LABEL)).flex_shrink_0().h(px(CONTROL)).flex().items_center().text_color(cx.look().muted).child(label)).child(div().flex_1().min_w_0().child(control))
+    div().flex().child(div().w(crate::theme::pt(LABEL)).flex_shrink_0().h(px(CONTROL)).flex().items_center().text_color(cx.look().muted).child(label)).child(div().flex_1().min_w_0().child(control))
 }
 
 #[cfg(test)]

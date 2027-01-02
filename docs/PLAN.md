@@ -100,8 +100,8 @@ The server checks on **every** request who a receipt belongs to. Only the admin 
 - It starts on the **overview**: on top what is still open as one large amount, below it what waits for the person, first what there is to do and then for what. Then what was spent in the month or year, as bars with a table by category, trip or person in the same card.
 - On the left a bar that leads to the overview and to the receipts: by what has to be done (“Du bist dran”, your turn; “Zu prüfen”, to check; “Auszahlen”, pay out; “Erledigt”, done), by trip and, for admins, by person. The headings “Reisen” (trips) and “Personen” (people) open their pages. It takes the whole height: at the top the company name, under which admins choose between everybody's receipts and their own, and the search, at the bottom the settings. It folds down to its icons. Choosing and folding happen at once, nothing in it moves. In a narrow window it turns into a menu in the title bar.
 - The strip above the page does not name the page again: it folds the bar, says what is going on and has “Neuer Beleg” (new receipt).
-- **Settings:** their parts stand in the bar in place of the pages, Esc leads back. General (colors, animations, start, checking, compiling), access (recovery key, disconnecting, deleting everything where it is allowed), devices, usage, AI, storage, for admins the company (people, lists, deleting and storage, per diem), keyboard, about.
-- **Usage** (“Nutzung”) shows for 30 days or 12 months how many receipts were entered, as a photo, PDF or e-invoice, who filled in the fields and what space they take, broken down by person or model.
+- **Settings:** a window of their own over the page, which stays where it was. On the left a search that also finds single settings, and the parts; Esc, the cross or a click beside it closes it. General (start, checking, compiling), appearance (light, dark or like the system as small pictures, type size, bar, animations), AI, access (recovery key, disconnecting, deleting everything where it is allowed), devices, storage, for admins the company (people, lists, deleting and storage), keyboard, about. How a device is connected is not told, only when the server cannot be reached.
+- **AI in the settings:** everybody chooses whether their receipts are read, which language they dictate in and with which microphone. Admins choose a model each for reading receipts, for questions and for dictation from what the server offers, or leave it to the server.
 - **While something loads,** a piece of a thin ring runs around. What is faster shows none.
 - Ctrl+K opens a **command menu** that finds receipts, trips, people, pages and commands.
 - **Checking one after the other** (“Prüfen”, admins): the receipt, what was read, and one key each for checked, ask, reject and skip. What looks odd comes first.
@@ -243,7 +243,7 @@ In order. Each one ends runnable, with tests, a new version and an updated plan.
 - [x] iPhone: usable without a server, devices, recovery key, AI, storage and categories in the settings, calendar
 - [x] iPhone: light or dark and “Über Groschen” in the settings, categories and storage only to look at, dictation as a sheet
 - [x] Only admins add categories, and they set what may be deleted and when devices free storage: enforced by the server, set in the desktop app, followed by the iPhone
-- [x] Desktop: recovery key, AI, storage and usage in the settings
+- [x] Desktop: recovery key, AI, storage and appearance in the settings, which have a window of their own with a search
 - [ ] Desktop: show the icons of the categories and pick them, calendar
 - [ ] Desktop: pick another typeface
 - [x] App Store Connect: app created, store page in German and English, texts in [`APPSTORE.md`](APPSTORE.md). Nothing uploaded or submitted

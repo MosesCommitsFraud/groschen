@@ -100,8 +100,8 @@ Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte ver
 - Start ist die **Übersicht**: oben groß, was noch offen ist, darunter, was auf die Person wartet, erst was zu tun ist und dann wofür. Danach die Ausgaben im Monat oder Jahr, als Balken mit einer Tabelle nach Kategorie, Reise oder Person in derselben Karte.
 - Links eine Leiste, die zur Übersicht und zu den Belegen führt: nach dem, was zu tun ist (Du bist dran, Zu prüfen, Auszahlen, Erledigt), nach Reise und, für Admins, nach Person. Die Überschriften „Reisen“ und „Personen“ öffnen deren Seiten. Sie reicht über die ganze Höhe: Oben stehen der Firmenname, unter dem Admins zwischen allen und den eigenen Belegen wählen, und die Suche, unten die Einstellungen. Sie lässt sich bis auf die Icons einklappen. Auswählen und Einklappen gehen sofort, nichts darin bewegt sich. Im schmalen Fenster wird daraus ein Menü in der Titelleiste.
 - Der Streifen über der Seite nennt die Seite nicht noch einmal: Er klappt die Leiste ein, sagt, was gerade läuft, und hat „Neuer Beleg“.
-- **Einstellungen:** Ihre Bereiche stehen in der Leiste anstelle der Seiten, Esc führt zurück. Allgemein (Farben, Animationen, Start, Prüfen, Zusammenstellen), Zugang (Wiederherstellungsschlüssel, trennen, alles löschen, wo es erlaubt ist), Geräte, Nutzung, KI, Speicher, für Admins Verwaltung (Personen, Listen, Löschen und Speicher, Tagegeld), Tastatur, Über Groschen.
-- **Nutzung** zeigt für 30 Tage oder 12 Monate, wie viele Belege eingetragen wurden, als Foto, PDF oder E-Rechnung, wer die Felder ausgefüllt hat und was sie an Platz brauchen, aufgeschlüsselt nach Person oder Modell.
+- **Einstellungen:** ein eigenes Fenster über der Seite, die bleibt, wo sie war. Links eine Suche, die auch einzelne Einstellungen findet, und die Bereiche; Esc, das Kreuz oder ein Klick daneben schließt es. Allgemein (Start, Prüfen, Zusammenstellen), Darstellung (hell, dunkel oder wie das System als kleine Bilder, Schriftgröße, Leiste, Animationen), KI, Zugang (Wiederherstellungsschlüssel, trennen, alles löschen, wo es erlaubt ist), Geräte, Speicher, für Admins Verwaltung (Personen, Listen, Löschen und Speicher), Tastatur, Über Groschen. Wie ein Gerät verbunden ist, steht dort nicht, nur wenn der Server nicht erreichbar ist.
+- **KI in den Einstellungen:** Jeder wählt, ob die eigenen Belege gelesen werden, in welcher Sprache und mit welchem Mikrofon diktiert wird. Admins wählen aus dem, was der Server anbietet, je ein Modell zum Lesen, für Fragen und für Diktate, oder überlassen es dem Server.
 - **Solange etwas lädt,** läuft ein Stück eines dünnen Rings um. Was schneller geht, zeigt keinen.
 - Strg+K öffnet ein **Befehlsmenü**, das Belege, Reisen, Personen, Seiten und Befehle findet.
 - **Prüfen am Stück** (Admins): der Beleg, das Gelesene und je eine Taste für Geprüft, Rückfrage, Ablehnen und Überspringen. Auffälliges kommt zuerst.
@@ -243,7 +243,7 @@ Der Reihe nach. Jeder endet lauffähig, mit Tests, neuer Version und aktualisier
 - [x] iPhone: ohne Server nutzbar, Geräte, Wiederherstellungsschlüssel, KI, Speicher und Kategorien in den Einstellungen, Kalender
 - [x] iPhone: hell oder dunkel und „Über Groschen“ in den Einstellungen, Kategorien und Speicher nur zum Ansehen, Diktat als Blatt
 - [x] Nur Admins legen Kategorien an, und sie legen fest, was gelöscht werden darf und wann Geräte Speicher freigeben: vom Server durchgesetzt, in der Desktop-App eingestellt, vom iPhone befolgt
-- [x] Desktop: Wiederherstellungsschlüssel, KI, Speicher und Nutzung in den Einstellungen
+- [x] Desktop: Wiederherstellungsschlüssel, KI, Speicher und Darstellung in den Einstellungen, die ein eigenes Fenster mit Suche haben
 - [ ] Desktop: Icons der Kategorien zeigen und auswählen, Kalender
 - [ ] Desktop: eine andere Schriftart aussuchen
 - [x] App Store Connect: App angelegt, Store-Seite auf Deutsch und Englisch, Texte in [`APPSTORE.de.md`](APPSTORE.de.md). Nichts hochgeladen oder eingereicht

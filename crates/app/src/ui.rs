@@ -37,8 +37,8 @@ pub fn button(id: impl Into<ElementId>, kind: Kind, cx: &App) -> Stateful<Div> {
         .rounded(px(RADIUS))
         .border_1()
         .border_color(transparent_black())
-        .text_size(px(13.))
-        .line_height(px(20.))
+        .text_size(crate::theme::pt(13.))
+        .line_height(crate::theme::pt(20.))
         .strong()
         .whitespace_nowrap()
         .cursor_pointer()
@@ -72,7 +72,7 @@ pub fn meta(text: &str) -> Div {
 /// A key to press, as it is written on the keyboard.
 pub fn kbd(text: impl Into<SharedString>, cx: &App) -> Div {
     let t = cx.look();
-    div().flex().flex_shrink_0().h(px(18.)).px(px(5.)).items_center().rounded(px(4.)).border_1().border_color(t.line_strong).text_color(t.muted).meta().text_size(px(10.5)).child(text.into())
+    div().flex().flex_shrink_0().h(px(18.)).px(px(5.)).items_center().rounded(px(4.)).border_1().border_color(t.line_strong).text_color(t.muted).meta().text_size(crate::theme::pt(10.5)).child(text.into())
 }
 
 /// The main modifier with another key: "Strg K", "⌘K".
@@ -174,8 +174,8 @@ pub fn badge(text: &str, tone: Tone, cx: &App) -> Div {
         .border_color(line)
         .bg(bg)
         .text_color(fg)
-        .text_size(px(10.))
-        .line_height(px(12.))
+        .text_size(crate::theme::pt(10.))
+        .line_height(crate::theme::pt(12.))
         .strong()
         .whitespace_nowrap()
         .children(text.to_uppercase().chars().map(|c| if c == ' ' { div().w(px(3.)) } else { div().child(c.to_string()) }))

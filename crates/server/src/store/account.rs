@@ -2,12 +2,14 @@
 
 use super::people::{clean, hash, new_code, put_lists, remove, save};
 use super::{Result, Store, admin, invalid, lists, line, meta, not_allowed, note, policy, receipts, set_meta, touch, who};
-use groschen_link::proto::{Account, Stored};
+use groschen_link::proto::{Account, Chosen, Job, Stored};
 use groschen_model::{Action, Item, Policy};
 use rusqlite::{Connection, OptionalExtension, params};
 
 /// The model an admin has chosen, in place of the one from the settings.
 pub const MODEL: &str = "ai_model";
+const MODEL_ASK: &str = "ai_model_ask";
+const MODEL_LISTEN: &str = "ai_model_listen";
 
 pub(super) fn uses_ai(c: &Connection, person: &str) -> Result<bool> {
     Ok(!c.query_row("SELECT EXISTS(SELECT 1 FROM without_ai WHERE person=?1)", [person], |r| r.get::<_, bool>(0))?)
@@ -98,16 +100,29 @@ impl Store {
         })
     }
 
-    pub fn set_model(&self, device: &str, model: &str) -> Result<()> {
+    /// The models chosen by the admins.
+    pub fn chosen(&self) -> Result<Chosen> {
+        self.read(|c| {
+            let get = |key| Ok::<String, super::Refused>(meta(c, key)?.unwrap_or_default());
+            Ok(Chosen { read: get(MODEL)?, ask: get(MODEL_ASK)?, listen: get(MODEL_LISTEN)? })
+        })
+    }
+
+    pub fn set_model(&self, device: &str, job: Job, model: &str) -> Result<()> {
+        let (key, name) = match job {
+            Job::Read => (MODEL, "KI-Modell"),
+            Job::Ask => (MODEL_ASK, "KI-Modell für Fragen"),
+            Job::Listen => (MODEL_LISTEN, "KI-Modell für Diktate"),
+        };
         let model = clean(model, 300);
         self.write(|tx| {
             let w = admin(tx, device)?;
-            let old: String = meta(tx, MODEL)?.unwrap_or_default();
+            let old: String = meta(tx, key)?.unwrap_or_default();
             if old == model {
                 return Ok(());
             }
-            set_meta(tx, MODEL, &model)?;
-            note(tx, "company", self.now(), w.by(), &[line("KI-Modell", old, model)])
+            set_meta(tx, key, &model)?;
+            note(tx, "company", self.now(), w.by(), &[line(name, old, model)])
         })
     }
 

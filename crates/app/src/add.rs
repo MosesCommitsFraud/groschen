@@ -121,6 +121,7 @@ impl Desk {
     /// Opens a receipt that has just been made, even if it does not match the filter.
     pub fn show_new(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
         self.refresh(window, cx);
+        self.settings.open = false;
         if self.page != crate::desk::Page::Receipts {
             self.go(crate::desk::Page::Receipts, window, cx);
         }

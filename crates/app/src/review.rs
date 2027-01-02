@@ -131,7 +131,7 @@ impl Desk {
             .child(div().min_w_0().truncate().title().child(receipt.title().to_string()))
             .child(div().pl(px(6.)).flex_shrink_0().child(self.status(receipt, false, cx)))
             .child(div().flex_1())
-            .child(div().flex_shrink_0().digits().text_size(px(13.)).text_color(t.muted).child(format!("{} von {n}", r.at + 1)))
+            .child(div().flex_shrink_0().digits().text_size(crate::theme::pt(13.)).text_color(t.muted).child(format!("{} von {n}", r.at + 1)))
             .child(button("skip", Kind::Quiet, cx).child("Überspringen").child(kbd("→".to_string(), cx)).on_click(cx.listener(|this, _, w, cx| this.skip_receipt(w, cx))))
             .child(icon_button("end-review", "x", "Beenden (Esc)", cx).on_click(cx.listener(|this, _, w, cx| this.go(Page::Home, w, cx))))
             .child(div().absolute().left_0().bottom(px(-1.)).h(px(2.)).bg(t.coin()).with_spring("review-part", SpringAnimation::new(SpringConfig::new(220., 30., 1.)).to(px(part)), |d, x| d.w(relative(f32::from(x) / 1000.))))

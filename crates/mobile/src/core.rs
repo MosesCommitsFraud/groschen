@@ -344,7 +344,7 @@ impl Core {
 
     /// Turns a recording (WAV, 16 kHz, mono) into text.
     pub async fn transcribe(&self, wav: Vec<u8>) -> Result<String, CoreError> {
-        Ok(self.client.transcribe(wav).await?)
+        Ok(self.client.transcribe(wav, Some("de".into())).await?)
     }
 
     /// Newest first.

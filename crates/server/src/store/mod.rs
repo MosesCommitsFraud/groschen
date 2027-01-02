@@ -11,7 +11,6 @@ mod queue;
 mod receipts;
 mod snapshot;
 
-pub use account::MODEL;
 pub use files::ROOM;
 pub use keep::{Purged, kept_until};
 pub use people::CODE_MINUTES;

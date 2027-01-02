@@ -67,7 +67,7 @@ impl Desk {
         if let crate::update::Update::Ready(o, _) = &self.update {
             all.push(button("update", Kind::Quiet, cx).occlude().text_color(t.accent).child(icon("arrow-circle-up")).when(!short, |b| b.child("Aktualisieren")).tip(format!("Version {} ist da. Groschen startet dafür kurz neu.", o.version)).on_click(cx.listener(|this, _, w, cx| this.install_update(w, cx))).into_any_element());
         }
-        let quiet = || div().flex().h(px(CONTROL)).min_w_0().items_center().gap(px(6.)).px(px(if short { 0. } else { 8. })).text_size(px(13.)).text_color(t.muted);
+        let quiet = || div().flex().h(px(CONTROL)).min_w_0().items_center().gap(px(6.)).px(px(if short { 0. } else { 8. })).text_size(crate::theme::pt(13.)).text_color(t.muted);
         if self.state.standing == Standing::Ready && !self.state.online {
             all.push(quiet().id("offline").occlude().flex_shrink_0().child(icon("cloud-slash")).when(!short, |d| d.child("Offline")).tip("Änderungen werden übertragen, sobald der Server erreichbar ist").into_any_element());
         }
@@ -162,15 +162,13 @@ impl Desk {
             })
     }
 
-    /// Where the receipts are: by what has to be done, by trip, by person. Folded, only the icons are left. In the
-    /// settings their parts stand here instead.
+    /// Where the receipts are: by what has to be done, by trip, by person. Folded, only the icons are left.
     pub fn sidebar(&self, window: &Window, cx: &mut Context<Self>) -> Stateful<Div> {
         let t = cx.look().clone();
         let folded = self.prefs.folded;
-        let settings = self.page == Page::Settings;
-        let rows = if settings { self.settings_entries(folded, cx) } else { self.entries_of_pages(cx) };
+        let rows = self.entries_of_pages(cx);
         let foot = div().flex_shrink_0().p(px(MARGIN)).border_t_1().border_color(t.line).child(
-            entry("settings", false, folded.then(|| "Einstellungen".into()), cx).child(glyph("gear", t.muted)).child(label("Einstellungen")).on_click(cx.listener(|this, _, w, cx| this.go(Page::Settings, w, cx))),
+            entry("settings", false, folded.then(|| "Einstellungen".into()), cx).child(glyph("gear", t.muted)).child(label("Einstellungen")).on_click(cx.listener(|this, _, w, cx| this.open_settings(Default::default(), w, cx))),
         );
         div()
             .id("side")
@@ -184,8 +182,8 @@ impl Desk {
             .border_r_1()
             .border_color(t.line)
             .child(self.company(window, cx))
-            .child(div().id(if settings { "parts" } else { "places" }).flex_1().min_h_0().overflow_y_scroll().px(px(MARGIN)).pb(px(MARGIN)).flex().flex_col().children(rows))
-            .when(!settings, |d| d.child(foot))
+            .child(div().id("places").flex_1().min_h_0().overflow_y_scroll().px(px(MARGIN)).pb(px(MARGIN)).flex().flex_col().children(rows))
+            .child(foot)
     }
 
     fn entries_of_pages(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -270,14 +268,15 @@ impl Desk {
     /// All pages in one menu.
     fn open_pages(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let n = self.waiting();
-        let mut pages = self.pages();
-        pages.push(Page::Settings);
+        let pages = self.pages();
         let mut c: Vec<Choice> = pages.iter().map(|p| Choice::new(p.name(), p.name()).icon(p.icon()).detail(if *p == Page::People && n > 0 { format!("{n} neu") } else { String::new() })).collect();
         if self.side_w == 0. && self.state.me.admin && matches!(self.page, Page::Home | Page::Receipts | Page::Trips) {
             c.push(Choice::new("switch", if self.state.all { "Nur meine Belege" } else { "Belege aller zeigen" }).icon("users").line());
         }
+        c.push(Choice::new("settings", "Einstellungen").icon("gear").line());
         self.choose("pages", c, self.page.name(), false, move |this, v, w, cx| match pages.iter().find(|p| p.name() == v) {
             Some(p) => this.go(*p, w, cx),
+            None if v == "settings" => this.open_settings(Default::default(), w, cx),
             None => this.switch_all(!this.state.all, w, cx),
         }, window, cx);
     }
@@ -291,7 +290,7 @@ fn mark(size: f32) -> Img {
 /// Windows' own buttons, 46 px wide like everywhere. The system asks for what lies under the pointer and takes the
 /// first area it finds, which is why everything that can be clicked in the bar has to `occlude`. That way the snap
 /// layouts appear above the middle one.
-fn caption(maximized: bool, cx: &App) -> impl IntoElement + use<> {
+pub fn caption(maximized: bool, cx: &App) -> impl IntoElement + use<> {
     let t = cx.look().clone();
     let b = |id: &'static str, glyph: char, area: WindowControlArea, close: bool| {
         div()

@@ -99,7 +99,6 @@ pub enum Page {
     People,
     Lists,
     Rates,
-    Settings,
 }
 
 impl Page {
@@ -115,7 +114,6 @@ impl Page {
             Page::People => "Personen",
             Page::Lists => "Listen",
             Page::Rates => "Spesensätze",
-            Page::Settings => "Einstellungen",
         }
     }
 
@@ -131,7 +129,6 @@ impl Page {
             Page::People => "users",
             Page::Lists => "tag",
             Page::Rates => "globe",
-            Page::Settings => "gear",
         }
     }
 }
@@ -253,7 +250,7 @@ impl Desk {
             people: crate::people::People::new(window, cx),
             lists: Default::default(),
             rates: crate::rates::RatesPage::new(window, cx),
-            settings: Default::default(),
+            settings: crate::settings::Settings::new(window, cx),
             viewer: cx.new(|_| Viewer::new(client.clone())),
             popup: None,
             toast: None,
@@ -325,6 +322,7 @@ impl Desk {
         if before != self.state.standing {
             window.focus(&self.focus, cx);
             self.page = self.start_page();
+            self.settings.open = false;
         }
         self.arrange(cx);
         if self.open.is_some() && self.open_receipt().is_none() {
@@ -342,11 +340,11 @@ impl Desk {
             self.look_for_people(window, cx);
         }
         self.go_on_reviewing(window, cx);
-        if self.page == Page::Settings {
+        if self.settings.open {
             self.retry_settings(cx);
         }
         // somebody is an admin no longer
-        if !self.pages().contains(&self.page) && self.page != Page::Settings && !(self.page == Page::Review && self.state.me.admin) {
+        if !self.pages().contains(&self.page) && !(self.page == Page::Review && self.state.me.admin) {
             self.go(Page::Receipts, window, cx);
         }
         cx.notify();
@@ -460,14 +458,11 @@ impl Desk {
         if self.page == Page::Review && page != Page::Review {
             self.leave_review(window, cx);
         }
-        if page == Page::Settings && self.page != Page::Settings {
-            self.settings.back = if self.page == Page::Review { Page::Home } else { self.page };
-        }
+        self.settings.open = false;
         self.page = page;
         match page {
             Page::People => self.load_people(window, cx),
             Page::Lists => self.fill_lists(true, window, cx),
-            Page::Settings => self.load_settings(cx),
             Page::Payouts => self.choose_payout_if_gone(window),
             _ => {}
         }
@@ -507,6 +502,7 @@ impl Desk {
     }
 
     pub fn apply_theme(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        theme::set_letters(self.prefs.letters.size(), cx);
         theme::install(theme::Tokens::of(self.prefs.theme, window.appearance()), cx);
         window.refresh();
     }
@@ -694,6 +690,9 @@ impl Desk {
 
     /// Esc: step by step back to the list.
     fn cancel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.settings.open {
+            return self.leave_settings(window, cx);
+        }
         if self.page == Page::Home {
             return;
         }
@@ -712,8 +711,6 @@ impl Desk {
                 self.choose_payout(None, cx);
             } else if one && self.page == Page::People && self.leave_person(window, cx) {
                 cx.notify();
-            } else if self.page == Page::Settings {
-                self.go(self.settings.back, window, cx);
             } else {
                 self.go(Page::Receipts, window, cx);
             }
@@ -800,7 +797,7 @@ impl Desk {
     pub fn page_head(&self, name: impl Into<SharedString>, below: impl Into<SharedString>, cx: &App) -> Div {
         let (name, below) = (name.into(), below.into());
         let t = cx.look();
-        div().flex().h(px(HEAD)).flex_shrink_0().items_center().gap(px(8.)).px(px(EDGE)).child(div().flex_1().min_w_0().child(div().headline().truncate().child(name)).when(!below.is_empty(), |d| d.child(div().text_size(px(13.)).text_color(t.muted).truncate().child(below))))
+        div().flex().h(px(HEAD)).flex_shrink_0().items_center().gap(px(8.)).px(px(EDGE)).child(div().flex_1().min_w_0().child(div().headline().truncate().child(name)).when(!below.is_empty(), |d| d.child(div().text_size(crate::theme::pt(13.)).text_color(t.muted).truncate().child(below))))
     }
 
     /// Below the picture, at the height of what is done with the receipt.
@@ -1015,7 +1012,7 @@ impl Render for Desk {
         let side = self.side(window);
         self.side_w = side;
         div()
-            .key_context(if self.page == Page::Review && self.focus.is_focused(window) { "Desk Review" } else { "Desk" })
+            .key_context(if self.page == Page::Review && !self.settings.open && self.focus.is_focused(window) { "Desk Review" } else { "Desk" })
             .track_focus(&self.focus)
             .relative()
             .flex()
@@ -1029,6 +1026,9 @@ impl Render for Desk {
             .on_action(cx.listener(|this, _: &Ask, w, cx| this.ask_back(w, cx)))
             .on_action(cx.listener(|this, _: &TurnDown, w, cx| this.turn_down(w, cx)))
             .on_action(cx.listener(|this, _: &Find, w, cx| {
+                if this.settings.open {
+                    return this.find_setting(w, cx);
+                }
                 // the field stands above the receipts
                 if this.page != Page::Receipts {
                     this.go(Page::Receipts, w, cx);
@@ -1047,10 +1047,17 @@ impl Render for Desk {
             }))
             .on_action(cx.listener(|this, _: &Files, w, cx| this.choose_files(w, cx)))
             .on_action(cx.listener(|this, _: &Paste, w, cx| {
-                this.paste(w, cx);
+                if !this.settings.open {
+                    this.paste(w, cx);
+                }
             }))
             .on_action(cx.listener(|this, _: &Cancel, w, cx| this.cancel(w, cx)))
-            .on_action(cx.listener(|this, _: &Check, w, cx| this.check(w, cx)))
+            .on_action(cx.listener(|this, _: &Check, w, cx| {
+                // not the receipt behind the settings
+                if !this.settings.open {
+                    this.check(w, cx)
+                }
+            }))
             .on_action(cx.listener(|this, _: &TakeBack, w, cx| this.take_back(w, cx)))
             .on_action(cx.listener(|this, _: &Remove, w, cx| {
                 let ids = this.chosen_receipts();
@@ -1100,11 +1107,11 @@ impl Render for Desk {
                     Page::People => self.render_people(window, cx),
                     Page::Lists => self.render_lists(window, cx),
                     Page::Rates => self.render_rates(window, cx),
-                    Page::Settings => self.render_settings(window, cx),
                 };
                 let page = div().flex().flex_col().flex_1().min_w_0().min_h_0().w_full().child(page);
                 div().flex().flex_col().flex_1().min_w_0().h_full().map(|d| if side > 0. { d.child(self.header(window, cx)).child(page) } else { d.child(self.title_bar(window, cx)).child(page.border_t_1().border_color(t.line)) })
             })
+            .children(self.render_settings(window, cx))
             .children(self.render_compose(window, cx))
             .children(self.render_export(window, cx))
             .children(self.render_dialog(window, cx))

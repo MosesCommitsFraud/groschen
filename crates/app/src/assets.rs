@@ -17,6 +17,7 @@ impl AssetSource for Assets {
             // up to 32 points: two coins, so that the gaps stay open. GPUI draws a picture at the size it gives itself
             // and scales that without smoothing, so this one has to say how small it will be.
             "app/icon-small.svg" => return Ok(Some(Cow::Owned(include_str!("../../../assets/icon-klein.svg").replacen("<svg ", "<svg width=\"22\" height=\"22\" ", 1).into_bytes()))),
+            "app/icon-about.svg" => return Ok(Some(Cow::Owned(include_str!("../../../assets/icon.svg").replacen("<svg ", "<svg width=\"56\" height=\"56\" ", 1).into_bytes()))),
             _ => {}
         }
         let path = match path {

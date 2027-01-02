@@ -3,9 +3,10 @@
 use crate::backup;
 use crate::config::Config;
 use crate::reading::{self, Reader};
-use crate::store::{MODEL, Marks, Refused, Store};
+use crate::store::{Marks, Refused, Store};
 use anyhow::{Context, Result};
-use groschen_link::proto::{self, ALPN, Admin, AiState, ErrorCode, Event, MAX_AUDIO, Reply, Request, VERSION};
+use groschen_link::ai::AiServer;
+use groschen_link::proto::{self, ALPN, Admin, AiState, ErrorCode, Event, Job, MAX_AUDIO, Reply, Request, VERSION};
 use groschen_link::{Address, Ticket, net};
 use groschen_model::Access;
 use iroh::Endpoint;
@@ -238,7 +239,8 @@ impl Server {
             Request::SetAi { on } => s.set_ai(device, on).map(done)?,
             Request::AddCategories { categories } => s.add_categories(device, categories).map(done)?,
             Request::Admin(a) => match a {
-                Admin::SetModel { model } => s.set_model(device, &model).map(done)?,
+                Admin::SetModel { model } => s.set_model(device, Job::Read, &model).map(done)?,
+                Admin::SetModelFor { job, model } => s.set_model(device, job, &model).map(done)?,
                 Admin::People => Reply::People(s.people_for(device)?),
                 Admin::Accept { person } => s.accept(device, &person).map(done)?,
                 Admin::Reject { person } => s.reject(device, &person).map(done)?,
@@ -266,19 +268,24 @@ impl Server {
     /// Asks the AI for its models: if it knows them, it is there.
     async fn ai(&self, device: &str) -> Result<Reply, Refused> {
         let (w, on) = (self.store.who(device)?, self.store.uses_ai(device)?);
+        let chosen = self.store.chosen()?;
+        let admin = w.person.admin;
+        let speech = async {
+            if admin && self.config.has_dictation() { self.config.dictation.models().await.unwrap_or_default() } else { vec![] }
+        };
         if !self.config.has_ai() {
-            return Ok(Reply::Ai(AiState::default()));
+            return Ok(Reply::Ai(AiState { speech_models: speech.await, chosen: admin.then_some(chosen), ..Default::default() }));
         }
-        let (mut models, problem) = match self.config.ai.models().await {
+        let (found, speech_models) = tokio::join!(self.config.ai.models(), speech);
+        let (mut models, problem) = match found {
             Ok(m) => (m, String::new()),
             Err(e) => (vec![], e),
         };
-        let chosen = self.store.meta::<String>(MODEL)?.filter(|m| !m.is_empty()).unwrap_or_else(|| self.config.ai.model.clone());
-        let model = if chosen.is_empty() { models.first().cloned().unwrap_or_default() } else { chosen };
-        if !w.person.admin {
+        let model = [&chosen.read, &self.config.ai.model].into_iter().find(|m| !m.is_empty()).or(models.first()).cloned().unwrap_or_default();
+        if !admin {
             models.clear();
         }
-        Ok(Reply::Ai(AiState { there: true, on, model, models, problem }))
+        Ok(Reply::Ai(AiState { there: true, on, model, models, problem, chosen: admin.then_some(chosen), speech_models }))
     }
 
     /// The recording is passed on and forgotten: it is neither stored nor logged.
@@ -296,7 +303,9 @@ impl Server {
         }
         self.dictated.once_more(device, DICTATIONS_PER_HOUR, "Diktate")?;
         let _slot = self.dictations.acquire().await.map_err(|e| Refused(ErrorCode::Internal, e.to_string()))?;
-        let (text, _) = self.config.dictation.transcribe(audio, language, DICTATION_TIMEOUT).await.map_err(|e| Refused(ErrorCode::Ai, e))?;
+        let chosen = self.store.chosen()?.listen;
+        let ai = if chosen.is_empty() { self.config.dictation.clone() } else { AiServer { model: chosen, ..self.config.dictation.clone() } };
+        let (text, _) = ai.transcribe(audio, language, DICTATION_TIMEOUT).await.map_err(|e| Refused(ErrorCode::Ai, e))?;
         Ok(Reply::Text { text })
     }
 

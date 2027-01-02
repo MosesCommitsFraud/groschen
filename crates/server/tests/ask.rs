@@ -4,7 +4,7 @@ mod common;
 
 use common::*;
 use groschen_client::Client;
-use groschen_link::proto::{DeviceKind, ErrorCode, Turn};
+use groschen_link::proto::{Admin, DeviceKind, ErrorCode, Job, Turn};
 use groschen_model::{Change, Payment};
 use groschen_server::reading::Ai;
 use serde_json::{Value, json};
@@ -15,16 +15,18 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 struct Model {
     url: String,
     asked: Arc<Mutex<Vec<String>>>,
+    /// The model each question was for.
+    used: Arc<Mutex<Vec<String>>>,
 }
 
 async fn model(answer: Value, most: usize) -> Model {
     let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}", l.local_addr().unwrap());
-    let asked = Arc::new(Mutex::new(vec![]));
-    let all = asked.clone();
+    let (asked, used) = (Arc::new(Mutex::new(vec![])), Arc::new(Mutex::new(vec![])));
+    let (all, names) = (asked.clone(), used.clone());
     tokio::spawn(async move {
         while let Ok((mut s, _)) = l.accept().await {
-            let (all, answer) = (all.clone(), answer.clone());
+            let (all, names, answer) = (all.clone(), names.clone(), answer.clone());
             tokio::spawn(async move {
                 let mut b = vec![];
                 let body = loop {
@@ -40,6 +42,7 @@ async fn model(answer: Value, most: usize) -> Model {
                 };
                 let q: Value = serde_json::from_slice(&body).unwrap();
                 let prompt = q["messages"][1]["content"].as_str().unwrap().to_string();
+                names.lock().unwrap().push(q["model"].as_str().unwrap().to_string());
                 let fits = prompt.len() <= most;
                 all.lock().unwrap().push(prompt);
                 let (status, out) = if fits { ("200 OK", json!({ "model": "m", "choices": [{ "message": { "content": answer.to_string() } }] })) } else { ("400 Bad Request", json!({ "error": "context length" })) };
@@ -48,7 +51,7 @@ async fn model(answer: Value, most: usize) -> Model {
             });
         }
     });
-    Model { url, asked }
+    Model { url, asked, used }
 }
 
 async fn server(m: &Model) -> TestServer {
@@ -94,6 +97,20 @@ async fn nobody_asks_about_what_they_may_not_see() {
     let (waits, _, _) = s.waiting("Dana", DeviceKind::Computer).await;
     assert_eq!(waits.ask("?".into(), vec![], false).await.unwrap_err().code(), Some(ErrorCode::NotLetIn));
     assert!(m.asked.lock().unwrap().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn questions_go_to_the_model_chosen_for_them() {
+    let m = model(json!({ "answer": "Gut.", "citations": [] }), usize::MAX).await;
+    let s = server(&m).await;
+    let ben = s.app("Ben", true).await;
+    for order in [None, Some(Admin::SetModel { model: "liest".into() }), Some(Admin::SetModelFor { job: Job::Ask, model: "klug".into() }), Some(Admin::SetModelFor { job: Job::Ask, model: String::new() })] {
+        if let Some(o) = order {
+            ben.client.admin(o).await.unwrap();
+        }
+        ben.client.ask_ai("Was?".into(), vec![], false).await.unwrap();
+    }
+    assert_eq!(*m.used.lock().unwrap(), ["m", "liest", "klug", "liest"]);
 }
 
 #[tokio::test(flavor = "multi_thread")]

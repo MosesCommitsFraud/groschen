@@ -30,6 +30,7 @@ The app is in German. Its labels are quoted here as they appear on screen.
 - [ ] Fold the bar on the left: only the icons stay, a tip shows the name of each. The coins beside the company name are sharp at 100, 125 and 150 percent. After restarting the app it is still folded.
 - [ ] Settings: make a recovery key under “Zugang” and use it on another device. Turn the AI off and on. As an admin, free space under “Speicher” and open a receipt afterwards: its picture comes back. Under “Verwaltung”, set “Eigene Belege und Reisen löschen” to “Keine”: on the computer of somebody who is not an admin, “Löschen” is gone after a moment. Turn “Animationen” off: the receipt appears at once.
 - [ ] Settings, “Zusammenstellen”: choose a folder. The next compilation suggests it.
+- [ ] Settings, “Darstellung”: with “Wie das System” the app changes together with Windows. “Groß” makes the type larger everywhere, nothing is cut off. While the settings are open, the window can still be moved and closed at the top.
 - [ ] On the overview, move the pointer along the bars: the box with the amounts follows without flickering. Changing between “Monat” and “Jahr” does not stutter.
 - [ ] A receipt slides in from the right and out again with Esc, the cross or a click beside it, without stuttering. With animation effects turned off in Windows it appears at once.
 - [ ] Hovering over “Maximize” shows the snap layouts (Windows 11), Win+arrow keys and dragging to the edge work.
@@ -46,6 +47,7 @@ The app is in German. Its labels are quoted here as they appear on screen.
 
 ## Dictation
 - [ ] Ctrl+D: Windows asks for the microphone, the level moves, text appears while speaking.
+- [ ] Settings, “KI”: choose another microphone and another language. The next dictation uses both. Without that microphone plugged in, the one of the system is used.
 - [ ] Block the microphone in the Windows settings: the message says what to do.
 
 ## Checking (admin)
