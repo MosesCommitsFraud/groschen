@@ -287,6 +287,7 @@ impl Desk {
             }
             group(&mut rows, &mut y);
             rows.push(page(Page::Lists, None, &mut y, &mut chosen, cx));
+            rows.push(page(Page::Rates, None, &mut y, &mut chosen, cx));
         }
         let plate = chosen.map(|y| {
             let color = t.selected;
@@ -341,10 +342,11 @@ impl Desk {
 
     /// Admins: what belongs to the company and not to a receipt.
     fn open_company(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let c = vec![Choice::new("people", "Personen").icon("users"), Choice::new("lists", "Listen").icon("tag"), if self.state.all { Choice::new("switch", "Nur meine Belege").icon("user").line() } else { Choice::new("switch", "Belege aller zeigen").icon("users").line() }];
+        let c = vec![Choice::new("people", "Personen").icon("users"), Choice::new("lists", "Listen").icon("tag"), Choice::new("rates", "Spesensätze").icon("globe"), if self.state.all { Choice::new("switch", "Nur meine Belege").icon("user").line() } else { Choice::new("switch", "Belege aller zeigen").icon("users").line() }];
         self.choose("company", c, "", false, |this, v, w, cx| match v {
             "people" => this.go(Page::People, w, cx),
             "lists" => this.go(Page::Lists, w, cx),
+            "rates" => this.go(Page::Rates, w, cx),
             _ => this.switch_all(!this.state.all, w, cx),
         }, window, cx);
     }

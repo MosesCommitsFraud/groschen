@@ -94,6 +94,7 @@ pub enum Page {
     Payouts,
     People,
     Lists,
+    Rates,
     Settings,
 }
 
@@ -107,6 +108,7 @@ impl Page {
             Page::Payouts => "Auszahlen",
             Page::People => "Personen",
             Page::Lists => "Listen",
+            Page::Rates => "Spesensätze",
             Page::Settings => "Einstellungen",
         }
     }
@@ -120,6 +122,7 @@ impl Page {
             Page::Payouts => "hand-coins",
             Page::People => "users",
             Page::Lists => "tag",
+            Page::Rates => "globe",
             Page::Settings => "gear",
         }
     }
@@ -147,6 +150,7 @@ pub struct Desk {
     pub payouts: crate::payouts::Payouts,
     pub people: crate::people::People,
     pub lists: crate::lists::ListsPage,
+    pub rates: crate::rates::RatesPage,
     pub settings: crate::settings::Settings,
     pub viewer: Entity<Viewer>,
     pub popup: Option<Popup>,
@@ -235,6 +239,7 @@ impl Desk {
             payouts: Default::default(),
             people: crate::people::People::new(window, cx),
             lists: Default::default(),
+            rates: crate::rates::RatesPage::new(window, cx),
             settings: Default::default(),
             viewer: cx.new(|_| Viewer::new(client.clone())),
             popup: None,
@@ -362,7 +367,7 @@ impl Desk {
         if self.state.me.admin {
             // who sees only their own receipts would pay only themselves
             p.extend(self.state.all.then_some(Page::Payouts));
-            p.extend([Page::People, Page::Lists]);
+            p.extend([Page::People, Page::Lists, Page::Rates]);
         }
         p
     }
@@ -658,6 +663,8 @@ impl Desk {
             let one = self.is_narrow(window);
             if self.page == Page::Lists && self.undo_list(window, cx) || self.page == Page::People && self.undo_name(window, cx) {
                 window.focus(&self.focus, cx);
+            } else if self.page == Page::Rates && self.close_rate(window, cx) {
+                cx.notify();
             } else if one && self.page == Page::Trips && self.trips.open.is_some() {
                 self.show_trip(None, window, cx);
             } else if one && self.page == Page::Payouts && self.payouts.open.is_some() {
@@ -1048,6 +1055,7 @@ impl Render for Desk {
                     Page::Payouts => self.render_payouts(window, cx),
                     Page::People => self.render_people(window, cx),
                     Page::Lists => self.render_lists(window, cx),
+                    Page::Rates => self.render_rates(window, cx),
                     Page::Settings => self.render_settings(cx),
                 };
                 let page = div().flex().flex_col().flex_1().min_w_0().min_h_0().w_full().child(page);

@@ -4,7 +4,7 @@
 
 Starts the Groschen server in a container of its own. It has to run all the time, not only during a chat: the devices connect to it, not to the platform. Receipts never pass through MCP.
 
-The admin page opens with the tool `groschen_admin`. It shows the company code everyone signs in with. The first person is confirmed there and made an admin.
+The admin page opens with the tool `groschen_admin`. It shows the company code everyone signs in with. The first person is confirmed there and made an admin. Receipts, cost centers, lists and per diem rates are managed by admins in the desktop app.
 
 | Setting | Meaning |
 |---|---|

@@ -154,7 +154,7 @@ impl Desk {
         let which = self.lists.which;
         let lists = with(&self.state.lists, which, merged(entries(&self.state.lists, which), &typed));
         if lists != self.state.lists {
-            self.administer(Admin::PutLists { lists }, "", window, cx);
+            self.administer(Admin::PutLists { lists }, "Gespeichert", window, cx);
         }
     }
 
@@ -174,7 +174,7 @@ impl Desk {
         if let Some(e) = all.iter_mut().find(|e| e.id == id) {
             e.retired = retired;
         }
-        self.administer(Admin::PutLists { lists: with(&self.state.lists, which, all) }, "", window, cx);
+        self.administer(Admin::PutLists { lists: with(&self.state.lists, which, all) }, if retired { "Wird nicht mehr angeboten" } else { "Wird wieder angeboten" }, window, cx);
     }
 
     pub fn render_lists(&self, window: &Window, cx: &mut Context<Self>) -> Div {
