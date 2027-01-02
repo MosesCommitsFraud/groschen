@@ -22,10 +22,12 @@ mit nachgebauten Outlook-Daten. Der Rest braucht einen Menschen, Windows 10 und 
 - [ ] Ein Link `groschen:GR1-…` öffnet die App mit dem Code.
 
 ## Fenster
-- [ ] Das Fenster lässt sich an der Leiste ganz oben ziehen: links vom Firmennamen und zwischen Suche und Fensterknöpfen. Weiter unten zieht nichts. Doppelklick dort maximiert. Suche, Firmenmenü und Fensterknöpfe reagieren auf den ersten Klick.
+- [ ] Das Fenster lässt sich an der Leiste ganz oben ziehen: zwischen dem Knopf zum Einklappen und „Neuer Beleg“. Weiter unten zieht nichts. Doppelklick dort maximiert. Firmenmenü, „Neuer Beleg“ und Fensterknöpfe reagieren auf den ersten Klick.
 - [ ] Die Schriften (Familjen Grotesk, in Spaltenköpfen und Zählern Geist Mono) sind bei 100, 125 und 150 Prozent scharf, Umlaute, ß und € stimmen.
 - [ ] Strg+K öffnet das Befehlsmenü von jeder Seite aus, auch beim Schreiben in einem Feld. Pfeiltasten, Eingabe und Esc gehen darin.
-- [ ] Die Leiste links einklappen: Nur die Icons bleiben, mit der Maus darüber kommen die Namen zurück. Nach einem Neustart der App ist sie noch eingeklappt.
+- [ ] Die Leiste links einklappen: Nur die Icons bleiben, ein Hinweis zeigt jeweils den Namen. Die Münzen neben dem Firmennamen sind bei 100, 125 und 150 Prozent scharf. Nach einem Neustart der App ist sie noch eingeklappt.
+- [ ] Einstellungen: unter „Zugang“ einen Wiederherstellungsschlüssel erstellen und auf einem anderen Gerät benutzen. Die KI aus- und einschalten. Unter „Speicher“ Platz freigeben und danach einen Beleg öffnen: Das Bild kommt wieder. „Animationen“ ausschalten: Der Beleg erscheint sofort.
+- [ ] Einstellungen, „Zusammenstellen“: einen Ordner wählen. Beim nächsten Zusammenstellen wird er vorgeschlagen.
 - [ ] Auf der Übersicht mit der Maus über die Balken fahren: Das Feld mit den Beträgen folgt, ohne zu flackern. Der Wechsel zwischen „Monat“ und „Jahr“ ruckelt nicht.
 - [ ] Ein Beleg gleitet von rechts herein und mit Esc, Kreuz oder Klick daneben wieder hinaus, ohne zu ruckeln. Sind die Animationseffekte in Windows aus, erscheint er sofort.
 - [ ] Maus über „Maximieren“ zeigt die Anordnungen (Windows 11), Win+Pfeiltasten und Ziehen an den Rand gehen.

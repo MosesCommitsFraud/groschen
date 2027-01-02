@@ -108,6 +108,12 @@ fn merged(mut all: Vec<Entry>, typed: &[Entry]) -> Vec<Entry> {
 }
 
 impl Desk {
+    /// One of the lists, from elsewhere.
+    pub fn show_list(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.lists.which = Which::ALL.get(i).copied().unwrap_or_default();
+        self.go(crate::desk::Page::Lists, window, cx);
+    }
+
     fn list_row(&self, entry: Entry, numbers: bool, window: &mut Window, cx: &mut Context<Self>) -> Row {
         let fresh = entry.id.is_empty();
         let mut subs = vec![];

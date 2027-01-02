@@ -35,6 +35,7 @@ mod theme;
 mod trips;
 mod ui;
 mod update;
+mod usage;
 
 use futures::StreamExt as _;
 use futures::channel::mpsc::{UnboundedSender, unbounded};
@@ -118,6 +119,7 @@ fn main() {
             prefs.theme = t;
         }
         theme::install(theme::Tokens::of(prefs.theme, cx.window_appearance()), cx);
+        prefs.apply_motion(cx);
         desk::bind_keys(cx);
         crate::compose::bind_keys(cx);
         cx.on_window_closed(|cx, _| {
@@ -145,7 +147,7 @@ fn main() {
             let view = cx.new(|cx| desk::Desk::new(client, changed, prefs, window, cx));
             view.update(cx, |d, cx| {
                 if preview.demo.is_none() && d.state.standing == groschen_client::Standing::Ready {
-                    d.go(desk::Page::Home, window, cx);
+                    d.go(d.start_page(), window, cx);
                 }
                 preview.apply(d, window, cx)
             });
