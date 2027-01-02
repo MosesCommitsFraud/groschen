@@ -18,11 +18,12 @@ struct SettingsScreen: View {
                     PageRow(title: "Kategorien", glyph: .categories, text: "\(store.choices.categories.count)", route: .categories)
                 }
                 Panel {
+                    AppearanceRow()
                     if let name = AppLock.name { SwitchRow(title: "Mit \(name) sperren", glyph: .lock, isOn: $isLocked) }
                     SwitchRow(title: "Vorschau mit Beispielen", glyph: .preview, isOn: Binding { home.demo } set: { $0 ? session.startPreview() : session.endPreview() })
                 }
                 if home.demo { Note(text: "Deine eigenen Belege bleiben, wie sie sind.").padding(.top, -12) }
-                Panel { PageRow(title: "Version \(Bundle.main.version)", glyph: .document, text: "Lizenzen", route: .licences) }
+                Panel { PageRow(title: "Über Groschen", glyph: .about, text: Bundle.main.version, route: .about) }
             }
             .padding(.horizontal, Metrics.edge)
             .padding(.top, 8)

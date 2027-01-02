@@ -17,9 +17,9 @@ Ohne Papier tippst du den Betrag ein und dann auf „Weiter“. Das Diktat liegt
 
 In den Einstellungen unter „Geräte“ erstellst du einen Wiederherstellungsschlüssel. Verlierst du alle Geräte, fügst du ihn auf einem neuen statt eines Codes ein und hast deine Belege wieder. Bewahre ihn auf wie ein Passwort, und nicht nur auf dem iPhone. Hat ihn jemand anderes gesehen, erneuere ihn: Der alte gilt dann nicht mehr.
 
-## Eigene Kategorien
+## Kategorien
 
-In den Einstellungen unter „Kategorien“ auf das Plus tippen, einen Namen eingeben und ein Icon auswählen. Die Kategorie sehen dann alle in deiner Firma. Ändern oder ausblenden kann sie nur ein Admin.
+Welche es gibt, steht in den Einstellungen unter „Kategorien“. Fehlt eine, frag deinen Admin: Er pflegt die Liste für die ganze Firma.
 
 ## Aus anderen Apps teilen
 

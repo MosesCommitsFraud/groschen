@@ -19,9 +19,9 @@ Without paper, type the amount and tap “Weiter”. Dictation is behind the mic
 
 In the settings under “Geräte” you create a recovery key. If you lose all your devices, you paste it on a new one instead of a code and have your receipts back. Keep it like a password, and not only on the iPhone. If somebody else has seen it, renew it: the old one is then worth nothing.
 
-## Categories of your own
+## Categories
 
-In the settings under “Kategorien”, tap the plus, enter a name and pick an icon. Everybody in your company then sees the category. Only an admin can change or hide it.
+The settings show under “Kategorien” which ones there are. If one is missing, ask your admin: they keep the list for the whole company.
 
 ## Sharing from other apps
 
