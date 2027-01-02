@@ -1,6 +1,6 @@
 //! The controls everything is made of.
 
-use crate::theme::{CONTROL, Look as _, PANEL, RADIUS, Type as _, alpha};
+use crate::theme::{BRAND, CONTROL, Look as _, PANEL, RADIUS, Type as _, alpha, glide};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use std::time::Duration;
@@ -30,14 +30,14 @@ pub fn button(id: impl Into<ElementId>, kind: Kind, cx: &App) -> Stateful<Div> {
         .flex()
         .flex_shrink_0()
         .h(px(CONTROL))
-        .px(px(10.))
-        .gap(px(6.))
+        .px(px(12.))
+        .gap(px(7.))
         .items_center()
         .justify_center()
         .rounded(px(RADIUS))
         .border_1()
         .border_color(transparent_black())
-        .text_size(px(13.))
+        .text_size(px(13.5))
         .line_height(px(20.))
         .strong()
         .whitespace_nowrap()
@@ -287,35 +287,116 @@ pub fn floating(cx: &App) -> Div {
     div().flex().flex_col().rounded(px(PANEL)).border_1().border_color(t.line_strong).bg(t.raised).text_color(t.ink).font_family(crate::theme::FONT).body().shadow(vec![BoxShadow { color: t.shadow, offset: point(px(0.), px(12.)), blur_radius: px(36.), spread_radius: px(-8.), inset: false }])
 }
 
-/// Two or three choices side by side, of which one is on.
+/// Two or three choices side by side, of which one is on. The plate below it slides to where it is needed.
 pub fn segments(id: &'static str, labels: &[&'static str], on: usize, pick: impl Fn(usize, &mut Window, &mut App) + 'static, cx: &App) -> Div {
     let t = cx.look().clone();
     let pick = std::rc::Rc::new(pick);
-    div().flex().flex_shrink_0().h(px(CONTROL)).p(px(2.)).rounded(px(RADIUS)).bg(t.selected).children(labels.iter().enumerate().map(|(i, l)| {
+    let n = labels.len().max(1) as f32;
+    let plate = div()
+        .absolute()
+        .top_0()
+        .bottom_0()
+        .w(relative(1. / n))
+        .rounded(px(RADIUS - 1.5))
+        .bg(if t.dark { rgb(0x2e3130).into() } else { t.raised })
+        .shadow(vec![BoxShadow { color: alpha(t.shadow, 0.5), offset: point(px(0.), px(1.)), blur_radius: px(2.), spread_radius: px(0.), inset: false }])
+        .with_spring(SharedString::from(format!("{id}-plate")), SpringAnimation::new(SpringConfig::new(420., 38., 1.)).to(on as f32), move |d, x| d.left(relative(x / n)));
+    // all as wide as the widest, so that the plate fits each of them
+    let choices = div().relative().grid().grid_cols(labels.len() as u16).h_full().children(labels.iter().enumerate().map(|(i, l)| {
         let pick = pick.clone();
         div()
             .id((id, i))
             .occlude()
             .flex()
-            .flex_1()
             .h_full()
-            .px(px(11.))
+            .px(px(13.))
             .items_center()
             .justify_center()
             .whitespace_nowrap()
             .rounded(px(RADIUS - 1.5))
-            .body()
+            .text_size(px(13.5))
+            .line_height(px(20.))
+            .strong()
             .cursor_pointer()
             .tab_index(0)
             .border_1()
             .border_color(transparent_black())
             .focus_visible(|s| s.border_color(t.accent))
-            .map(|d| if i == on { d.bg(if t.dark { rgb(0x2e3130).into() } else { t.raised }).text_color(t.ink).strong().shadow(vec![BoxShadow { color: alpha(t.shadow, 0.5), offset: point(px(0.), px(1.)), blur_radius: px(2.), spread_radius: px(0.), inset: false }]) } else { d.text_color(t.muted).hover(|s| s.text_color(t.ink)) })
+            .map(|d| if i == on { d.text_color(t.ink) } else { d.text_color(t.muted).hover(|s| s.text_color(t.ink)) })
             .child(*l)
+            .on_click(move |_, w, cx| pick(i, w, cx))
+    }));
+    div().flex().flex_shrink_0().h(px(CONTROL)).p(px(2.)).rounded(px(RADIUS)).bg(t.selected).child(div().relative().h_full().child(plate).child(choices))
+}
+
+/// The parts of a page, one of them shown, each with how much there is in it. The line below it grows out of its middle.
+pub fn tabs(id: &'static str, labels: Vec<(&'static str, usize)>, on: usize, pick: impl Fn(usize, &mut Window, &mut App) + 'static, cx: &App) -> Div {
+    let t = cx.look().clone();
+    let pick = std::rc::Rc::new(pick);
+    div().flex().flex_shrink_0().gap(px(24.)).border_b_1().border_color(t.line).children(labels.into_iter().enumerate().map(|(i, (l, n))| {
+        let pick = pick.clone();
+        let line = (i == on).then(|| {
+            div().absolute().left_0().right_0().bottom(px(-1.)).flex().justify_center().child(
+                div().h(px(2.)).bg(t.ink).with_animation(SharedString::from(format!("{id}-line-{i}")), Animation::new(Duration::from_millis(240)).with_easing(glide), |d, x| d.w(relative(0.3 + 0.7 * x)).opacity(x)),
+            )
+        });
+        div()
+            .id((id, i))
+            .relative()
+            .flex()
+            .h(px(40.))
+            .items_center()
+            .gap(px(7.))
+            .whitespace_nowrap()
+            .strong()
+            .cursor_pointer()
+            .tab_index(0)
+            .role(Role::Tab)
+            .text_color(if i == on { t.ink } else { t.muted })
+            .hover(|s| s.text_color(t.ink))
+            .focus_visible(|s| s.text_color(t.accent))
+            .child(l)
+            .child(div().digits().small().font_weight(FontWeight::NORMAL).text_color(t.muted).child(n.to_string()))
+            .children(line)
             .on_click(move |_, w, cx| pick(i, w, cx))
     }))
 }
 
+/// Comes in softly, from `dy` below its place. Plays once for each `id`.
+pub fn enter<E: IntoElement + Styled + 'static>(e: E, id: impl Into<ElementId>, ms: u64, dy: f32) -> AnimationElement<E> {
+    e.with_animation(id, Animation::new(Duration::from_millis(ms)).with_easing(glide), move |e, x| e.opacity(x).top(px(dy * (1. - x))))
+}
+
+/// The name of the app in its own type. `short`: only its first letter, where there is no room for more.
+pub fn wordmark(size: f32, short: bool, cx: &App) -> Div {
+    div().flex_shrink_0().font_family(BRAND).font_weight(FontWeight::SEMIBOLD).text_size(px(size)).line_height(px(size * 1.3)).whitespace_nowrap().text_color(cx.look().ink).child(if short { "G" } else { "Groschen" })
+}
+
+/// A figure that stands for itself: its name, the amount and a few words about it. What is added to it leads somewhere.
+pub fn stat(id: impl Into<ElementId>, name: impl Into<SharedString>, value: impl IntoElement, note: impl Into<SharedString>, cx: &App) -> Stateful<Div> {
+    let t = cx.look();
+    let note = note.into();
+    panel(cx)
+        .id(id)
+        .flex_1()
+        .px(px(18.))
+        .py(px(15.))
+        .gap(px(4.))
+        .child(div().truncate().text_color(t.muted).child(name.into()))
+        .child(div().figure().digits().whitespace_nowrap().overflow_hidden().child(value))
+        .when(!note.is_empty(), |d| d.child(div().truncate().small().digits().text_color(t.muted).child(note)))
+}
+
+/// In a table: the name of a column of this width, or what stands in it. Figures stand on the right.
+pub fn cell(w: f32, right: bool) -> Div {
+    div().flex().w(px(w)).flex_shrink_0().items_center().when(right, |d| d.justify_end().digits())
+}
+
+/// What an entry of a table is, on a small plate in front of it.
+pub fn plate(name: &str, cx: &App) -> Div {
+    let t = cx.look();
+    div().flex().flex_shrink_0().size(px(32.)).items_center().justify_center().rounded(px(RADIUS)).bg(t.selected).text_color(t.mid).child(icon(name))
+}
 
 /// What a right click in a field offers. The kit's own menu does not speak German.
 fn edit_menu(menu: component::native_menu::NativeMenu, _: &mut Window, _: &mut App) -> component::native_menu::NativeMenu {

@@ -1,10 +1,10 @@
 //! What stands around every page: the bar on the left over the whole height, and the strip above the page by which the
 //! window is moved.
 
-use crate::desk::{Desk, Drag as _, Page};
+use crate::desk::{Desk, Drag as _, FOLD, Page};
 use crate::list::Place;
 use crate::popup::Choice;
-use crate::theme::{CONTROL, EDGE, Look as _, RADIUS, RAIL, SIDE, TITLE_BAR, Type as _, alpha};
+use crate::theme::{CONTROL, EDGE, Look as _, RADIUS, RAIL, SIDE, TITLE_BAR, Type as _, alpha, glide};
 use crate::ui::*;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -20,7 +20,7 @@ pub const MARGIN: f32 = 8.;
 /// More trips than these are only on their own page.
 const TRIPS: usize = 6;
 
-/// An entry of the bar on the left. Chosen and folded at once: nothing in it moves. `tip`: its name, where only the
+/// An entry of the bar on the left. `tip`: its name, where only the
 /// icon is seen.
 pub fn entry(id: impl Into<ElementId>, on: bool, tip: Option<String>, cx: &App) -> Stateful<Div> {
     let t = cx.look().clone();
@@ -92,7 +92,7 @@ impl Desk {
             .gap(px(8.))
             .drag()
             .pl(px(if mac && !window.is_fullscreen() { 84. } else { 16. }))
-            .when(!mac, |d| d.child(mark(20.).flex_shrink_0()).when(!ready, |d| d.child(div().strong().child("Groschen"))))
+            .when(!mac, |d| d.child(wordmark(20., false, cx)))
             .when(ready, |d| d.child(button("pages", Kind::Quiet, cx).occlude().relative().px(px(8.)).text_color(t.ink).child(self.anchor("pages")).child(self.page.name()).child(icon("caret-up-down").size(px(13.)).text_color(t.faint)).on_click(cx.listener(|this, _, w, cx| this.open_pages(w, cx)))))
             .child(div().flex_1().h_full())
             .children(self.notices(true, cx))
@@ -118,11 +118,7 @@ impl Desk {
             .drag()
             // the buttons of a Mac window are wider than the folded bar
             .pl(px(if mac && folded && !window.is_fullscreen() { 84. - RAIL } else { EDGE - 8. }))
-            .child(icon_button("fold", "sidebar-simple", if folded { "Leiste ausklappen" } else { "Leiste einklappen" }, cx).occlude().on_click(cx.listener(|this, _, _, cx| {
-                this.prefs.folded ^= true;
-                this.prefs.save();
-                cx.notify();
-            })))
+            .child(icon_button("fold", "sidebar-simple", format!("{} ({})", if folded { "Leiste ausklappen" } else { "Leiste einklappen" }, keys("B")), cx).occlude().on_click(cx.listener(|this, _, _, cx| this.fold(cx))))
             .child(div().flex_1().min_w(px(16.)).h_full())
             .children(self.notices(false, cx))
             .child(button("add", Kind::Primary, cx).occlude().ml(px(8.)).child(icon("plus").size(px(13.))).child("Neuer Beleg").tip(keys("N")).on_click(cx.listener(|this, _, w, cx| this.open_add(w, cx))))
@@ -130,69 +126,99 @@ impl Desk {
             .when(!mac, |d| d.child(caption(window.is_maximized(), cx)))
     }
 
-    /// Whose receipts these are. Admins choose here between everybody's and their own.
+    /// The name of the app, and below it whose receipts these are. Admins choose there between everybody's and their own.
     fn company(&self, window: &Window, cx: &mut Context<Self>) -> Div {
         let t = cx.look().clone();
         let mac = cfg!(target_os = "macos") && !window.is_fullscreen();
-        let (folded, admin) = (self.prefs.folded, self.state.me.admin);
-        let name = if self.state.company.is_empty() { "Groschen".to_string() } else { self.state.company.clone() };
-        let words = div().flex_1().min_w_0().child(div().truncate().strong().text_color(t.ink).child(name.clone())).when(admin, |d| d.child(div().truncate().small().font_weight(FontWeight::NORMAL).text_color(t.muted).child(if self.state.all { "Alle Belege" } else { "Nur meine Belege" })));
-        let row = div().id("company").relative().flex().w_full().h(px(40.)).items_center().gap(px(9.)).pl(px(4.)).pr(px(8.)).rounded(px(RADIUS)).border_1().border_color(transparent_black()).overflow_hidden().child(mark(22.)).when(!folded, |d| d.child(words));
+        let (folded, admin) = (self.is_slim(), self.state.me.admin);
+        let company = self.state.company.clone();
+        // the first letter stands where the icons of the entries do, folded or not
+        let name = div().flex().items_center().h(px(if mac { 36. } else { TITLE_BAR })).pl(px(7.)).child(wordmark(23., folded, cx));
+        let whose = if self.state.all { "Alle Belege" } else { "Nur meine Belege" };
+        let (first, second) = if company.is_empty() { (whose.to_string(), "") } else { (company.clone(), if admin { whose } else { "" }) };
+        let words = div().flex_1().min_w_0().child(div().truncate().strong().text_color(t.ink).child(first.clone())).when(!second.is_empty(), |d| d.child(div().truncate().small().font_weight(FontWeight::NORMAL).text_color(t.muted).child(second)));
+        let row = div()
+            .id("company")
+            .relative()
+            .flex()
+            .w_full()
+            .h(px(if second.is_empty() { 36. } else { 48. }))
+            .items_center()
+            .gap(px(8.))
+            .pl(px(5.))
+            .pr(px(8.))
+            .mb(px(8.))
+            .rounded(px(RADIUS))
+            .border_1()
+            .border_color(t.line)
+            .bg(t.card)
+            .overflow_hidden()
+            .child(glyph("buildings", t.muted))
+            .when(!folded, |d| d.child(words));
         div()
             .flex_shrink_0()
             .px(px(MARGIN))
             .drag()
             // below the buttons of a Mac window
-            .pt(px(if mac { TITLE_BAR - 4. } else { 6. }))
-            .pb(px(6.))
-            .child(if admin {
-                row.occlude()
-                    .cursor_pointer()
-                    .tab_index(0)
-                    .role(Role::Button)
-                    .aria_label(name.clone())
-                    .hover(|s| s.bg(t.hover))
-                    .focus_visible(|s| s.border_color(t.accent))
-                    .child(self.anchor("company"))
-                    .when(!folded, |d| d.child(icon("caret-up-down").size(px(13.)).text_color(t.faint)))
-                    .when(folded, |d| d.tip(name))
-                    .on_click(cx.listener(|this, _, w, cx| this.open_company(w, cx)))
-            } else {
-                row
+            .when(mac, |d| d.pt(px(TITLE_BAR - 8.)))
+            .child(name)
+            .when(admin, |d| {
+                d.child(
+                    row.occlude()
+                        .cursor_pointer()
+                        .tab_index(0)
+                        .role(Role::Button)
+                        .aria_label(first.clone())
+                        .hover(|s| s.border_color(t.line_strong))
+                        .focus_visible(|s| s.border_color(t.accent))
+                        .child(self.anchor("company"))
+                        .when(!folded, |d| d.child(icon("caret-up-down").size(px(13.)).text_color(t.faint)))
+                        .when(folded, |d| d.tip(first))
+                        .on_click(cx.listener(|this, _, w, cx| this.open_company(w, cx))),
+                )
             })
+            // for everybody else there is nothing to choose
+            .when(!admin && !company.is_empty() && !folded, |d| d.child(div().px(px(7.)).pb(px(8.)).truncate().text_color(t.muted).child(company)))
     }
 
     /// Where the receipts are: by what has to be done, by trip, by person. Folded, only the icons are left. In the
     /// settings their parts stand here instead.
-    pub fn sidebar(&self, window: &Window, cx: &mut Context<Self>) -> Stateful<Div> {
+    pub fn sidebar(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let t = cx.look().clone();
-        let folded = self.prefs.folded;
+        // while it moves the words are still there, and are cut off or uncovered
+        let folded = self.is_slim();
         let settings = self.page == Page::Settings;
         let rows = if settings { self.settings_entries(folded, cx) } else { self.entries_of_pages(cx) };
         let foot = div().flex_shrink_0().p(px(MARGIN)).border_t_1().border_color(t.line).child(
             entry("settings", false, folded.then(|| "Einstellungen".into()), cx).child(glyph("gear", t.muted)).child(label("Einstellungen")).on_click(cx.listener(|this, _, w, cx| this.go(Page::Settings, w, cx))),
         );
-        div()
+        let inner = div()
             .id("side")
             .flex()
             .flex_col()
             .h_full()
-            .w(px(if folded { RAIL } else { SIDE }))
+            .w(px(if folded { RAIL } else { SIDE } - 1.))
             .flex_shrink_0()
-            .overflow_hidden()
-            .bg(t.side)
-            .border_r_1()
-            .border_color(t.line)
             .child(self.company(window, cx))
             .child(div().id(if settings { "parts" } else { "places" }).flex_1().min_h_0().overflow_y_scroll().px(px(MARGIN)).pb(px(MARGIN)).flex().flex_col().children(rows))
-            .when(!settings, |d| d.child(foot))
+            .when(!settings, |d| d.child(foot));
+        let clip = div().flex().h_full().flex_shrink_0().overflow_hidden().bg(t.side).border_r_1().border_color(t.line).child(inner);
+        let (from, to) = if self.prefs.folded { (SIDE, RAIL) } else { (RAIL, SIDE) };
+        if !self.folding {
+            return clip.w(px(to)).into_any_element();
+        }
+        clip.with_animation(("side-fold", self.folds), Animation::new(FOLD).with_easing(glide), move |d, x| d.w(px(from + (to - from) * x))).into_any_element()
+    }
+
+    fn is_slim(&self) -> bool {
+        self.prefs.folded && !self.folding
     }
 
     fn entries_of_pages(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let t = cx.look().clone();
         let admin = self.state.me.admin;
         let listed = self.page == Page::Receipts;
-        let folded = self.prefs.folded;
+        let folded = self.is_slim();
         let tip = |s: &str| folded.then(|| s.to_string());
         let mut rows: Vec<AnyElement> = vec![];
         let number = |n: usize, color: Hsla| div().meta().font_weight(FontWeight::NORMAL).text_color(color).child(n.to_string());
@@ -281,11 +307,6 @@ impl Desk {
             None => this.switch_all(!this.state.all, w, cx),
         }, window, cx);
     }
-}
-
-/// The coins of the app beside its name.
-fn mark(size: f32) -> Img {
-    img("app/icon-small.svg").size(px(size)).flex_shrink_0()
 }
 
 /// Windows' own buttons, 46 px wide like everywhere. The system asks for what lies under the pointer and takes the

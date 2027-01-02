@@ -39,7 +39,7 @@ try {
     Copy-Item (Join-Path $root "crates\app\assets\icons\LICENSE.txt") (Join-Path $licenses "Phosphor Icons.txt")
     Copy-Item (Join-Path $root "crates\export\fonts\OFL-IBMPlexSans.txt") (Join-Path $licenses "IBM Plex Sans.txt")
     Copy-Item (Join-Path $root "crates\app\assets\fonts\OFL-FamiljenGrotesk.txt") (Join-Path $licenses "Familjen Grotesk.txt")
-    Copy-Item (Join-Path $root "crates\app\assets\fonts\OFL-GeistMono.txt") (Join-Path $licenses "Geist Mono.txt")
+    Copy-Item (Join-Path $root "crates\app\assets\fonts\OFL-Geist.txt") (Join-Path $licenses "Geist.txt")
     $all = (cargo metadata --format-version 1 --locked --filter-platform x86_64-pc-windows-msvc | ConvertFrom-Json).packages
     $all | Where-Object { $_.source } | Sort-Object name | ForEach-Object { "$($_.name) $($_.version): $($_.license)  $($_.repository)" } | Set-Content -Encoding UTF8 (Join-Path $licenses "Rust-Pakete.txt")
 } finally { Pop-Location }

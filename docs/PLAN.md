@@ -61,7 +61,7 @@ Admins may always delete what was not checked. What was checked stays, whatever 
 | Invite and confirm people, block devices | no | yes |
 | Add and change categories, set what may be deleted | no | yes |
 
-The server checks on **every** request who a receipt belongs to. Only the admin page hands out admin rights. The admin area additionally asks for Windows Hello or Touch ID, if set up.
+The server checks on **every** request who a receipt belongs to. Only the admin page hands out admin rights. The admin area additionally asks for Windows Hello or Touch ID, if set up, and once confirmed not again for a week on this computer.
 
 ## Receipt
 
@@ -97,8 +97,8 @@ The server checks on **every** request who a receipt belongs to. Only the admin 
 
 ### Desktop
 
-- It starts on the **overview**: on top what is still open as one large amount, below it what waits for the person, first what there is to do and then for what. Then what was spent in the month or year, as bars with a table by category, trip or person in the same card.
-- On the left a bar that leads to the overview and to the receipts: by what has to be done (“Du bist dran”, your turn; “Zu prüfen”, to check; “Auszahlen”, pay out; “Erledigt”, done), by trip and, for admins, by person. The headings “Reisen” (trips) and “Personen” (people) open their pages. It takes the whole height: at the top the company name, under which admins choose between everybody's receipts and their own, and the search, at the bottom the settings. It folds down to its icons. Choosing and folding happen at once, nothing in it moves. In a narrow window it turns into a menu in the title bar.
+- It starts on the **overview**: on top the figures that matter, each leading to what it is made of: still open, to pay out (admins), whose turn it is, to check. Below them what was spent in the month or year, as bars with a table by category, trip or person in the same card. Beside it what waits for the person, first what there is to do and then for what, and the latest receipts; in a smaller window these stand one below the other.
+- On the left a bar that leads to the overview and to the receipts: by what has to be done (“Du bist dran”, your turn; “Zu prüfen”, to check; “Auszahlen”, pay out; “Erledigt”, done), by trip and, for admins, by person. The headings “Reisen” (trips) and “Personen” (people) open their pages. It takes the whole height: at the top the name of the app as a wordmark, then the company name, under which admins choose between everybody's receipts and their own, and the search, at the bottom the settings. It folds down to its icons, with the button above the page or Ctrl+B, and glides while it does. In a narrow window it turns into a menu in the title bar.
 - The strip above the page does not name the page again: it folds the bar, says what is going on and has “Neuer Beleg” (new receipt).
 - **Settings:** their parts stand in the bar in place of the pages, Esc leads back. General (colors, animations, start, checking, compiling), access (recovery key, disconnecting, deleting everything where it is allowed), devices, usage, AI, storage, for admins the company (people, lists, deleting and storage, per diem), keyboard, about.
 - **Usage** (“Nutzung”) shows for 30 days or 12 months how many receipts were entered, as a photo, PDF or e-invoice, who filled in the fields and what space they take, broken down by person or model.
@@ -115,11 +115,12 @@ The server checks on **every** request who a receipt belongs to. Only the admin 
 
 - The same layout with all people, not a separate program.
 - View a receipt, check it, ask a question, reject it, download the original.
-- **“Fragen” (ask):** a conversation with the company's AI about the receipts somebody may see. It has no tools and changes nothing. The server works out all sums beforehand; an amount in the answer that is in no receipt and no sum is pointed out. Receipts in the answer open with a click. Conversations are only kept on the computer. Receipts of people who do not use the AI are left out, and the answer says how many.
-- **“Monatsabschluss” (month end, admins):** what is still missing in a month, each with the way there, the sums per person, and one button that writes PDF and Excel into a folder. Nothing is replaced there.
+- **“Fragen” (ask):** a conversation with the company's AI about the receipts somebody may see. It has no tools and changes nothing. The server works out all sums beforehand; an amount in the answer that is in no receipt and no sum is pointed out. Receipts in the answer open with a click. Receipts can be put to a question, from the question itself or from the menu of a receipt, and a question can be dictated. Conversations are listed by day, can be searched, named and deleted, and are only kept on the computer. Opening the page does not take the keyboard. Receipts of people who do not use the AI are left out, and the answer says how many.
+- **“Monatsabschluss” (month end, admins):** what is still missing in a month, each with the way there, the sums per person, side by side where there is room, and one button that writes PDF and Excel into a folder. Nothing is replaced there.
 - Admins choose in “Neuer Beleg” whose receipt it is.
 - **“Auszahlen” (pay out):** on the left everybody who gets something, with the sum, below them the payouts so far. On the right what is in it, each item can be left out, and one button: “Ausgezahlt”. A note offers to undo it. What is still unchecked is named below.
-- **“Spesensätze” (per diem rates):** the table by place and year. A rate can be corrected, followed by a new one from a later day on, or deleted, and a place can be added.
+- **“Listen” (lists):** categories, cost centers and customers and projects, each a table with the receipts and the sum of the year. The line for a new entry is always on top; what is no longer offered stands below.
+- **“Spesensätze” (per diem rates):** the rates at home as three large figures, below them the table of the other places, by year and with a search. A rate can be corrected, followed by a new one from a later day on, or deleted, and a place can be added.
 - Whatever an admin saves is confirmed with a short note. The iPhone app has none of this: it is for one's own receipts.
 - **A person's page:** what is open, what was paid this year and what waits to be checked, the last payouts, devices and access.
 - Compilation at a glance: who, what, what for, how much. As a PDF with sums and receipts, as a ZIP of the originals and as Excel.
@@ -131,11 +132,11 @@ The server checks on **every** request who a receipt belongs to. Only the admin 
 - **Phosphor icons, never Lucide.** No sparkle symbols for AI.
 - Amounts with tabular figures, right-aligned.
 - Values that can be changed look tappable. Buttons line up.
-- **Typeface:** Familjen Grotesk (OFL), on the desktop also Geist Mono (OFL) for column heads, counts and keys, in `crates/app/assets/fonts/`.
+- **Typeface:** Familjen Grotesk (OFL) on the iPhone. On the desktop Geist (OFL), which reads better in small sizes on a computer screen, and Geist Mono for column heads, counts and keys; there Familjen Grotesk is only the wordmark “Groschen”. All in `crates/app/assets/fonts/`.
 - **Color:** mint `#35D98F` is the color of the app. On the desktop it only stands for the one important action, the selection and what is done, amber for whatever waits for somebody, everything else is neutral. On the iPhone “Du bist dran” (your turn) is mint as well.
 - Desktop: a calm working window. Every page lies on one ground, divided by hairlines, the bar on the left is set off a little; cards and tables have a fine border. Table rows with hairlines and the sign of the category in front, the status as on the iPhone: its coins and the word beside them. Column heads are small, in capitals and monospaced. Fields are rows in cards (name on the left, value on the right), an empty value reads “Leer”, what is missing or doubtful has an amber row. The main action is on the right.
 - **Charts:** plain bars in one color with square corners, a hairline below them, only the first and the last date. No grid, no legend, no decoration. The bar under the pointer keeps its color, the others step back, a small box names the day, the receipts and the amounts. Below the chart the same figures as a table.
-- Motion only where it explains something: the sheet slides in, the coins turn over when a receipt has been checked, digits roll on when an amount changes. Whoever has set the system to less motion, or turned the animations off in the settings, sees none.
+- Motion only where it explains something: the sheet slides in, a page comes in softly, the bar on the left glides when it folds, the choice in a switch moves over, the coins turn over when a receipt has been checked, digits roll on when an amount changes. Whoever has set the system to less motion, or turned the animations off in the settings, sees none.
 - iPhone: neutral ground and **one** strong color: mint `#35d98f`, for entering, the main button and everything that waits for the person. Only dark (`#101213`) stands on it, never white. As text on white it is `#007e3b`. The typeface is Familjen Grotesk (OFL), its files for all apps lie in `crates/app/assets/fonts/`. Colors and typeface are set only in `ios/Shared/Theme.swift`.
 - iPhone: a **coin** with the category stands before every receipt. Pale with a receipt on it: being read. Light: open. Mint: your turn. Dark with a second one behind it: checked. Three: refunded. With a cross: rejected. The word stands beside it, except for “Offen”. One thing per screen.
 - iPhone: glass only for controls, headings without a bubble, filters without symbols, no logo above the list.
@@ -245,7 +246,7 @@ In order. Each one ends runnable, with tests, a new version and an updated plan.
 - [x] Only admins add categories, and they set what may be deleted and when devices free storage: enforced by the server, set in the desktop app, followed by the iPhone
 - [x] Desktop: recovery key, AI, storage and usage in the settings
 - [ ] Desktop: show the icons of the categories and pick them, calendar
-- [ ] Desktop: pick another typeface
+- [x] Desktop: another typeface, more room used, lists and rates as tables, a fuller chat, a wordmark, Windows Hello only once a week
 - [x] App Store Connect: app created, store page in German and English, texts in [`APPSTORE.md`](APPSTORE.md). Nothing uploaded or submitted
 
 *Done when installation and update run through on a fresh Windows.*

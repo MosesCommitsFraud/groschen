@@ -25,9 +25,9 @@ The app is in German. Its labels are quoted here as they appear on screen.
 
 ## Window
 - [ ] The window can be dragged by the strip at the very top: between the button that folds the bar and “Neuer Beleg”. Nothing further down drags it. A double click there maximizes. Company menu, “Neuer Beleg” and window buttons react to the first click.
-- [ ] The typefaces (Familjen Grotesk, and Geist Mono in column heads and counts) are sharp at 100, 125 and 150 percent, umlauts, ß and € are right.
+- [ ] The typefaces (Geist, Geist Mono in column heads and counts, and Familjen Grotesk in the wordmark) are sharp at 100, 125 and 150 percent, umlauts, ß and € are right.
 - [ ] Ctrl+K opens the command menu from every page, also while typing in a field. Arrow keys, Enter and Esc work in it.
-- [ ] Fold the bar on the left: only the icons stay, a tip shows the name of each. The coins beside the company name are sharp at 100, 125 and 150 percent. After restarting the app it is still folded.
+- [ ] Fold the bar on the left: only the icons stay, a tip shows the name of each. It glides without stuttering, also with Ctrl+B, and “Groschen” at the top becomes a “G”. After restarting the app it is still folded.
 - [ ] Settings: make a recovery key under “Zugang” and use it on another device. Turn the AI off and on. As an admin, free space under “Speicher” and open a receipt afterwards: its picture comes back. Under “Verwaltung”, set “Eigene Belege und Reisen löschen” to “Keine”: on the computer of somebody who is not an admin, “Löschen” is gone after a moment. Turn “Animationen” off: the receipt appears at once.
 - [ ] Settings, “Zusammenstellen”: choose a folder. The next compilation suggests it.
 - [ ] On the overview, move the pointer along the bars: the box with the amounts follows without flickering. Changing between “Monat” and “Jahr” does not stutter.
@@ -67,8 +67,9 @@ The app is in German. Its labels are quoted here as they appear on screen.
 ## Asking
 - [ ] “Fragen” with the company's real AI: a question about a sum, one about a single receipt, one after that which refers to it. The amounts are right and the receipts open.
 - [ ] Cancel while it is answering, then ask again.
+- [ ] Dictate a question with the microphone. Put a receipt to a question, and “Dazu fragen” in the menu of a receipt: the answer is about that one.
 
 ## All receipts (admin)
 - [ ] “Alle” asks for Windows Hello. Cancelling leaves “Meine” in place.
 - [ ] Without Windows Hello set up, it carries on without asking.
-- [ ] After restarting the app, it says “Meine” again.
+- [ ] After confirming once, switching between “Meine” and “Alle” does not ask again, not even after restarting the app. A week later it does.

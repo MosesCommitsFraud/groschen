@@ -13,7 +13,7 @@ use groschen_client::link::proto::LogEntry;
 use groschen_model::{Action, Change, Field, HintKind, Paid, Payment, Receipt, Status, Tax, format};
 use std::collections::BTreeMap;
 
-pub const LABEL: f32 = 124.;
+pub const LABEL: f32 = 138.;
 /// What stands where a value can be entered and none is there.
 pub const EMPTY: &str = "Leer";
 /// Of a value in a card, its own text set in by what a field keeps from its edge.

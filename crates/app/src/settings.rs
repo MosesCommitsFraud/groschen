@@ -94,8 +94,8 @@ const THEMES: [Choice; 3] = [Choice::System, Choice::Light, Choice::Dark];
 const FREE: [(&str, Option<u16>); 4] = [("Nie", None), ("7 Tage", Some(7)), ("30 Tage", Some(30)), ("90 Tage", Some(90))];
 const PROJECT: &str = "https://github.com/MosesCommitsFraud/groschen";
 /// The widest a part gets; the one with the chart gets more.
-const COLUMN: f32 = 720.;
-const WIDE: f32 = 920.;
+const COLUMN: f32 = 860.;
+const WIDE: f32 = 1200.;
 
 /// What is set on the left, in a few words what it means where the name does not say it, and on the right the control.
 fn setting(name: impl Into<SharedString>, note: impl Into<SharedString>, control: impl IntoElement, cx: &App) -> Div {
@@ -109,6 +109,12 @@ fn setting(name: impl Into<SharedString>, note: impl Into<SharedString>, control
         .py(px(9.))
         .child(div().flex_1().min_w_0().child(name).when(!note.is_empty(), |d| d.child(div().small().text_color(cx.look().muted).child(note))))
         .child(div().flex().flex_shrink_0().max_w(relative(0.62)).items_center().gap(px(8.)).child(control))
+}
+
+/// With a wide switch, which goes below the words where there is no room beside them.
+fn setting_or_below(name: &'static str, note: &'static str, control: impl IntoElement, cx: &App) -> Div {
+    let words = div().flex_1().flex_basis(px(240.)).min_w_0().child(name).child(div().small().text_color(cx.look().muted).child(note));
+    div().flex().flex_wrap().items_center().gap_x(px(24.)).gap_y(px(10.)).min_h(px(52.)).px(px(16.)).py(px(9.)).child(words).child(div().flex_shrink_0().child(control))
 }
 
 /// Something that can only be read.
@@ -165,6 +171,29 @@ fn ago(at: i64, now: i64) -> String {
 }
 
 impl Desk {
+    /// The model that answers, once: the chat says who it talks to.
+    pub fn load_model(&mut self, cx: &mut Context<Self>) {
+        if self.settings.ai.is_some() {
+            return;
+        }
+        let client = self.client.clone();
+        cx.spawn(async move |this, cx| {
+            // without an answer there is just no name
+            if let Ok(a) = client.ai_state().await {
+                this.update(cx, |this, cx| {
+                    this.settings.ai = Some(a);
+                    cx.notify();
+                })
+                .ok();
+            }
+        })
+        .detach();
+    }
+
+    pub fn model(&self) -> Option<&str> {
+        self.settings.ai.as_ref().map(|a| a.model.as_str()).filter(|m| !m.is_empty())
+    }
+
     /// Everything only the server or the disk knows. What was there stays until the answer comes.
     pub fn load_settings(&mut self, cx: &mut Context<Self>) {
         let client = self.client.clone();
@@ -415,7 +444,7 @@ impl Desk {
             section("Zusammenstellen", vec![setting("Format", "", form, cx), setting("Ordner", "", folder, cx)], cx),
         ];
         if self.state.me.admin {
-            let hello = if cfg!(target_os = "macos") { "Nur nach Touch ID zeigen" } else { "Nur nach Windows Hello zeigen" };
+            let hello = if cfg!(target_os = "macos") { "Einmal in der Woche mit Touch ID bestätigen" } else { "Einmal in der Woche mit Windows Hello bestätigen" };
             all.insert(1, section("Prüfen", vec![
                 setting("Nächsten Beleg öffnen", "Sobald einer geprüft ist", switch("go-on", "Nächsten Beleg öffnen", self.prefs.go_on, cx).on_click(cx.listener(|this, _, _, cx| this.prefer(|p| p.go_on ^= true, cx))), cx),
                 setting("Belege aller schützen", hello, switch("confirm-all", "Belege aller schützen", self.prefs.confirm_all, cx).on_click(cx.listener(|this, _, w, cx| this.toggle_confirm(w, cx))), cx),
@@ -628,9 +657,9 @@ impl Desk {
         }, cx);
         let clear = switch("may-delete-all", "Alles auf einmal löschen", now.delete_all, cx).when(self.settings.busy, |d| d.opacity(0.5)).on_click(move |_, _, cx| set(&|p| p.delete_all ^= true, cx));
         vec![
-            setting("Eigene Belege und Reisen löschen", "Geprüftes bleibt immer, Admins dürfen den Rest löschen", delete, cx),
+            setting_or_below("Eigene Belege und Reisen löschen", "Geprüftes bleibt immer, Admins dürfen den Rest löschen", delete, cx),
             setting("Alles auf einmal löschen", "Trennt auch alle Geräte der Person", clear, cx),
-            setting("Platz auf Geräten freigeben", "Was so lange ungeöffnet blieb und auf dem Server liegt", free, cx),
+            setting_or_below("Platz auf Geräten freigeben", "Was so lange ungeöffnet blieb und auf dem Server liegt", free, cx),
         ]
     }
 
@@ -647,6 +676,7 @@ impl Desk {
                 row("Diktieren", &[keys("D")], cx),
                 row("In den Belegen suchen", &[keys("F")], cx),
                 row("Rückgängig", &[keys("Z")], cx),
+                row("Leiste ein- und ausklappen", &[keys("B")], cx),
             ], cx),
             section("In der Liste", vec![
                 row("Öffnen", &one(enter), cx),

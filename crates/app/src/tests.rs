@@ -381,6 +381,19 @@ async fn a_rate_stays_open_until_the_server_has_it(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+async fn the_bar_folds_with_a_key_and_comes_to_rest(cx: &mut TestAppContext) {
+    let a = open(cx, true).await;
+    let key = if cfg!(target_os = "macos") { "cmd-b" } else { "ctrl-b" };
+    for folded in [true, false] {
+        a.keys(cx, &[key]);
+        assert_eq!(a.read(cx, |d| (d.prefs.folded, d.folding)), (folded, true));
+        cx.background_executor.advance_clock(desk::FOLD * 2);
+        a.keys(cx, &[]);
+        assert_eq!(a.read(cx, |d| (d.prefs.folded, d.folding)), (folded, false));
+    }
+}
+
+#[gpui_kit::test]
 async fn what_may_not_be_deleted_stays(cx: &mut TestAppContext) {
     let a = open(cx, false).await;
     let (may, not): (Vec<_>, Vec<_>) = a.read(cx, |d| d.listed().into_iter().partition(|id| d.state.may_delete(d.state.receipt(id).unwrap())));
@@ -674,7 +687,10 @@ async fn a_question_is_typed_and_answered(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
     let a = open(cx, true).await;
     a.on(cx, |d, w, cx| d.go(Page::Ask, w, cx));
-    // the field has the keyboard; Shift+Enter is a new line
+    // looking at the page does not take the keyboard
+    assert!(!a.on(cx, |d, w, cx| d.ask.has_keyboard(w, cx)));
+    a.on(cx, |d, w, cx| d.new_chat(w, cx));
+    // now the field has it; Shift+Enter is a new line
     a.keys(cx, &["=Was ist", "shift-enter", "=offen?"]);
     assert_eq!(a.read(cx, |d| d.chats().len()), 0);
     a.keys(cx, &["enter"]);
@@ -692,10 +708,19 @@ async fn a_question_is_typed_and_answered(cx: &mut TestAppContext) {
     a.on(cx, |d, w, cx| d.go(Page::Home, w, cx));
     a.on(cx, |d, w, cx| d.go(Page::Ask, w, cx));
     assert_eq!(a.read(cx, |d| d.ask.open.clone()), Some(chats[0].id.clone()));
-    a.on(cx, |d, w, cx| d.show_chat(None, w, cx));
+    assert!(!a.on(cx, |d, w, cx| d.ask.has_keyboard(w, cx)));
+    a.on(cx, |d, w, cx| d.new_chat(w, cx));
     a.keys(cx, &["=Neu", "enter"]);
     a.answered(cx).await;
     assert_eq!(a.read(cx, |d| d.chats().len()), 2);
+    // a receipt goes with the question it was put to, and only with that one
+    let id = a.read(cx, |d| d.state.receipts.iter().find(|r| r.deleted.is_none()).unwrap().id.clone());
+    a.on(cx, |d, w, cx| d.ask_about(id.clone(), w, cx));
+    a.keys(cx, &["=Stimmt der Betrag?", "enter"]);
+    a.answered(cx).await;
+    let newest = a.read(cx, |d| d.chats()[0].clone());
+    assert_eq!((newest.turns.len(), newest.turns[0].about.clone(), newest.turns[0].question.as_str()), (1, vec![id], "Stimmt der Betrag?"));
+    assert!(a.read(cx, |d| d.ask.about.is_empty()));
 }
 
 #[gpui_kit::test]

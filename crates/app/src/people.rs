@@ -11,7 +11,7 @@ use gpui_kit::*;
 use groschen_client::link::proto::{Admin, Device, DeviceKind, PersonDevices};
 use groschen_model::{Access, format};
 
-const WIDTH: Pixels = px(560.);
+const WIDTH: Pixels = px(880.);
 
 pub struct People {
     /// None: not asked yet.
@@ -302,15 +302,15 @@ impl Desk {
                 let until = p.invited.map(|at| format!("Eingeladen, der Code gilt bis {}.", format::date(crate::payouts::day_of(at))));
                 d.child(div().text_color(t.muted).child(until.unwrap_or("Keine Geräte.".into())))
             })
-            .children(p.devices.iter().enumerate().map(|(i, d)| {
+            .when(!p.devices.is_empty(), |x| x.child(card(p.devices.iter().enumerate().map(|(i, d)| {
                 let (device, label) = (d.id.clone(), d.name.clone());
-                device_row(d, now, cx).when(!waits && !d.this, |r| {
+                device_row(d, now, cx).px(px(14.)).when(!waits && !d.this, |r| {
                     r.child(icon_button(("person-device", i), "trash", "Gerät abmelden", cx).on_click(cx.listener(move |this, _, w, cx| {
                         let device = device.clone();
                         this.confirm(format!("„{label}“ abmelden?"), "Das Gerät zeigt danach keine Belege mehr. Zum Anmelden ist ein neuer Code nötig.", "Abmelden", move |this, w, cx| this.administer(Admin::RemoveDevice { device: device.clone() }, "Gerät abgemeldet", w, cx), w, cx)
                     })))
                 })
-            }));
+            }).collect(), cx)));
         let d = div().flex().flex_col().flex_1().min_w_0().h_full().child(bar);
         if waits {
             let (a, b, c) = (id.clone(), id.clone(), id);
@@ -335,15 +335,9 @@ impl Desk {
         }
         let on = self.people.name.read(cx).focus_handle(cx).is_focused(window);
         let (for_cost, cost, who) = (id.clone(), p.person.cost_center.clone(), id.clone());
-        let fields = div()
-            .flex()
-            .flex_col()
-            .gap(px(4.))
-            .px(px(EDGE))
-            .py(px(14.))
-            .max_w(WIDTH)
-            .child(labelled("Name", field_shell("person-name", on, false, cx).child(div().flex_1().min_w_0().child(input(&self.people.name).appearance(false).px_0().body().aria_label("Name"))), cx))
-            .child(labelled(
+        let row = |d: Div| div().pl(px(14.)).pr(px(6.)).py(px(3.)).child(d);
+        let name_row = row(labelled("Name", field_shell("person-name", on, false, cx).child(div().flex_1().min_w_0().child(input(&self.people.name).appearance(false).px_0().body().aria_label("Name"))), cx));
+        let cost_row = row(labelled(
                 "Kostenstelle",
                 self.select_field(
                     "person-cost",
@@ -360,6 +354,7 @@ impl Desk {
                 ),
                 cx,
             ));
+        let fields = crate::fields::group("Angaben", vec![name_row, cost_row], cx).max_w(WIDTH);
         let lock = if p.person.access == Access::Blocked {
             button("unblock", Kind::Quiet, cx).child(icon("lock-open")).child("Wieder zulassen").on_click(cx.listener(move |this, _, w, cx| this.administer(Admin::SetPerson { person: who.clone(), name: None, cost_center: None, access: Some(Access::Active) }, "Wieder zugelassen", w, cx)))
         } else {
@@ -375,7 +370,7 @@ impl Desk {
         let money = self.money_of(&id, cx).filter(|_| !p.devices.is_empty() || p.invited.is_none());
         let lock = withdraw.unwrap_or(lock);
         d.child(
-            div().id("person").flex_1().min_h_0().overflow_y_scroll().when_some(money, |d, m| d.child(m).child(rule(cx))).child(fields).child(rule(cx)).child(devices).when(id != self.state.me.id, |d| d.child(rule(cx)).child(div().flex().px(px(EDGE - 12.)).py(px(10.)).child(lock))),
+            div().id("person").flex_1().min_h_0().overflow_y_scroll().when_some(money, |d, m| d.child(m)).child(fields).child(devices).when(id != self.state.me.id, |d| d.child(div().flex().px(px(EDGE - 12.)).py(px(10.)).child(lock))),
         )
     }
 }

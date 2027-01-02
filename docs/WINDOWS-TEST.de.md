@@ -23,9 +23,9 @@ mit nachgebauten Outlook-Daten. Der Rest braucht einen Menschen, Windows 10 und 
 
 ## Fenster
 - [ ] Das Fenster lässt sich an der Leiste ganz oben ziehen: zwischen dem Knopf zum Einklappen und „Neuer Beleg“. Weiter unten zieht nichts. Doppelklick dort maximiert. Firmenmenü, „Neuer Beleg“ und Fensterknöpfe reagieren auf den ersten Klick.
-- [ ] Die Schriften (Familjen Grotesk, in Spaltenköpfen und Zählern Geist Mono) sind bei 100, 125 und 150 Prozent scharf, Umlaute, ß und € stimmen.
+- [ ] Die Schriften (Geist, in Spaltenköpfen und Zählern Geist Mono, im Schriftzug Familjen Grotesk) sind bei 100, 125 und 150 Prozent scharf, Umlaute, ß und € stimmen.
 - [ ] Strg+K öffnet das Befehlsmenü von jeder Seite aus, auch beim Schreiben in einem Feld. Pfeiltasten, Eingabe und Esc gehen darin.
-- [ ] Die Leiste links einklappen: Nur die Icons bleiben, ein Hinweis zeigt jeweils den Namen. Die Münzen neben dem Firmennamen sind bei 100, 125 und 150 Prozent scharf. Nach einem Neustart der App ist sie noch eingeklappt.
+- [ ] Die Leiste links einklappen: Nur die Icons bleiben, ein Hinweis zeigt jeweils den Namen. Sie gleitet, ohne zu ruckeln, auch mit Strg+B, und aus „Groschen“ oben wird ein „G“. Nach einem Neustart der App ist sie noch eingeklappt.
 - [ ] Einstellungen: unter „Zugang“ einen Wiederherstellungsschlüssel erstellen und auf einem anderen Gerät benutzen. Die KI aus- und einschalten. Als Admin unter „Speicher“ Platz freigeben und danach einen Beleg öffnen: Das Bild kommt wieder. Unter „Verwaltung“ „Eigene Belege und Reisen löschen“ auf „Keine“ stellen: Am Computer von jemandem, der kein Admin ist, fehlt „Löschen“ nach einem Moment. „Animationen“ ausschalten: Der Beleg erscheint sofort.
 - [ ] Einstellungen, „Zusammenstellen“: einen Ordner wählen. Beim nächsten Zusammenstellen wird er vorgeschlagen.
 - [ ] Auf der Übersicht mit der Maus über die Balken fahren: Das Feld mit den Beträgen folgt, ohne zu flackern. Der Wechsel zwischen „Monat“ und „Jahr“ ruckelt nicht.
@@ -65,8 +65,9 @@ mit nachgebauten Outlook-Daten. Der Rest braucht einen Menschen, Windows 10 und 
 ## Fragen
 - [ ] „Fragen“ mit der echten KI der Firma: eine Frage nach einer Summe, eine nach einem einzelnen Beleg, danach eine, die sich darauf bezieht. Die Beträge stimmen, und die Belege öffnen sich.
 - [ ] Abbrechen, während sie antwortet, dann erneut fragen.
+- [ ] Eine Frage über das Mikrofon diktieren. Einen Beleg zur Frage nehmen, und „Dazu fragen“ im Menü eines Belegs: Die Antwort geht um diesen.
 
 ## Alle Belege (Admin)
 - [ ] „Alle“ fragt nach Windows Hello. Abbrechen lässt „Meine“ stehen.
 - [ ] Ohne eingerichtetes Windows Hello geht es ohne Frage weiter.
-- [ ] Nach einem Neustart der App steht wieder „Meine“ da.
+- [ ] Einmal bestätigt, fragt der Wechsel zwischen „Meine“ und „Alle“ nicht noch einmal, auch nicht nach einem Neustart der App. Eine Woche später wieder.

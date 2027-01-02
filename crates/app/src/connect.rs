@@ -163,6 +163,9 @@ impl Desk {
                 if let Err(e) = done {
                     this.say(e.to_string(), cx);
                 }
+                // whoever comes next has to show who they are
+                this.prefs.confirmed = None;
+                this.prefs.save();
                 this.refresh(w, cx);
             })
             .ok();

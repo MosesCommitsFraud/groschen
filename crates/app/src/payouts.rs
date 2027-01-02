@@ -2,7 +2,7 @@
 
 use crate::desk::{Desk, Page};
 use crate::list::Place;
-use crate::theme::{BAR, EDGE, Look as _, Type as _, alpha};
+use crate::theme::{BAR, EDGE, Look as _, PANEL, Type as _, alpha};
 use crate::ui::*;
 use chrono::{Datelike as _, NaiveDate};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -11,7 +11,7 @@ use groschen_model::payout::{self, Due};
 use groschen_model::{Action, Payout, Trip, format, new_id, overview};
 use std::collections::BTreeSet;
 
-const WIDTH: Pixels = px(720.);
+const WIDTH: Pixels = px(1040.);
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Chosen {
@@ -251,6 +251,7 @@ impl Desk {
             let second = r.map(|r| format::date(overview::day_of(r))).into_iter().chain(category).collect::<Vec<_>>().join(", ");
             (id, r.map(|r| r.title().to_string()).unwrap_or_default(), second, *c, false)
         });
+        let n = p.count();
         let rows: Vec<_> = trips.chain(receipts).enumerate().map(|(i, (id, name, second, cents, trip))| {
             let (on, out, go) = (!self.payouts.left_out.contains(id), id.clone(), id.clone());
             let sign = if trip { "fill/suitcase-rolling" } else { self.state.receipt(id).map_or("fill/receipt", |r| category_icon(&r.fields.category)) };
@@ -259,10 +260,11 @@ impl Desk {
                 .flex()
                 .items_center()
                 .gap(px(12.))
-                .h(px(52.))
-                .mx(px(-8.))
-                .px(px(8.))
-                .rounded(px(8.))
+                .h(px(56.))
+                .px(px(14.))
+                .when(i == 0, |d| d.rounded_t(px(PANEL - 1.)))
+                .when(i + 1 == n, |d| d.rounded_b(px(PANEL - 1.)))
+                .when(i > 0, |d| d.border_t_1().border_color(t.line))
                 .cursor_pointer()
                 .tab_index(0)
                 .focus_visible(|s| s.bg(t.hover))
@@ -276,9 +278,9 @@ impl Desk {
                         cx.notify();
                     })))
                 })
-                .child(icon(sign).size(px(18.)).text_color(t.muted))
-                .child(div().flex_1().min_w_0().when(!on, |d| d.opacity(0.5)).child(div().truncate().child(name)).child(div().truncate().small().text_color(t.muted).child(second)))
-                .child(div().digits().flex_shrink_0().when(!on, |d| d.text_color(t.muted).line_through()).child(format::money(cents, "EUR")))
+                .child(plate(sign, cx))
+                .child(div().flex_1().min_w_0().when(!on, |d| d.opacity(0.5)).child(div().truncate().strong().child(name)).child(div().truncate().small().text_color(t.muted).child(second)))
+                .child(div().digits().strong().flex_shrink_0().when(!on, |d| d.text_color(t.muted).line_through()).child(format::money(cents, "EUR")))
                 .on_click(cx.listener(move |this, _, w, cx| {
                     if trip {
                         this.go(Page::Trips, w, cx);
@@ -288,7 +290,7 @@ impl Desk {
                     }
                 }))
         }).collect();
-        div().flex().flex_col().px(px(EDGE)).py(px(12.)).max_w(WIDTH).children(rows)
+        div().flex().flex_col().px(px(EDGE)).py(px(20.)).max_w(WIDTH).child(panel(cx).children(rows))
     }
 
     fn payout_foot(&self, p: &Payout, cx: &mut Context<Self>) -> Div {
@@ -349,28 +351,29 @@ impl Desk {
         let year = self.clock.year();
         let this_year: i64 = paid.iter().filter(|p| day_of(p.at).year() == year).map(Payout::total).sum();
         let receipts = self.state.receipts.iter().filter(|r| r.deleted.is_none() && r.person == person).count();
-        let figure = |label: String, value: String| div().flex().flex_col().flex_1().min_w(px(120.)).gap(px(2.)).child(div().small().text_color(t.muted).child(label)).child(div().title().digits().child(value));
+        let figure = |id: &'static str, label: String, value: String| stat(id, label, value, "", cx).w_auto().min_w(px(170.));
         let (see, pay, add) = (person.to_string(), person.to_string(), person.to_string());
+        let shown = paid.len().min(6);
         let rows: Vec<_> = paid.iter().take(6).enumerate().map(|(i, p)| {
             let id = p.id.clone();
-            div().id(("person-paid", i)).flex().items_center().gap(px(12.)).h(px(34.)).mx(px(-8.)).px(px(8.)).rounded(px(6.)).cursor_pointer().hover(|s| s.bg(t.hover)).child(div().digits().w(px(84.)).flex_shrink_0().text_color(t.muted).child(format::date(day_of(p.at)))).child(div().flex_1().min_w_0().truncate().child(count(p))).child(div().digits().child(format::money(p.total(), "EUR"))).on_click(cx.listener(move |this, _, w, cx| this.go_to_payout(Chosen::Paid(id.clone()), w, cx)))
+            div().id(("person-paid", i)).flex().items_center().gap(px(12.)).h(px(44.)).px(px(14.)).when(i == 0, |d| d.rounded_t(px(PANEL - 1.))).when(i + 1 == shown, |d| d.rounded_b(px(PANEL - 1.))).when(i > 0, |d| d.border_t_1().border_color(t.line)).cursor_pointer().hover(|s| s.bg(t.hover)).child(div().digits().w(px(84.)).flex_shrink_0().text_color(t.muted).child(format::date(day_of(p.at)))).child(div().flex_1().min_w_0().truncate().child(count(p))).child(div().digits().child(format::money(p.total(), "EUR"))).on_click(cx.listener(move |this, _, w, cx| this.go_to_payout(Chosen::Paid(id.clone()), w, cx)))
         }).collect();
         Some(
             div()
                 .flex()
                 .flex_col()
-                .gap(px(14.))
+                .gap(px(16.))
                 .px(px(EDGE))
-                .py(px(18.))
-                .max_w(px(560.))
+                .pt(px(20.))
+                .max_w(px(880.))
                 .child(
                     div()
                         .flex()
                         .flex_wrap()
                         .gap(px(16.))
-                        .child(figure("Auszuzahlen".into(), format::money(d.payout.total(), "EUR")))
-                        .child(figure("Noch zu prüfen".into(), if d.unchecked_count == 0 { "–".into() } else { format::money(d.unchecked, "EUR") }))
-                        .child(figure(format!("{year} ausgezahlt"), format::money(this_year, "EUR"))),
+                        .child(figure("person-due", "Auszuzahlen".into(), format::money(d.payout.total(), "EUR")))
+                        .child(figure("person-open", "Noch zu prüfen".into(), if d.unchecked_count == 0 { "–".into() } else { format::money(d.unchecked, "EUR") }))
+                        .child(figure("person-got", format!("{year} ausgezahlt"), format::money(this_year, "EUR"))),
                 )
                 .child(
                     div()
@@ -380,7 +383,7 @@ impl Desk {
                         .when(receipts > 0, |x| x.child(button("person-receipts", Kind::Plain, cx).child(if receipts == 1 { "1 Beleg".to_string() } else { format!("{receipts} Belege") }).on_click(cx.listener(move |this, _, w, cx| this.go_place(Place::Person(see.clone()), w, cx)))))
                         .child(button("person-add", Kind::Plain, cx).child(icon("plus").size(px(14.))).child("Beleg eintragen").on_click(cx.listener(move |this, _, w, cx| this.open_add_for(Some(add.clone()), w, cx)))),
                 )
-                .when(!rows.is_empty(), |x| x.child(div().child(div().strong().pb(px(4.)).child("Auszahlungen")).children(rows))),
+                .when(!rows.is_empty(), |x| x.child(div().child(div().strong().pb(px(8.)).child("Auszahlungen")).child(panel(cx).children(rows)))),
         )
     }
 }

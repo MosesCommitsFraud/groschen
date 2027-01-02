@@ -28,7 +28,7 @@ enum Typed {
 }
 
 /// Lines stay readable in a large window.
-const WIDTH: Pixels = px(760.);
+const WIDTH: Pixels = px(1000.);
 
 const TYPED: [Typed; 6] = [Typed::Title, Typed::Place, Typed::StartDay, Typed::StartTime, Typed::EndDay, Typed::EndTime];
 

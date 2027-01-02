@@ -20,7 +20,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-actions!(desk, [Find, Add, Dictate, Files, Paste, Cancel, Remove, Check, TakeBack, All, Up, Down, UpMore, DownMore, PageUp, PageDown, First, Last, NextPage, PreviousPage, Enter, Palette, Skip, Ask, TurnDown]);
+actions!(desk, [Find, Add, Dictate, Files, Paste, Cancel, Remove, Check, TakeBack, All, Up, Down, UpMore, DownMore, PageUp, PageDown, First, Last, NextPage, PreviousPage, Enter, Palette, Skip, Ask, TurnDown, Fold]);
 
 /// Strg, and ⌘ on a Mac.
 macro_rules! main_key {
@@ -35,6 +35,7 @@ pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new(main_key!("f"), Find, Some("Desk")),
         KeyBinding::new(main_key!("k"), Palette, Some("Desk")),
+        KeyBinding::new(main_key!("b"), Fold, Some("Desk")),
         KeyBinding::new("enter", Check, Some("Review && !Input")),
         KeyBinding::new("right", Skip, Some("Review && !Input")),
         KeyBinding::new("r", Ask, Some("Review && !Input")),
@@ -80,6 +81,8 @@ const FIELDS: f32 = 456.;
 /// Less than this beside the fields is too narrow for a picture, which then goes above them.
 const PICTURE: f32 = 260.;
 const SLIDE_OUT: Duration = Duration::from_millis(170);
+/// How long the bar on the left takes to fold.
+pub const FOLD: Duration = Duration::from_millis(230);
 
 /// What the window shows below its title bar.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -176,6 +179,12 @@ pub struct Desk {
     pub preparing: usize,
     /// How wide the bar with the pages is in this frame.
     pub side_w: f32,
+    /// Counts how often the bar was folded or opened, and whether it is just moving.
+    pub folds: usize,
+    pub folding: bool,
+    /// What the window showed last, and how often that has changed: each page comes in once.
+    shown: String,
+    turns: usize,
     pub home: crate::home::Home,
     pub review: Option<crate::review::Review>,
     pub palette: Option<crate::palette::Palette>,
@@ -226,8 +235,8 @@ impl Desk {
                 this.look_for_people(window, cx);
             }
         }));
-        // whoever starts the app has not shown yet who they are
-        if prefs.confirm_all && !client.is_demo() {
+        // whoever starts the app has not shown yet who they are, unless they did so a few days ago
+        if !client.is_demo() && !prefs.is_trusted(chrono::Utc::now().timestamp()) {
             client.show_all(false);
         }
         let clock = if client.is_demo() { NaiveDate::from_ymd_opt(2027, 1, 21).unwrap_or_default() } else { chrono::Local::now().date_naive() };
@@ -267,6 +276,10 @@ impl Desk {
             asking: false,
             preparing: 0,
             side_w: 0.,
+            folds: 0,
+            folding: false,
+            shown: String::new(),
+            turns: 0,
             home: Default::default(),
             review: None,
             palette: None,
@@ -413,8 +426,12 @@ impl Desk {
             return;
         }
         self.take_everything(window, cx);
-        if all && self.prefs.confirm_all && !self.client.is_demo() {
-            return self.ask_presence("Alle Belege zeigen", |this, _, _| this.client.show_all(true), window, cx);
+        if all && !self.client.is_demo() && !self.prefs.is_trusted(self.now()) {
+            return self.ask_presence("Alle Belege zeigen", |this, _, _| {
+                this.prefs.confirmed = Some(this.now());
+                this.prefs.save();
+                this.client.show_all(true)
+            }, window, cx);
         }
         self.client.show_all(all);
         self.refresh(window, cx);
@@ -427,6 +444,7 @@ impl Desk {
         }
         let turn = |this: &mut Self, _: &mut Window, _: &mut Context<Self>| {
             this.prefs.confirm_all ^= true;
+            this.prefs.confirmed = None;
             this.prefs.save();
         };
         // or anybody could switch it off first
@@ -477,9 +495,40 @@ impl Desk {
         }
         window.focus(if page == Page::Receipts { &self.list_focus } else { &self.focus }, cx);
         if page == Page::Ask {
-            self.show_chat(self.ask.open.clone(), window, cx);
+            self.load_model(cx);
+            self.show_chat(self.ask.open.clone(), cx);
         }
         cx.notify();
+    }
+
+    /// Folds the bar on the left down to its icons, or opens it.
+    pub fn fold(&mut self, cx: &mut Context<Self>) {
+        self.prefs.folded ^= true;
+        self.prefs.save();
+        self.folds += 1;
+        self.folding = true;
+        let n = self.folds;
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(FOLD).await;
+            this.update(cx, |this, cx| {
+                if this.folds == n {
+                    this.folding = false;
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
+        cx.notify();
+    }
+
+    /// What is seen below the strip: another word means that something else has to come in.
+    fn place_shown(&self) -> String {
+        match self.page {
+            Page::Receipts => format!("receipts {:?}", self.list.place),
+            Page::Settings => format!("settings {:?}", self.settings.part),
+            p => p.name().into(),
+        }
     }
 
     /// From another page.
@@ -661,6 +710,9 @@ impl Desk {
         if self.state.may_delete(&r) {
             c.push(Choice::new("delete", "Löschen").icon("trash").detail("Entf").danger().line());
         }
+        if self.state.ai {
+            c.insert(0, Choice::new("ask", "Dazu fragen").icon("chat-circle"));
+        }
         let id = r.id.clone();
         self.choose(
             "more",
@@ -668,6 +720,7 @@ impl Desk {
             "",
             false,
             move |this, v, w, cx| match v {
+                "ask" => this.ask_about(id.clone(), w, cx),
                 "files" => this.choose_files_for(Some(id.clone()), w, cx),
                 "drop-file" => {
                     let file = this.viewer.read(cx).page().and_then(|p| this.state.receipt(&id)?.files.get(p.file)).map(|f| f.id.clone());
@@ -702,6 +755,13 @@ impl Desk {
         }
         if self.page != Page::Receipts {
             let one = self.is_narrow(window);
+            if self.page == Page::Ask && self.stop_naming(window, cx) {
+                return;
+            }
+            if self.page == Page::Ask && self.ask.has_keyboard(window, cx) {
+                // first out of the field, and only then from the page
+                return window.focus(&self.focus, cx);
+            }
             if self.page == Page::Lists && self.undo_list(window, cx) || self.page == Page::People && self.undo_name(window, cx) {
                 window.focus(&self.focus, cx);
             } else if self.page == Page::Rates && self.close_rate(window, cx) {
@@ -967,7 +1027,7 @@ impl Desk {
         let t = cx.look().clone();
         let (bg, fg) = inverse(&t);
         Some(deferred(
-            div().absolute().bottom(px(28.)).left(px(self.side_w)).right_0().flex().justify_center().child(
+            div().absolute().bottom(px(28.)).left(px(self.side_w)).right_0().flex().justify_center().child(enter(
                 div()
                     .id("toast")
                     .occlude()
@@ -984,7 +1044,8 @@ impl Desk {
                     .shadow(vec![BoxShadow { color: t.shadow, offset: point(px(0.), px(6.)), blur_radius: px(20.), spread_radius: px(-4.), inset: false }])
                     .child(toast.text.clone())
                     .when(toast.undo.is_some(), |d| d.child(div().id("undo").strong().cursor_pointer().text_color(if t.dark { t.accent } else { t.primary }).hover(|s| s.underline()).child("Rückgängig").on_click(cx.listener(|this, _, w, cx| this.take_back(w, cx))))),
-            ),
+                ("toast-in", toast.seq as usize), 200, 12.,
+            )),
         ).with_priority(5))
     }
 }
@@ -1014,6 +1075,11 @@ impl Render for Desk {
         let ready = self.state.standing == Standing::Ready;
         let side = self.side(window);
         self.side_w = side;
+        let shown = if ready { self.place_shown() } else { String::new() };
+        if shown != self.shown {
+            self.shown = shown;
+            self.turns += 1;
+        }
         div()
             .key_context(if self.page == Page::Review && self.focus.is_focused(window) { "Desk Review" } else { "Desk" })
             .track_focus(&self.focus)
@@ -1025,6 +1091,11 @@ impl Render for Desk {
             .font_family(theme::FONT)
             .body()
             .on_action(cx.listener(|this, _: &Palette, w, cx| this.open_palette(w, cx)))
+            .on_action(cx.listener(|this, _: &Fold, _, cx| {
+                if this.side_w > 0. {
+                    this.fold(cx)
+                }
+            }))
             .on_action(cx.listener(|this, _: &Skip, w, cx| this.skip_receipt(w, cx)))
             .on_action(cx.listener(|this, _: &Ask, w, cx| this.ask_back(w, cx)))
             .on_action(cx.listener(|this, _: &TurnDown, w, cx| this.turn_down(w, cx)))
@@ -1096,12 +1167,13 @@ impl Render for Desk {
                     Page::Trips => self.render_trips(window, cx),
                     Page::Payouts => self.render_payouts(window, cx),
                     Page::Ask => self.render_ask(window, cx),
-                    Page::MonthEnd => self.render_month_end(cx),
+                    Page::MonthEnd => self.render_month_end(window, cx),
                     Page::People => self.render_people(window, cx),
                     Page::Lists => self.render_lists(window, cx),
                     Page::Rates => self.render_rates(window, cx),
                     Page::Settings => self.render_settings(window, cx),
                 };
+                let page = enter(div().flex().flex_col().flex_1().min_w_0().min_h_0().w_full().child(page), ("page", self.turns), 220, 8.);
                 let page = div().flex().flex_col().flex_1().min_w_0().min_h_0().w_full().child(page);
                 div().flex().flex_col().flex_1().min_w_0().h_full().map(|d| if side > 0. { d.child(self.header(window, cx)).child(page) } else { d.child(self.title_bar(window, cx)).child(page.border_t_1().border_color(t.line)) })
             })

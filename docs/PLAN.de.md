@@ -61,7 +61,7 @@ Admins dürfen Ungeprüftes immer löschen. Geprüftes bleibt, egal was eingeste
 | Personen einladen und bestätigen, Geräte sperren | nein | ja |
 | Kategorien anlegen und ändern, festlegen, was gelöscht werden darf | nein | ja |
 
-Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte vergibt nur die Verwaltungsseite. Der Admin-Bereich fragt zusätzlich nach Windows Hello oder Touch ID, sofern eingerichtet.
+Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte vergibt nur die Verwaltungsseite. Der Admin-Bereich fragt zusätzlich nach Windows Hello oder Touch ID, sofern eingerichtet, und nach einer Bestätigung an diesem Computer eine Woche lang nicht noch einmal.
 
 ## Beleg
 
@@ -97,8 +97,8 @@ Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte ver
 
 ### Desktop
 
-- Start ist die **Übersicht**: oben groß, was noch offen ist, darunter, was auf die Person wartet, erst was zu tun ist und dann wofür. Danach die Ausgaben im Monat oder Jahr, als Balken mit einer Tabelle nach Kategorie, Reise oder Person in derselben Karte.
-- Links eine Leiste, die zur Übersicht und zu den Belegen führt: nach dem, was zu tun ist (Du bist dran, Zu prüfen, Auszahlen, Erledigt), nach Reise und, für Admins, nach Person. Die Überschriften „Reisen“ und „Personen“ öffnen deren Seiten. Sie reicht über die ganze Höhe: Oben stehen der Firmenname, unter dem Admins zwischen allen und den eigenen Belegen wählen, und die Suche, unten die Einstellungen. Sie lässt sich bis auf die Icons einklappen. Auswählen und Einklappen gehen sofort, nichts darin bewegt sich. Im schmalen Fenster wird daraus ein Menü in der Titelleiste.
+- Start ist die **Übersicht**: oben die Zahlen, auf die es ankommt, jede führt zu dem, woraus sie besteht: noch offen, auszuzahlen (Admins), du bist dran, zu prüfen. Darunter die Ausgaben im Monat oder Jahr, als Balken mit einer Tabelle nach Kategorie, Reise oder Person in derselben Karte. Daneben, was auf die Person wartet, erst was zu tun ist und dann wofür, und die neuesten Belege; im kleineren Fenster steht das untereinander.
+- Links eine Leiste, die zur Übersicht und zu den Belegen führt: nach dem, was zu tun ist (Du bist dran, Zu prüfen, Auszahlen, Erledigt), nach Reise und, für Admins, nach Person. Die Überschriften „Reisen“ und „Personen“ öffnen deren Seiten. Sie reicht über die ganze Höhe: Oben stehen der Name der App als Schriftzug, dann der Firmenname, unter dem Admins zwischen allen und den eigenen Belegen wählen, und die Suche, unten die Einstellungen. Sie lässt sich mit dem Knopf über der Seite oder Strg+B bis auf die Icons einklappen und gleitet dabei. Im schmalen Fenster wird daraus ein Menü in der Titelleiste.
 - Der Streifen über der Seite nennt die Seite nicht noch einmal: Er klappt die Leiste ein, sagt, was gerade läuft, und hat „Neuer Beleg“.
 - **Einstellungen:** Ihre Bereiche stehen in der Leiste anstelle der Seiten, Esc führt zurück. Allgemein (Farben, Animationen, Start, Prüfen, Zusammenstellen), Zugang (Wiederherstellungsschlüssel, trennen, alles löschen, wo es erlaubt ist), Geräte, Nutzung, KI, Speicher, für Admins Verwaltung (Personen, Listen, Löschen und Speicher, Tagegeld), Tastatur, Über Groschen.
 - **Nutzung** zeigt für 30 Tage oder 12 Monate, wie viele Belege eingetragen wurden, als Foto, PDF oder E-Rechnung, wer die Felder ausgefüllt hat und was sie an Platz brauchen, aufgeschlüsselt nach Person oder Modell.
@@ -115,11 +115,12 @@ Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte ver
 
 - Derselbe Aufbau mit allen Personen, kein eigenes Programm.
 - Beleg ansehen, prüfen, rückfragen, ablehnen, Original herunterladen.
-- **„Fragen“:** ein Gespräch mit der KI der Firma über die Belege, die man sehen darf. Sie hat keine Werkzeuge und ändert nichts. Alle Summen rechnet der Server vorher aus; ein Betrag in der Antwort, der in keinem Beleg und keiner Summe steht, wird gemeldet. Belege in der Antwort öffnen sich mit einem Klick. Gespräche bleiben nur auf dem Computer. Belege von Personen, die die KI nicht nutzen, fehlen, und die Antwort sagt, wie viele.
-- **„Monatsabschluss“ (Admins):** was in einem Monat noch fehlt, jeweils mit dem Weg dorthin, die Summen je Person und ein Knopf, der PDF und Excel in einen Ordner schreibt. Ersetzt wird dort nichts.
+- **„Fragen“:** ein Gespräch mit der KI der Firma über die Belege, die man sehen darf. Sie hat keine Werkzeuge und ändert nichts. Alle Summen rechnet der Server vorher aus; ein Betrag in der Antwort, der in keinem Beleg und keiner Summe steht, wird gemeldet. Belege in der Antwort öffnen sich mit einem Klick. Zu einer Frage lassen sich Belege nehmen, bei der Frage selbst oder aus dem Menü eines Belegs, und eine Frage lässt sich diktieren. Gespräche stehen nach Tagen geordnet, lassen sich durchsuchen, benennen und löschen und bleiben nur auf dem Computer. Beim Öffnen der Seite springt die Tastatur nicht ins Feld. Belege von Personen, die die KI nicht nutzen, fehlen, und die Antwort sagt, wie viele.
+- **„Monatsabschluss“ (Admins):** was in einem Monat noch fehlt, jeweils mit dem Weg dorthin, die Summen je Person, bei genug Platz nebeneinander, und ein Knopf, der PDF und Excel in einen Ordner schreibt. Ersetzt wird dort nichts.
 - Admins wählen bei „Neuer Beleg“, wessen Beleg es ist.
 - **„Auszahlen“:** links alle, die etwas bekommen, mit ihrer Summe, darunter die bisherigen Auszahlungen. Rechts, was darin steckt, jeder Posten lässt sich weglassen, und ein Knopf: „Ausgezahlt“. Ein Hinweis bietet an, es rückgängig zu machen. Was noch ungeprüft ist, steht darunter.
-- **„Spesensätze“:** die Tabelle nach Ort und Jahr. Ein Satz lässt sich berichtigen, ab einem späteren Tag durch einen neuen ablösen oder löschen, und ein Ort lässt sich hinzufügen.
+- **„Listen“:** Kategorien, Kostenstellen sowie Kunden und Projekte, jeweils als Tabelle mit den Belegen und der Summe des Jahres. Die Zeile für einen neuen Eintrag steht immer oben, was nicht mehr angeboten wird, darunter.
+- **„Spesensätze“:** die Sätze im Inland als drei große Zahlen, darunter die Tabelle der anderen Orte, nach Jahr und mit Suche. Ein Satz lässt sich berichtigen, ab einem späteren Tag durch einen neuen ablösen oder löschen, und ein Ort lässt sich hinzufügen.
 - Was ein Admin speichert, wird kurz bestätigt. Die iPhone-App hat davon nichts: Sie ist für die eigenen Belege da.
 - **Seite einer Person:** was offen ist, was dieses Jahr ausgezahlt wurde und was auf die Prüfung wartet, die letzten Auszahlungen, Geräte und Zugang.
 - Zusammenstellung auf einen Blick: wer, was, wofür, wie viel. Als PDF mit Summen und Belegen, als ZIP der Originale und als Excel.
@@ -131,11 +132,11 @@ Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte ver
 - **Phosphor-Icons, nie Lucide.** Keine Funkel-Symbole für KI.
 - Beträge mit Tabellenziffern, rechtsbündig.
 - Änderbare Werte sehen antippbar aus. Knöpfe stehen in einer Flucht.
-- **Schrift:** Familjen Grotesk (OFL), am Desktop dazu Geist Mono (OFL) für Spaltenköpfe, Zähler und Tasten, liegt in `crates/app/assets/fonts/`.
+- **Schrift:** Familjen Grotesk (OFL) auf dem iPhone. Am Desktop Geist (OFL), die sich klein auf einem Computerbildschirm besser liest, und Geist Mono für Spaltenköpfe, Zähler und Tasten; dort ist Familjen Grotesk nur der Schriftzug „Groschen“. Alles liegt in `crates/app/assets/fonts/`.
 - **Farbe:** Minze `#35D98F` ist die Farbe der App. Am Desktop steht sie nur für die eine wichtige Aktion, die Auswahl und Erledigtes, Bernstein für alles, was auf jemanden wartet, alles andere ist neutral. Am iPhone ist auch „Du bist dran“ Minze.
 - Desktop: ruhiges Arbeitsfenster. Jede Seite liegt auf einem Grund, geteilt durch Haarlinien, die Leiste links ist etwas abgesetzt; Karten und Tabellen haben einen feinen Rand. Tabellenzeilen mit Haarlinien und dem Zeichen der Kategorie davor, der Stand wie auf dem iPhone: seine Münzen und daneben das Wort. Spaltenköpfe sind klein, in Großbuchstaben und dicktengleich. Felder stehen als Zeilen in Karten (Name links, Wert rechts), ein leerer Wert heißt „Leer“, was fehlt oder unsicher ist, hat eine bernsteinfarbene Zeile. Die Hauptaktion steht rechts.
 - **Diagramme:** schlichte Balken in einer Farbe mit eckigen Kanten, darunter eine Haarlinie, nur das erste und das letzte Datum. Kein Raster, keine Legende, keine Verzierung. Der Balken unter dem Zeiger behält seine Farbe, die anderen treten zurück, ein kleines Feld nennt Tag, Belege und Beträge. Unter dem Diagramm stehen dieselben Zahlen als Tabelle.
-- Bewegung nur, wo sie etwas erklärt: Das Blatt gleitet herein, die Münzen drehen sich um, wenn ein Beleg geprüft ist, Ziffern rollen weiter, wenn sich ein Betrag ändert. Wer im System weniger Bewegung eingestellt oder die Animationen in den Einstellungen ausgeschaltet hat, sieht keine.
+- Bewegung nur, wo sie etwas erklärt: Das Blatt gleitet herein, eine Seite kommt weich herein, die Leiste links gleitet beim Einklappen, die Auswahl in einem Umschalter wandert hinüber, die Münzen drehen sich um, wenn ein Beleg geprüft ist, Ziffern rollen weiter, wenn sich ein Betrag ändert. Wer im System weniger Bewegung eingestellt oder die Animationen in den Einstellungen ausgeschaltet hat, sieht keine.
 - iPhone: Der Grund ist neutral, dazu **eine** kräftige Farbe: Minze `#35d98f`, für das Eintragen, den Hauptknopf und alles, was auf die Person wartet. Darauf steht nur Dunkles (`#101213`), nie Weiß. Als Textfarbe auf Weiß `#007e3b`. Schrift ist Familjen Grotesk (OFL), die Dateien liegen für alle Apps in `crates/app/assets/fonts/`. Farben und Schrift stehen nur in `ios/Shared/Theme.swift`.
 - iPhone: Vor jedem Beleg steht eine **Münze** mit der Kategorie. Blass mit einem Beleg darauf: wird gelesen. Hell: offen. Minze: du bist dran. Dunkel mit einer zweiten dahinter: geprüft. Drei: erstattet. Mit einem Kreuz: abgelehnt. Das Wort steht daneben, außer bei „Offen“. Eine Sache pro Bildschirm.
 - iPhone: Glas nur für Bedienelemente, Überschriften ohne Blase, Filter ohne Symbole, kein Logo über der Liste.
@@ -245,7 +246,7 @@ Der Reihe nach. Jeder endet lauffähig, mit Tests, neuer Version und aktualisier
 - [x] Nur Admins legen Kategorien an, und sie legen fest, was gelöscht werden darf und wann Geräte Speicher freigeben: vom Server durchgesetzt, in der Desktop-App eingestellt, vom iPhone befolgt
 - [x] Desktop: Wiederherstellungsschlüssel, KI, Speicher und Nutzung in den Einstellungen
 - [ ] Desktop: Icons der Kategorien zeigen und auswählen, Kalender
-- [ ] Desktop: eine andere Schriftart aussuchen
+- [x] Desktop: andere Schrift, mehr Platz genutzt, Listen und Sätze als Tabellen, ein ausgebauter Chat, ein Schriftzug, Windows Hello nur einmal in der Woche
 - [x] App Store Connect: App angelegt, Store-Seite auf Deutsch und Englisch, Texte in [`APPSTORE.de.md`](APPSTORE.de.md). Nichts hochgeladen oder eingereicht
 
 *Fertig, wenn Installation und Update auf einem frischen Windows durchlaufen.*
