@@ -1,15 +1,13 @@
 //! What a person can do about their own account: a key for the worst case, leaving for good, and the AI.
 
 use super::people::{clean, hash, new_code, put_lists, remove, save};
-use super::{Result, Refused, Store, admin, invalid, lists, line, meta, note, receipts, set_meta, who};
-use groschen_link::proto::{Account, ErrorCode, Stored};
-use groschen_model::{Action, Item};
+use super::{Result, Store, admin, invalid, lists, line, meta, not_allowed, note, policy, receipts, set_meta, touch, who};
+use groschen_link::proto::{Account, Stored};
+use groschen_model::{Action, Item, Policy};
 use rusqlite::{Connection, OptionalExtension, params};
 
 /// The model an admin has chosen, in place of the one from the settings.
 pub const MODEL: &str = "ai_model";
-/// More categories than anybody reads through. An admin can go beyond that.
-const MAX_CATEGORIES: usize = 200;
 
 pub(super) fn uses_ai(c: &Connection, person: &str) -> Result<bool> {
     Ok(!c.query_row("SELECT EXISTS(SELECT 1 FROM without_ai WHERE person=?1)", [person], |r| r.get::<_, bool>(0))?)
@@ -51,11 +49,14 @@ impl Store {
     }
 
     /// Throws away what the person may throw away, and lets none of their devices in any more. What was checked has to
-    /// be kept, and with it the person it belongs to.
+    /// be kept, and with it the person it belongs to. Everybody but the admins needs leave for it.
     pub fn delete_all(&self, device: &str) -> Result<()> {
         let now = self.now();
         self.write(|tx| {
             let w = who(tx, device)?;
+            if !w.person.admin && !policy(tx)?.delete_all {
+                return not_allowed();
+            }
             let ids = |table: &str| -> Result<Vec<String>> {
                 let mut q = tx.prepare(&format!("SELECT id FROM {table} WHERE person=?1 AND deleted IS NULL"))?;
                 Ok(q.query_map([&w.person.id], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
@@ -110,22 +111,54 @@ impl Store {
         })
     }
 
-    /// Anybody may add one; changing and hiding them is for admins.
+    /// For admins only. An app from before that is told so as an invalid request: with any other refusal it would try
+    /// again forever and send nothing else meanwhile.
     pub fn add_categories(&self, device: &str, mut new: Vec<Item>) -> Result<()> {
         self.write(|tx| {
             let w = who(tx, device)?;
             let mut l = lists(tx)?;
+            new.retain(|i| l.category(&i.id).is_none());
             new.iter_mut().for_each(|i| i.retired = false);
+            if new.is_empty() {
+                return Ok(());
+            }
             if new.iter().any(|i| i.id.is_empty() || i.name.trim().is_empty()) {
                 return invalid("Der Name fehlt.");
             }
-            if !l.add_categories(&new) {
+            if !w.person.admin {
+                let names: Vec<_> = new.iter().map(|i| format!("„{}“", clean(&i.name, 100))).collect();
+                return invalid(&format!("Kategorien legt nur ein Admin an. Nicht übernommen: {}.", names.join(", ")));
+            }
+            l.add_categories(&new);
+            put_lists(tx, self.now(), w.by(), l)
+        })
+    }
+
+    /// What everybody but the admins may do.
+    pub fn set_policy(&self, device: &str, new: Policy) -> Result<()> {
+        self.write(|tx| {
+            let w = admin(tx, device)?;
+            if new.free_after.is_some_and(|d| !(1..=Policy::MAX_DAYS).contains(&d)) {
+                return invalid("Diese Zahl von Tagen geht nicht.");
+            }
+            let old = policy(tx)?;
+            let yes = |on| if on { "erlaubt" } else { "nicht erlaubt" };
+            let lines: Vec<_> = [
+                ("Löschen", old.delete.label().to_string(), new.delete.label().to_string()),
+                ("Alles löschen", yes(old.delete_all).into(), yes(new.delete_all).into()),
+                ("Platz freigeben", Policy::free_label(old.free_after), Policy::free_label(new.free_after)),
+            ]
+            .into_iter()
+            .filter(|(_, old, new)| old != new)
+            .map(|(what, old, new)| line(what, old, new))
+            .collect();
+            if lines.is_empty() {
                 return Ok(());
             }
-            if !w.person.admin && l.categories.len() > MAX_CATEGORIES {
-                return Err(Refused(ErrorCode::Limit, format!("{MAX_CATEGORIES} Kategorien")));
-            }
-            put_lists(tx, self.now(), w.by(), l)
+            set_meta(tx, "policy", &new)?;
+            // so that all devices hear of it
+            touch(tx, "company")?;
+            note(tx, "company", self.now(), w.by(), &lines)
         })
     }
 }

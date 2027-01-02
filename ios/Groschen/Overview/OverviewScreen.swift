@@ -224,7 +224,7 @@ private struct SwipeToDelete: ViewModifier {
 
     func body(content: Content) -> some View {
         content.swipeActions(edge: .trailing) {
-            if row.status != .checked && row.status != .refunded {
+            if row.deletable {
                 Button("Löschen", glyph: .trash, role: .destructive) { _ = store.delete(row.id) }
             }
         }

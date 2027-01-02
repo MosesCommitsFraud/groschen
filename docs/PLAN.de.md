@@ -41,7 +41,17 @@ Der Schlüssel eines Geräts liegt im Schlüsselspeicher des Systems.
 
 Beide Codes sind zufällig und lang, und sie nennen den Server und seinen Schlüssel. Ohne Code kommt niemand bis zur Anmeldung, deshalb braucht es weder E-Mail-Adresse noch Passwort.
 
-Die iPhone-App läuft auch ohne Server: Belege bleiben auf dem Gerät und werden gesendet, sobald es gekoppelt ist. Auf dem iPhone löscht eine Person einzelne Belege und Reisen, die noch nicht geprüft sind. Den Server leeren oder Speicher freigeben kann sie dort nicht: Was wegdarf, soll ein Admin festlegen.
+Die iPhone-App läuft auch ohne Server: Belege bleiben auf dem Gerät und werden gesendet, sobald es gekoppelt ist. Bis dahin darf dort alles gelöscht werden, und was gelöscht wurde, wird nie gesendet.
+
+**Löschen und Speicher** sind Sache der Admins. Sie legen für die ganze Firma fest, in der Desktop-App unter „Verwaltung“:
+
+| | Anfangs | Auswahl |
+|---|---|---|
+| Welche eigenen Belege und Reisen jemand löschen darf | offene: kein Admin hat rückgefragt oder abgelehnt | offene, alle ungeprüften, keine |
+| Ob jemand alles Eigene auf dem Server auf einmal löschen darf | nein | nein, ja |
+| Nach welcher Zeit Geräte Originale freigeben, die auf dem Server liegen und nicht geöffnet wurden | nie | nie, 7, 30 oder 90 Tage |
+
+Admins dürfen Ungeprüftes immer löschen. Geprüftes bleibt, egal was eingestellt ist. Die ersten beiden setzt der Server durch, jedes Gerät bekommt alle drei mit dem Abgleich und bietet nur an, was erlaubt ist. Auch ohne Einstellung behält ein Gerät höchstens 500 MB, die es wieder laden kann. Das iPhone folgt den Regeln und hat keine Einstellungen dafür.
 
 | | Mitarbeiter | Admin |
 |---|---|---|
@@ -49,12 +59,13 @@ Die iPhone-App läuft auch ohne Server: Belege bleiben auf dem Gerät und werden
 | Belege anderer ansehen und herunterladen | nein | ja, nur in der Desktop-App |
 | Prüfen, Rückfrage, Ablehnen, Auszahlen, Zusammenstellen | nein | ja |
 | Personen einladen und bestätigen, Geräte sperren | nein | ja |
+| Kategorien anlegen und ändern, festlegen, was gelöscht werden darf | nein | ja |
 
 Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte vergibt nur die Verwaltungsseite. Der Admin-Bereich fragt zusätzlich nach Windows Hello oder Touch ID, sofern eingerichtet.
 
 ## Beleg
 
-**Felder:** was, wer, Anlass, Händler, Datum, Brutto, Netto und Steuer je Satz, Währung, Zahlart, Kategorie, Reise, Kunde oder Projekt, Kostenstelle. Die KI schlägt alles vor, alles ist änderbar. Kategorien und Kostenstellen kommen aus Listen, die der Admin pflegt. Kategorien sind Sache der Admins: Das iPhone zeigt sie nur an. Die Kostenstelle ist pro Person vorbelegt und Sache derer, die prüfen: Das iPhone fragt nicht danach und zeigt sie nur, wenn etwas daran nicht stimmt.
+**Felder:** was, wer, Anlass, Händler, Datum, Brutto, Netto und Steuer je Satz, Währung, Zahlart, Kategorie, Reise, Kunde oder Projekt, Kostenstelle. Die KI schlägt alles vor, alles ist änderbar. Kategorien und Kostenstellen kommen aus Listen, die der Admin pflegt. Nur Admins legen Kategorien an, ändern oder verbergen sie: Alle anderen weist der Server ab, und das iPhone zeigt sie nur an. Schickt eine ältere App noch eine eigene, erfährt die Person davon, und der Beleg kommt ohne Kategorie an. Die Kostenstelle ist pro Person vorbelegt und Sache derer, die prüfen: Das iPhone fragt nicht danach und zeigt sie nur, wenn etwas daran nicht stimmt.
 
 **Status:** `wird gelesen → offen → geprüft → erstattet`, dazu `Rückfrage` und `abgelehnt`, jeweils mit Text.
 
@@ -89,7 +100,7 @@ Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte ver
 - Start ist die **Übersicht**: oben groß, was noch offen ist, darunter, was auf die Person wartet, erst was zu tun ist und dann wofür. Danach die Ausgaben im Monat oder Jahr, als Balken mit einer Tabelle nach Kategorie, Reise oder Person in derselben Karte.
 - Links eine Leiste, die zur Übersicht und zu den Belegen führt: nach dem, was zu tun ist (Du bist dran, Zu prüfen, Auszahlen, Erledigt), nach Reise und, für Admins, nach Person. Die Überschriften „Reisen“ und „Personen“ öffnen deren Seiten. Sie reicht über die ganze Höhe: Oben stehen der Firmenname, unter dem Admins zwischen allen und den eigenen Belegen wählen, und die Suche, unten die Einstellungen. Sie lässt sich bis auf die Icons einklappen. Auswählen und Einklappen gehen sofort, nichts darin bewegt sich. Im schmalen Fenster wird daraus ein Menü in der Titelleiste.
 - Der Streifen über der Seite nennt die Seite nicht noch einmal: Er klappt die Leiste ein, sagt, was gerade läuft, und hat „Neuer Beleg“.
-- **Einstellungen:** Ihre Bereiche stehen in der Leiste anstelle der Seiten, Esc führt zurück. Allgemein (Farben, Animationen, Start, Prüfen, Zusammenstellen), Zugang (Wiederherstellungsschlüssel, trennen, alles löschen), Geräte, Nutzung, KI, Speicher, für Admins Verwaltung (Personen, Listen, Tagegeld), Tastatur, Über Groschen.
+- **Einstellungen:** Ihre Bereiche stehen in der Leiste anstelle der Seiten, Esc führt zurück. Allgemein (Farben, Animationen, Start, Prüfen, Zusammenstellen), Zugang (Wiederherstellungsschlüssel, trennen, alles löschen, wo es erlaubt ist), Geräte, Nutzung, KI, Speicher, für Admins Verwaltung (Personen, Listen, Löschen und Speicher, Tagegeld), Tastatur, Über Groschen.
 - **Nutzung** zeigt für 30 Tage oder 12 Monate, wie viele Belege eingetragen wurden, als Foto, PDF oder E-Rechnung, wer die Felder ausgefüllt hat und was sie an Platz brauchen, aufgeschlüsselt nach Person oder Modell.
 - **Solange etwas lädt,** läuft ein Stück eines dünnen Rings um. Was schneller geht, zeigt keinen.
 - Strg+K öffnet ein **Befehlsmenü**, das Belege, Reisen, Personen, Seiten und Befehle findet.
@@ -231,7 +242,7 @@ Der Reihe nach. Jeder endet lauffähig, mit Tests, neuer Version und aktualisier
 - [x] Der Installer öffnet ein eigenes Setup-Fenster, das die App zeichnet: Fallende Münzen sind der Fortschritt, am Ende bilden sie die Münzreihe aus dem Icon. Jeder Merge, der die Desktop-App ändert, veröffentlicht ihre Version als Release auf GitHub
 - [x] iPhone: ohne Server nutzbar, Geräte, Wiederherstellungsschlüssel, KI, Speicher und Kategorien in den Einstellungen, Kalender
 - [x] iPhone: hell oder dunkel und „Über Groschen“ in den Einstellungen, Kategorien und Speicher nur zum Ansehen, Diktat als Blatt
-- [ ] Desktop und Server: Nur Admins legen Kategorien an (der Server nimmt neue noch von allen an), und Admins legen fest, was gelöscht werden darf und wann Geräte Speicher freigeben. Bis dahin bietet der Desktop beides noch allen an
+- [x] Nur Admins legen Kategorien an, und sie legen fest, was gelöscht werden darf und wann Geräte Speicher freigeben: vom Server durchgesetzt, in der Desktop-App eingestellt, vom iPhone befolgt
 - [x] Desktop: Wiederherstellungsschlüssel, KI, Speicher und Nutzung in den Einstellungen
 - [ ] Desktop: Icons der Kategorien zeigen und auswählen, Kalender
 - [ ] Desktop: eine andere Schriftart aussuchen

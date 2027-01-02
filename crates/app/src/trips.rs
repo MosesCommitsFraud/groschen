@@ -339,7 +339,7 @@ impl Desk {
     fn open_trip_more(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(t) = self.open_trip().cloned() else { return };
         let mut c = vec![Choice::new("export", "Zusammenstellen").icon("export")];
-        if !t.status.is_closed() {
+        if self.state.may_delete_trip(&t) {
             c.push(Choice::new("delete", "Löschen").icon("trash").danger().line());
         }
         self.choose("trip-more", c, "", false, move |this, v, w, cx| {

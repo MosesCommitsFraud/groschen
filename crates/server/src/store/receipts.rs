@@ -2,12 +2,13 @@
 
 use super::files::{held, sizes};
 use super::keep::{closed_in, must_stay};
-use super::{By, Result, Refused, Store, Who, digest, lists, mark, meta, next, not_allowed, note, person, queue, who, word};
+use super::{By, Result, Refused, Store, Who, digest, lists, mark, meta, next, not_allowed, note, person, policy, queue, who, word};
 use groschen_link::proto::{Changes, ErrorCode, LogEntry, MAX_CHANGES, MAX_OPS, Me};
 use groschen_model::{payout, rules};
-use groschen_model::{Access, Action, Actor, FileRef, LogLine, Op, Outcome, Rate, Receipt, Refusal, Status, Trip};
+use groschen_model::{Access, Action, Actor, Change, FileRef, Lists, LogLine, NewReceipt, Op, Outcome, Rate, Receipt, Refusal, Status, Trip};
 use groschen_reading::talk::Material;
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 /// An answer is cut after about this much, so that neither side needs much memory for it.
@@ -118,7 +119,7 @@ fn pay(tx: &Transaction, w: &Who, action: &Action, now: i64) -> Result<std::resu
     }
     let (receipts, trips): (Vec<Receipt>, Vec<Trip>) = (all(tx, "receipts", &owner)?, all(tx, "trips", &owner)?);
     let rates: Vec<Rate> = meta(tx, "rates")?.unwrap_or_default();
-    let actor = Actor { person: &w.person.id, admin: w.person.admin };
+    let actor = Actor { person: &w.person.id, admin: w.person.admin, policy: policy(tx)? };
     let (r, t) = (receipts.iter().collect::<Vec<_>>(), trips.iter().collect::<Vec<_>>());
     let changed = match payout::apply(action, &r, &t, &rates, actor, now) {
         Ok(c) => c,
@@ -136,13 +137,35 @@ fn pay(tx: &Transaction, w: &Who, action: &Action, now: i64) -> Result<std::resu
     Ok(Ok(()))
 }
 
+/// Leaves out categories that are not in the list: an older app made its own, and the receipt must not be lost with them.
+fn known_categories<'a>(action: &'a Action, lists: &Lists) -> Cow<'a, Action> {
+    let unknown = |c: &Change| matches!(c, Change::Category(id) if !id.is_empty() && lists.category(id).is_none());
+    let mut out = Cow::Borrowed(action);
+    if let Action::Add(NewReceipt { changes, .. }) | Action::Edit { changes, .. } = action
+        && changes.iter().any(unknown)
+    {
+        match out.to_mut() {
+            Action::Add(n) => {
+                n.changes.retain(|c| !unknown(c));
+                // it was all there is, and an empty receipt is refused
+                if n.files.is_empty() && n.spoken.trim().is_empty() && n.changes.is_empty() {
+                    n.changes.push(Change::Category(String::new()));
+                }
+            }
+            Action::Edit { changes, .. } => changes.retain(|c| !unknown(c)),
+            _ => {}
+        }
+    }
+    out
+}
+
 /// What a single action does. The outer error is the server's own, the inner one is for the person.
 pub(super) fn apply(tx: &Transaction, w: &Who, action: &Action, now: i64) -> Result<std::result::Result<(), Refusal>> {
     if action.is_payout() {
         return pay(tx, w, action, now);
     }
     let (id, center) = (action.target(), &w.person.cost_center);
-    let actor = Actor { person: &w.person.id, admin: w.person.admin };
+    let actor = Actor { person: &w.person.id, admin: w.person.admin, policy: policy(tx)? };
     if action.is_trip() {
         // on a phone an admin is a person like any other
         let old = trip(tx, id)?;
@@ -178,7 +201,8 @@ pub(super) fn apply(tx: &Transaction, w: &Who, action: &Action, now: i64) -> Res
         Some(p) if w.person.admin => person(tx, p)?.map(|p| p.cost_center),
         _ => None,
     };
-    let (mut r, lines) = match rules::apply(action, old.as_ref(), actor, now, &lists(tx)?, theirs.as_ref().unwrap_or(center)) {
+    let lists = lists(tx)?;
+    let (mut r, lines) = match rules::apply(&known_categories(action, &lists), old.as_ref(), actor, now, &lists, theirs.as_ref().unwrap_or(center)) {
         Ok(x) => x,
         Err(r) => return Ok(Err(r)),
     };
@@ -380,5 +404,5 @@ fn me(c: &Connection, w: Option<&Who>, ai: bool, dictation: bool) -> Result<Me> 
     let active = w.person.access == Access::Active;
     // for them it is as if there was none
     let ai = ai && super::account::uses_ai(c, &w.person.id)?;
-    Ok(Me { person: Some(w.person.clone()), company: meta(c, "company")?.unwrap_or_default(), ai: active && ai, dictation: active && dictation, version: env!("CARGO_PKG_VERSION").into() })
+    Ok(Me { person: Some(w.person.clone()), company: meta(c, "company")?.unwrap_or_default(), ai: active && ai, dictation: active && dictation, policy: policy(c)?, version: env!("CARGO_PKG_VERSION").into() })
 }

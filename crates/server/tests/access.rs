@@ -5,7 +5,7 @@ mod common;
 use common::*;
 use groschen_link::proto::{Admin, DeviceKind, ErrorCode, Event, PIECE, Reply, Request};
 use groschen_link::{Link, LinkError};
-use groschen_model::{Access, Action, Change, FileRef, NewReceipt, Op, Outcome, Payment, Payout, Receipt, Status, Trip, file_id, new_id};
+use groschen_model::{Access, Action, Change, Deletable, FileRef, Item, NewReceipt, Op, Outcome, Payment, Payout, Policy, Receipt, Status, Trip, file_id, new_id};
 use std::time::Duration;
 
 fn op(action: Action) -> Op {
@@ -554,7 +554,7 @@ async fn a_payout_is_booked_as_one_and_only_by_an_admin() {
     assert_eq!(chef.act(vec![op(Action::Unpay { payout: both.id.clone() })]).await.unwrap(), [Outcome::Done]);
     assert!(status(&ids[0]) == Status::Checked && s.store.receipt(&ids[0]).unwrap().unwrap().paid.is_none());
 
-    // not accepted: with a reason, and the person may throw it away
+    // not accepted: with a reason, and the person may throw it away only where the admins allow that
     let (fresh, _) = add(&bob, b"Privates").await;
     let reject = |id: &String, text: &str| vec![op(Action::SetStatus { receipt: id.clone(), status: Status::Rejected, text: text.into() })];
     assert!(refused(chef.act(reject(&fresh, "")).await.unwrap()));
@@ -564,6 +564,57 @@ async fn a_payout_is_booked_as_one_and_only_by_an_admin() {
         assert_eq!((r.status, r.reason.as_str(), r.person == b.id), (Status::Rejected, "Privat", true));
         assert!(refused(bob.act(vec![edit(id, Change::Gross(Some(1)))]).await.unwrap()));
     }
+    assert!(refused(bob.act(vec![op(Action::Delete { receipt: fresh.clone() })]).await.unwrap()));
+    chef.admin(Admin::SetPolicy { policy: Policy { delete: Deletable::Unchecked, ..Default::default() } }).await.unwrap();
     assert_eq!(bob.act(vec![op(Action::Delete { receipt: fresh })]).await.unwrap(), [Outcome::Done]);
     assert!(refused(bob.act(vec![op(Action::Delete { receipt: ids[2].clone() })]).await.unwrap()), "it was in the books once");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_admins_add_categories_and_set_the_rules() {
+    let s = TestServer::new().await;
+    let (anna, _, _) = s.person("Anna", false).await;
+    let (chef, _, _) = s.person("Chef", true).await;
+    let item = |name: &str| Item { id: new_id(), name: name.into(), ..Default::default() };
+    let (own, theirs) = (item("Blumen"), item("Pflanzen"));
+    // not "not allowed": older apps would try that again forever
+    let no = anna.add_categories(vec![own.clone()]).await;
+    assert!(matches!(&no, Err(LinkError::Refused { code: ErrorCode::Invalid, text }) if text.contains("Blumen")), "{no:?}");
+    chef.add_categories(vec![theirs.clone()]).await.unwrap();
+    // one that is there already is no news
+    anna.add_categories(vec![theirs.clone()]).await.unwrap();
+    let lists = s.store.lists().unwrap();
+    assert!(lists.category(&own.id).is_none() && lists.category(&theirs.id).is_some());
+    // a receipt arrives without the category nobody knows, even if that is all there is
+    let category = |id: &str| Change::Category(id.into());
+    for (changes, gross, is) in [(vec![category(&own.id), Change::Gross(Some(500))], Some(500), ""), (vec![category(&own.id)], None, ""), (vec![category(&theirs.id)], None, theirs.id.as_str())] {
+        let id = new_id();
+        assert_eq!(anna.act(vec![op(Action::Add(NewReceipt { id: id.clone(), created: 1, changes, ..Default::default() }))]).await.unwrap(), [Outcome::Done]);
+        assert_eq!(anna.act(vec![edit(&id, category(&own.id))]).await.unwrap(), [Outcome::Done]);
+        let f = s.store.receipt(&id).unwrap().unwrap().fields;
+        assert_eq!((f.gross, f.category.as_str()), (gross, is));
+    }
+
+    let set = |policy| Admin::SetPolicy { policy };
+    assert_eq!(code(anna.admin(set(Policy::ALONE)).await), Some(ErrorCode::NotAllowed));
+    assert_eq!(code(anna.delete_all().await), Some(ErrorCode::NotAllowed));
+    for days in [0, Policy::MAX_DAYS + 1] {
+        assert_eq!(code(chef.admin(set(Policy { free_after: Some(days), ..Default::default() })).await), Some(ErrorCode::Invalid));
+    }
+    assert_eq!(anna.hello().await.unwrap().policy, Policy::default());
+    chef.admin(set(Policy { delete: Deletable::Nothing, delete_all: false, free_after: Some(30) })).await.unwrap();
+    assert_eq!(anna.hello().await.unwrap().policy.free_after, Some(30));
+    let log = s.store.log("company").unwrap();
+    assert_eq!(log.iter().map(|l| (l.who.as_str(), l.line.what.as_str(), l.line.new.as_str())).collect::<Vec<_>>(), [("Chef", "Löschen", "Keine"), ("Chef", "Platz freigeben", "30 Tage")]);
+
+    // an app that does not ask the rules first is refused by the server
+    let (receipt, _) = add(&anna, b"Bon").await;
+    let trip = Trip { id: new_id(), title: "Messe".into(), ..Default::default() };
+    assert_eq!(anna.act(vec![op(Action::PutTrip(trip.clone()))]).await.unwrap(), [Outcome::Done]);
+    let both = || vec![op(Action::Delete { receipt: receipt.clone() }), op(Action::DeleteTrip { trip: trip.id.clone() })];
+    for o in anna.act(both()).await.unwrap() {
+        assert!(matches!(&o, Outcome::Refused(t) if t.contains("nur ein Admin")), "{o:?}");
+    }
+    chef.admin(set(Policy::default())).await.unwrap();
+    assert_eq!(anna.act(both()).await.unwrap(), [Outcome::Done, Outcome::Done]);
 }

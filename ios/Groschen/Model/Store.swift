@@ -111,11 +111,6 @@ final class Store {
         return core.calendar(day: day)
     }
 
-    var categories: [GroschenCore.Category] {
-        _ = revision
-        return core.categories()
-    }
-
     /// What the receipts take on this iPhone; looks at every file.
     func room() async -> Room {
         let core = core

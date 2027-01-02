@@ -27,7 +27,7 @@ struct TripScreen: View {
             .navigationTitle("Reise")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if !trip.closed {
+                if trip.deletable {
                     ToolbarItem(placement: .topBarTrailing) {
                         Menu("Mehr", glyph: .more) {
                             Button("Löschen", glyph: .trash, role: .destructive) {

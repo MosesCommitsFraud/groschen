@@ -381,6 +381,37 @@ async fn a_rate_stays_open_until_the_server_has_it(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+async fn what_may_not_be_deleted_stays(cx: &mut TestAppContext) {
+    let a = open(cx, false).await;
+    let (may, not): (Vec<_>, Vec<_>) = a.read(cx, |d| d.listed().into_iter().partition(|id| d.state.may_delete(d.state.receipt(id).unwrap())));
+    let asked = a.read(cx, |d| d.state.receipts.iter().find(|r| r.status == Status::Question).unwrap().id.clone());
+    assert!(!may.is_empty() && not.contains(&asked));
+    let remove = |cx: &mut TestAppContext, ids: Vec<String>| {
+        cx.update_window(a.window, |_, w, cx| a.desk.update(cx, |d, cx| d.remove(ids, w, cx))).unwrap();
+        a.read(cx, |d| d.listed())
+    };
+    assert!(remove(cx, vec![asked.clone()]).contains(&asked));
+    // of several those go that may
+    let all = [may, not.clone()].concat();
+    assert_eq!(remove(cx, all).into_iter().collect::<std::collections::BTreeSet<_>>(), not.into_iter().collect());
+}
+
+#[gpui_kit::test]
+async fn admins_set_what_others_may_do(cx: &mut TestAppContext) {
+    use groschen_client::link::proto::Admin;
+    use groschen_model::{Deletable, Policy};
+    let a = open(cx, true).await;
+    let policy = Policy { delete: Deletable::Nothing, delete_all: true, free_after: Some(30) };
+    let client = a.read(cx, |d| d.client.clone());
+    client.admin(Admin::SetPolicy { policy }).await.unwrap();
+    for part in [crate::settings::Part::Company, crate::settings::Part::Storage, crate::settings::Part::Access] {
+        cx.update_window(a.window, |_, w, cx| a.desk.update(cx, |d, cx| d.show_part(part, w, cx))).unwrap();
+        a.keys(cx, &[]);
+    }
+    assert_eq!(a.read(cx, |d| d.state.policy), policy);
+}
+
+#[gpui_kit::test]
 async fn the_settings_lead_back_to_where_one_was(cx: &mut TestAppContext) {
     use crate::settings::Part;
     let a = open(cx, true).await;

@@ -23,6 +23,10 @@ In the settings under “Geräte” you create a recovery key. If you lose all y
 
 The settings show under “Kategorien” which ones there are. If one is missing, ask your admin: they keep the list for the whole company.
 
+## Deleting
+
+“Löschen” is under “Mehr” in a receipt or trip, or appears when you swipe its row to the left. If it is missing, you may not delete this one: your company decides that, and what was checked always stays. Ask your admin.
+
 ## Sharing from other apps
 
 In Mail, Files, Photos or another app, select the picture or PDF, tap “Share” and choose Groschen. Add a note if you like, then “Hinzufügen”. This also works without a connection and while Groschen is closed. If Groschen is missing from the list, it is under “More” at the end of the row of apps.

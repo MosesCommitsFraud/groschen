@@ -589,8 +589,15 @@ impl Desk {
     pub fn remove(&mut self, ids: Vec<String>, window: &mut Window, cx: &mut Context<Self>) {
         let all = self.listed();
         let next = all.iter().position(|i| ids.contains(i)).and_then(|at| all[at..].iter().chain(all[..at].iter().rev()).find(|i| !ids.contains(i))).cloned();
+        // of several only those that may go; a single one is tried, and the answer says why it stays
+        let several = ids.len();
+        let may = |id: &String| several == 1 || self.state.receipt(id).is_some_and(|r| self.state.may_delete(r));
+        let ids: Vec<String> = ids.iter().filter(|id| may(id)).cloned().collect();
         let gone: Vec<String> = ids.into_iter().filter(|id| self.act(Action::Delete { receipt: id.clone() }, cx)).collect();
         if gone.is_empty() {
+            if several > 1 {
+                self.say("Davon lässt sich nichts löschen.", cx);
+            }
             return;
         }
         self.list.picked.clear();
@@ -599,7 +606,11 @@ impl Desk {
         } else if self.list.at.is_none() {
             self.list.at = next;
         }
-        let text = if gone.len() == 1 { "Beleg gelöscht".into() } else { format!("{} Belege gelöscht", gone.len()) };
+        let text = match gone.len() {
+            n if n < several => format!("{n} von {several} Belegen gelöscht"),
+            1 => "Beleg gelöscht".into(),
+            n => format!("{n} Belege gelöscht"),
+        };
         self.toast(text, Some(gone.into_iter().map(|receipt| Action::Restore { receipt }).collect()), cx);
     }
 
@@ -647,7 +658,7 @@ impl Desk {
                 c.push(Choice::new("read", "Neu lesen").icon("arrow-clockwise"));
             }
         }
-        if !r.status.is_closed() {
+        if self.state.may_delete(&r) {
             c.push(Choice::new("delete", "Löschen").icon("trash").detail("Entf").danger().line());
         }
         let id = r.id.clone();

@@ -6,7 +6,7 @@ use groschen_link::proto::{Account, AiState, Device, DeviceKind, LogEntry, Me, P
 use groschen_link::{Address, Reach, Ticket, net};
 use groschen_model::format::money;
 use groschen_model::receipt::{Hint, HintKind, Reading};
-use groschen_model::{Access, CostCenter, Day, Field, FileRef, Item, Lists, LogLine, Mark, Op, Paid, Payment, Person, Receipt, Source, Status, Trip, file_id};
+use groschen_model::{Access, CostCenter, Day, Field, FileRef, Item, Lists, LogLine, Mark, Op, Paid, Payment, Person, Policy, Receipt, Source, Status, Trip, file_id};
 use groschen_samples as samples;
 
 const ANNA: &str = "0000000000000000000000ANNA";
@@ -42,7 +42,7 @@ pub fn inner(admin: bool, ai: bool) -> Inner {
     let anna = person(ANNA, "Anna Beispiel", admin, "k1");
     let mut i = Inner {
         server: Some(server()),
-        me: Me { person: Some(anna.clone()), company: "Musterfirma".into(), ai, dictation: ai, version: env!("CARGO_PKG_VERSION").into() },
+        me: Me { person: Some(anna.clone()), company: "Musterfirma".into(), ai, dictation: ai, policy: Policy::default(), version: env!("CARGO_PKG_VERSION").into() },
         online: true,
         lists,
         rates: groschen_model::rates::preset(),

@@ -3,7 +3,7 @@
 mod common;
 
 use common::*;
-use groschen_model::{Field, Hint, HintKind, Lists, Payment, Receipt, Source, Status, new_id, rules::take, people::MEAL as BUSINESS_MEAL};
+use groschen_model::{Field, Hint, HintKind, Lists, Payment, Policy, Receipt, Source, Status, new_id, rules::take, people::MEAL as BUSINESS_MEAL};
 use groschen_reading::{Problem, read};
 use groschen_samples::{BAKERY, HOTEL, MEAL, OFFICE, TAXI, truth};
 use serde_json::json;
@@ -236,7 +236,7 @@ async fn what_a_person_entered_stays() {
     use groschen_model::{Action, Actor, Change, Lists, NewReceipt};
     let (r, disk) = handed_in(&TAXI, true);
     let new = NewReceipt { id: r.id.clone(), created: r.created, files: r.files.clone(), spoken: String::new(), changes: vec![Change::Gross(Some(2400))] };
-    let actor = Actor { person: &r.person, admin: false };
+    let actor = Actor { person: &r.person, admin: false, policy: Policy::ALONE };
     let (r, _) = groschen_model::rules::apply(&Action::Add(new), None, actor, 0, &Lists::preset(), "").unwrap();
     let fake = Fake::new(|_| Say::Json(good("taxi"))).await;
     let (done, _) = run(&r, &disk, &ctx(), &fake).await.unwrap();
