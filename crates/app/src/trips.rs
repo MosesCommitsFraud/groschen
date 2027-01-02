@@ -2,6 +2,7 @@
 //! model works out.
 
 use crate::compose::Purpose;
+use crate::coin::{Face, coins};
 use crate::desk::Desk;
 use crate::fields::{LABEL, parse_date, plain};
 use crate::popup::Choice;
@@ -403,7 +404,7 @@ impl Desk {
                         .pt(px(1.))
                         .child(div().flex_1().min_w_0().truncate().child(second))
                         .when(self.state.unsent.contains(&trip.id), |d| d.child(icon("cloud-arrow-up").size(px(14.))))
-                        .when(trip.status != Status::Open, |d| d.child(standing(trip, cx))),
+                        .when(trip.status != Status::Open, |d| d.child(status(trip, cx))),
                 )
                 .on_click(cx.listener(move |this, _, w, cx| this.show_trip(Some(id.clone()), w, cx)))
         }).collect();
@@ -481,7 +482,7 @@ impl Desk {
             .border_b_1()
             .border_color(t.line)
             .child(div().min_w_0().truncate().title().child(name(trip)))
-            .child(div().pl(px(2.)).flex_shrink_0().child(standing(trip, cx)))
+            .child(div().pl(px(6.)).flex_shrink_0().child(status(trip, cx)))
             .child(div().flex_1())
             .child(icon_button("trip-more", "dots-three", "Mehr", cx).relative().child(self.anchor("trip-more")).on_click(cx.listener(|this, _, w, cx| this.open_trip_more(w, cx))))
             .children(one.then_some(close));
@@ -720,14 +721,14 @@ impl Desk {
     }
 }
 
-fn standing(t: &Trip, cx: &App) -> impl IntoElement + use<> {
-    let (text, tone) = match t.status {
-        Status::Question => ("Rückfrage", Tone::Warn),
-        Status::Checked => ("Geprüft", Tone::Plain),
-        Status::Refunded => ("Erstattet", Tone::Good),
-        _ => ("Offen", Tone::Plain),
+fn status(t: &Trip, cx: &App) -> Div {
+    let (text, tone, face) = match t.status {
+        Status::Question => ("Rückfrage", Tone::Warn, Face::Act),
+        Status::Checked => ("Geprüft", Tone::Plain, Face::Checked),
+        Status::Refunded => ("Erstattet", Tone::Good, Face::Refunded),
+        _ => ("Offen", Tone::Plain, Face::Pale),
     };
-    badge(text, tone, cx)
+    standing(text, tone, coins(face, 4.5, 0., cx).into_any_element(), false, cx)
 }
 
 pub fn name(t: &Trip) -> String {

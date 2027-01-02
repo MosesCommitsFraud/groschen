@@ -3,40 +3,37 @@
 use gpui_kit::*;
 
 /// Font size of the window; all type is given in `rem` of it.
-pub const REM: f32 = 13.5;
+pub const REM: f32 = 14.;
 /// What stands above and below an open receipt, a trip, a person, so that their hairlines meet.
-pub const BAR: f32 = 53.;
-/// The strip along the upper edge: company, search, the buttons of the window.
+pub const BAR: f32 = 48.;
+/// The bar over the whole width: where one is, search, the buttons of the window.
 pub const TITLE_BAR: f32 = 48.;
 /// The heading of a page, without a line below it.
 pub const HEAD: f32 = 76.;
 /// Every button, field and select.
-pub const CONTROL: f32 = 30.;
-/// The bar on the left.
-pub const SIDE: f32 = 232.;
-/// Around the panel with the page, where the ground of the window shows.
-pub const GAP: f32 = 8.;
+pub const CONTROL: f32 = 28.;
+/// The bar on the left, and what is left of it when it is folded.
+pub const SIDE: f32 = 216.;
+pub const RAIL: f32 = 48.;
 /// Distance of everything from the edge of its pane.
 pub const EDGE: f32 = 24.;
-pub const RADIUS: f32 = 7.;
-/// The panel, sheets, menus and dialogs.
-pub const PANEL: f32 = 10.;
+pub const RADIUS: f32 = 6.;
+/// Cards, tables, menus and dialogs.
+pub const PANEL: f32 = 8.;
 
 #[derive(Clone, Debug)]
 pub struct Tokens {
     pub dark: bool,
-    /// The ground of the window.
-    pub canvas: Hsla,
-    /// The panel with the page.
+    /// The one ground of the window; nothing but hairlines divides it.
     pub surface: Hsla,
-    /// Groups of values on a page.
+    /// Groups of values on a page, tables.
     pub card: Hsla,
     /// Menus, dialogs, everything that floats.
     pub raised: Hsla,
     /// What lies around a receipt.
     pub paper: Hsla,
-    /// Below what is chosen on the left.
-    pub plate: Hsla,
+    /// Above a table, below the names of its columns.
+    pub head: Hsla,
     pub ink: Hsla,
     /// Values beside what matters most.
     pub mid: Hsla,
@@ -81,20 +78,19 @@ impl Tokens {
     pub fn light() -> Self {
         Self {
             dark: false,
-            canvas: c(0xf1f3f2),
             surface: c(0xfdfdfd),
             card: c(0xffffff),
             raised: c(0xffffff),
             paper: c(0xf5f6f6),
-            plate: c(0xffffff),
-            ink: c(0x1b1d1c),
-            mid: c(0x484c4a),
-            muted: c(0x676c69),
+            head: c(0xf9faf9),
+            ink: c(0x0f1110),
+            mid: c(0x464947),
+            muted: c(0x676a68),
             faint: c(0x8b908d),
-            line: hsla(0., 0., 0., 0.1),
-            line_strong: hsla(0., 0., 0., 0.17),
-            hover: hsla(0., 0., 0., 0.04),
-            selected: hsla(0., 0., 0., 0.067),
+            line: hsla(0., 0., 0., 0.082),
+            line_strong: hsla(0., 0., 0., 0.145),
+            hover: hsla(0., 0., 0., 0.032),
+            selected: hsla(0., 0., 0., 0.055),
             dim: alpha(c(0xeceeed), 0.72),
             accent: c(0x006d41),
             on_accent: c(0xffffff),
@@ -107,7 +103,7 @@ impl Tokens {
             warn: c(0x8f520d),
             warn_line: c(0xebbf80),
             warn_soft: c(0xfff9ee),
-            danger: c(0xb3261e),
+            danger: c(0xab2f27),
             shadow: hsla(0., 0., 0., 0.14),
         }
     }
@@ -115,20 +111,19 @@ impl Tokens {
     pub fn dark() -> Self {
         Self {
             dark: true,
-            canvas: c(0x0c0d0c),
             surface: c(0x131413),
-            card: c(0x191a1a),
+            card: c(0x181a19),
             raised: c(0x1b1d1c),
             paper: c(0x0d0f0e),
-            plate: c(0x1f2120),
+            head: c(0x1b1d1c),
             ink: c(0xedefee),
             mid: c(0xbcbebd),
-            muted: c(0x9a9c9b),
+            muted: c(0x989a99),
             faint: c(0x757877),
-            line: alpha(c(0xedefee), 0.085),
-            line_strong: alpha(c(0xedefee), 0.16),
-            hover: alpha(c(0xffffff), 0.043),
-            selected: alpha(c(0xffffff), 0.078),
+            line: alpha(c(0xf2f2f2), 0.075),
+            line_strong: alpha(c(0xf2f2f2), 0.133),
+            hover: alpha(c(0xffffff), 0.04),
+            selected: alpha(c(0xffffff), 0.067),
             dim: alpha(c(0x0c0d0c), 0.69),
             accent: c(0x57da98),
             on_accent: c(0x0b1a15),
@@ -194,10 +189,12 @@ pub fn install(t: Tokens, cx: &mut App) {
 }
 
 pub const FONT: &str = "Familjen Grotesk";
+/// Names of columns and figures, keys: short words in capitals that are looked up, not read.
+pub const MONO: &str = "Geist Mono";
 
-/// Three fixed weights: a variable font is not drawn the same way everywhere.
+/// Fixed weights: a variable font is not drawn the same way everywhere.
 pub fn load_fonts(cx: &App) {
-    let fonts: [&[u8]; 3] = [include_bytes!("../assets/fonts/FamiljenGrotesk-Regular.ttf"), include_bytes!("../assets/fonts/FamiljenGrotesk-Medium.ttf"), include_bytes!("../assets/fonts/FamiljenGrotesk-SemiBold.ttf")];
+    let fonts: [&[u8]; 4] = [include_bytes!("../assets/fonts/FamiljenGrotesk-Regular.ttf"), include_bytes!("../assets/fonts/FamiljenGrotesk-Medium.ttf"), include_bytes!("../assets/fonts/FamiljenGrotesk-SemiBold.ttf"), include_bytes!("../assets/fonts/GeistMono-Medium.ttf")];
     // without them the system's own face is drawn
     if let Err(e) = cx.text_system().add_fonts(fonts.map(std::borrow::Cow::Borrowed).into()) {
         eprintln!("fonts: {e}");
@@ -219,8 +216,12 @@ impl Look for App {
     }
 }
 
-/// Five sizes, no more.
+/// Six sizes, no more.
 pub trait Type: Styled + Sized {
+    /// The name of a column or of a figure. Written in capitals by [`crate::ui::meta`].
+    fn meta(self) -> Self {
+        self.font_family(MONO).text_size(rems(11. / REM)).line_height(rems(16. / REM)).strong()
+    }
     /// Labels, second lines, hints.
     fn small(self) -> Self {
         self.text_size(rems(12.5 / REM)).line_height(rems(17. / REM))
@@ -229,11 +230,11 @@ pub trait Type: Styled + Sized {
         self.text_size(rems(1.)).line_height(rems(20. / REM))
     }
     fn title(self) -> Self {
-        self.text_size(rems(15. / REM)).line_height(rems(22. / REM)).strong()
+        self.text_size(rems(15.5 / REM)).line_height(rems(22. / REM)).strong()
     }
     /// The name of a page.
     fn headline(self) -> Self {
-        self.text_size(rems(20. / REM)).line_height(rems(25. / REM)).strong()
+        self.text_size(rems(22. / REM)).line_height(rems(28. / REM)).strong()
     }
     /// The amount of a receipt.
     fn figure(self) -> Self {

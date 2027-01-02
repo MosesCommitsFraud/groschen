@@ -7,6 +7,12 @@ New-Item -ItemType Directory -Force $Out | Out-Null
 . (Join-Path $PSScriptRoot "shot.ps1")
 
 $views = @(
+    @("uebersicht-hell", "admin", "light", "1440x900", "home"),
+    @("uebersicht-dunkel", "person", "dark", "1200x800", "home"),
+    @("schmal-uebersicht", "person", "light", "480x760", "home"),
+    @("befehle", "admin", "dark", "1440x900", "palette"),
+    @("pruefen", "admin", "light", "1440x900", "review"),
+    @("leiste-schmal", "admin", "dark", "1200x800", "folded"),
     @("person-hell", "person", "light", "1440x900", "question"),
     @("person-dunkel", "person", "dark", "1440x900", "doubt"),
     @("admin-hell", "admin", "light", "1440x900", "foreign"),

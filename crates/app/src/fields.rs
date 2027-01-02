@@ -584,7 +584,6 @@ impl Desk {
     /// What the sheet says above the receipt: what it is, where it stands, and the way to the next one.
     pub fn fields_bar(&self, r: &Receipt, cx: &mut Context<Self>) -> Div {
         let t = cx.look().clone();
-        let (tone, word) = self.mark(r);
         let unsent = self.state.unsent.contains(&r.id);
         let all = self.listed();
         let at = all.iter().position(|i| *i == r.id);
@@ -601,7 +600,7 @@ impl Desk {
             .border_b_1()
             .border_color(t.line)
             .child(div().min_w_0().truncate().title().child(r.title().to_string()))
-            .child(div().pl(px(6.)).flex_shrink_0().child(badge(word, tone, cx)))
+            .child(div().pl(px(6.)).flex_shrink_0().child(self.status(r, false, cx)))
             .when(unsent, |d| d.child(div().id("unsent").pl(px(6.)).text_color(t.muted).child(icon("cloud-arrow-up")).tip("Noch nicht übertragen")))
             .child(div().flex_1())
             .when_some(at.filter(|_| n > 1), |d, i| {

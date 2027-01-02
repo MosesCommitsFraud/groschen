@@ -13,6 +13,8 @@ pub struct Prefs {
     pub maximized: bool,
     /// One of `GroupBy::ALL`, or none: one list after the other.
     pub grouped: Option<usize>,
+    /// Only the icons of the bar on the left.
+    pub folded: bool,
     /// Ask for Windows Hello or Touch ID before the receipts of everybody are shown.
     pub confirm_all: bool,
     /// What was put together last, one of `groschen_export::Kind::ALL`, and where it was saved.
@@ -24,7 +26,7 @@ pub struct Prefs {
 
 impl Default for Prefs {
     fn default() -> Self {
-        Self { theme: Choice::System, window: None, maximized: false, grouped: None, confirm_all: true, export: 0, export_dir: None, file: None }
+        Self { theme: Choice::System, window: None, maximized: false, grouped: None, folded: false, confirm_all: true, export: 0, export_dir: None, file: None }
     }
 }
 

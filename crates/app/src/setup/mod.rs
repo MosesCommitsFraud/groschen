@@ -5,7 +5,7 @@
 //! Without an installer, in debug builds only: `cargo run -p groschen -- --setup` plays an installation, and
 //! `GROSCHEN_SETUP_VIEW=ready|update|again|installing|done|failed` stays in that state for pictures.
 
-mod coins;
+pub mod coins;
 mod install;
 
 pub use install::{Args, Call, call};
@@ -181,7 +181,8 @@ fn unit(scale: f32) -> f32 {
     (COIN / 42. * scale * 4.).round() / 4. / scale
 }
 
-fn paint(d: &Disc, color: Hsla, origin: Point<Pixels>, window: &mut Window) {
+/// Draws one coin. Also used by the app itself, see `crate::coin`.
+pub fn paint(d: &Disc, color: Hsla, origin: Point<Pixels>, window: &mut Window) {
     let middle = origin + point(px(d.x), px(d.y));
     if d.open == 1. {
         let r = px(d.r);

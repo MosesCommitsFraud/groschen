@@ -82,34 +82,37 @@ impl Desk {
     pub fn render_settings(&self, cx: &mut Context<Self>) -> Div {
         let t = cx.look().clone();
         let (me, now) = (cx.entity(), self.now());
-        let section = || div().flex().flex_col().gap(px(4.)).px(px(EDGE)).pt(px(6.)).pb(px(18.)).w_full().max_w(px(600.));
-        let text = |s: String| div().min_h(px(CONTROL)).flex().items_center().px(px(8.)).child(s);
+        let section = || div().flex().flex_col().gap(px(10.)).px(px(EDGE)).pt(px(4.)).pb(px(28.)).w_full().max_w(px(680. + 2. * EDGE));
+        // values stand in rows, as in a receipt
+        let row = |label, value: AnyElement| div().px(px(14.)).py(px(5.)).child(labelled(label, value, cx));
+        let text = |s: String| div().min_h(px(CONTROL)).flex().items_center().child(s).into_any_element();
         let theme = THEMES.iter().position(|c| *c == self.prefs.theme).unwrap_or(0);
         let themes = segments("theme", &["Wie das System", "Hell", "Dunkel"], theme, move |i, w, cx| me.update(cx, |this, cx| {
-            this.prefs.theme = THEMES[i];
-            this.prefs.save();
-            this.apply_theme(w, cx);
+            this.set_theme(THEMES[i], w, cx);
         }), cx);
-        let connection = section()
-            .when(!self.state.company.is_empty(), |d| d.child(labelled("Firma", text(self.state.company.clone()), cx)))
-            .child(labelled("Name", text(self.state.me.name.clone()), cx))
-            .child(labelled("Server", text(if self.state.online { "Verbunden" } else { "Nicht erreichbar" }.into()), cx))
-            .child(labelled("Darstellung", div().flex().child(themes), cx))
-            .when(self.state.me.admin, |d| {
-                let tick = div().id("confirm-all").flex().min_h(px(CONTROL)).px(px(7.)).gap(px(8.)).items_center().rounded(px(6.)).border_1().border_color(transparent_black()).cursor_pointer().tab_index(0).focus_visible(|s| s.border_color(t.accent));
-                d.child(labelled("Alle Belege", tick.child(checkbox(self.prefs.confirm_all, cx)).child(if cfg!(target_os = "macos") { "Nur nach Touch ID zeigen" } else { "Nur nach Windows Hello zeigen" }).on_click(cx.listener(|this, _, w, cx| this.toggle_confirm(w, cx))), cx))
-            });
+        let mut rows = vec![];
+        if !self.state.company.is_empty() {
+            rows.push(row("Firma", text(self.state.company.clone())));
+        }
+        rows.push(row("Name", text(self.state.me.name.clone())));
+        rows.push(row("Server", text(if self.state.online { "Verbunden" } else { "Nicht erreichbar" }.into())));
+        rows.push(row("Darstellung", div().flex().child(themes).into_any_element()));
+        if self.state.me.admin {
+            let tick = div().id("confirm-all").flex().min_h(px(CONTROL)).ml(px(-1.)).gap(px(8.)).items_center().rounded(px(6.)).border_1().border_color(transparent_black()).cursor_pointer().tab_index(0).focus_visible(|s| s.border_color(t.accent));
+            rows.push(row("Alle Belege", tick.child(checkbox(self.prefs.confirm_all, cx)).child(if cfg!(target_os = "macos") { "Nur nach Touch ID zeigen" } else { "Nur nach Windows Hello zeigen" }).on_click(cx.listener(|this, _, w, cx| this.toggle_confirm(w, cx))).into_any_element()));
+        }
+        let connection = section().child(card(rows, cx));
         let add = button("add-device", Kind::Quiet, cx).mr(px(-7.)).px(px(7.)).child(icon("plus").size(px(14.))).child("Hinzufügen").on_click(cx.listener(|this, _, w, cx| this.add_device(w, cx)));
-        let devices = section().child(div().flex().items_center().child(div().flex_1().strong().child("Meine Geräte")).child(add)).map(|d| match (&self.settings.devices, &self.settings.problem) {
-            (Some(l), _) => d.children(l.iter().enumerate().map(|(i, x)| {
+        let devices = section().child(div().flex().items_center().child(div().flex_1().title().child("Meine Geräte")).child(add)).map(|d| match (&self.settings.devices, &self.settings.problem) {
+            (Some(l), _) => d.child(card(l.iter().enumerate().map(|(i, x)| {
                 let (id, name) = (x.id.clone(), x.name.clone());
-                device_row(x, now, cx).when(!x.this, |r| {
+                device_row(x, now, cx).px(px(14.)).py(px(4.)).when(!x.this, |r| {
                     r.child(icon_button(("my-device", i), "trash", "Gerät abmelden", cx).on_click(cx.listener(move |this, _, w, cx| {
                         let id = id.clone();
                         this.confirm(format!("„{name}“ abmelden?"), "Das Gerät zeigt danach keine Belege mehr. Zum Anmelden ist ein neuer Code nötig.", "Abmelden", move |this, _, cx| this.remove_device(id.clone(), cx), w, cx)
                     })))
                 })
-            })),
+            }).collect(), cx)),
             (None, Some(p)) => d.child(div().text_color(t.muted).child(p.clone())),
             _ => d.child(div().py(px(8.)).child(spinner(16., t.muted))),
         });
@@ -123,6 +126,6 @@ impl Desk {
                 this.confirm("Dieses Gerät trennen?", text, "Trennen", |this, w, cx| this.leave(w, cx), w, cx)
             }))),
         );
-        div().flex().flex_col().flex_1().min_h_0().w_full().when(self.side_w > 0., |d| d.child(self.page_head("Einstellungen", "", cx))).child(div().id("settings").flex_1().min_h_0().w_full().overflow_y_scroll().child(connection).child(rule(cx)).child(devices).child(rule(cx)).child(foot))
+        div().flex().flex_col().flex_1().min_h_0().w_full().when(self.side_w > 0., |d| d.child(self.page_head("Einstellungen", "", cx))).child(div().id("settings").flex_1().min_h_0().w_full().overflow_y_scroll().child(connection).child(devices).child(foot))
     }
 }

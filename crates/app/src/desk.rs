@@ -1,27 +1,26 @@
 //! The window: the bar on the left, the strip above, the panel with the page, and what floats above them.
 
 use crate::fields::Form;
-use crate::list::{ListState, Place};
+use crate::list::ListState;
 use crate::picture::Viewer;
 use crate::compose::Purpose;
 use crate::popup::{Choice, Popup};
 use crate::prefs::Prefs;
-use crate::theme::{self, BAR, CONTROL, EDGE, GAP, HEAD, Look as _, PANEL, RADIUS, SIDE, TITLE_BAR, Type as _, alpha, glide};
+use crate::theme::{self, BAR, EDGE, HEAD, Look as _, RAIL, SIDE, Type as _, alpha, glide};
 use crate::ui::*;
 use chrono::NaiveDate;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use groschen_client::{Client, Standing, State};
-use groschen_model::people::Access;
 use groschen_model::{Action, Receipt, Status, overview};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-actions!(desk, [Find, Add, Dictate, Files, Paste, Cancel, Remove, Check, TakeBack, All, Up, Down, UpMore, DownMore, PageUp, PageDown, First, Last, NextPage, PreviousPage, Enter]);
+actions!(desk, [Find, Add, Dictate, Files, Paste, Cancel, Remove, Check, TakeBack, All, Up, Down, UpMore, DownMore, PageUp, PageDown, First, Last, NextPage, PreviousPage, Enter, Palette, Skip, Ask]);
 
 /// Strg, and ⌘ on a Mac.
 macro_rules! main_key {
@@ -35,6 +34,10 @@ pub fn bind_keys(cx: &mut App) {
     let list = Some("List && !Input");
     cx.bind_keys([
         KeyBinding::new(main_key!("f"), Find, Some("Desk")),
+        KeyBinding::new(main_key!("k"), Palette, Some("Desk")),
+        KeyBinding::new("enter", Check, Some("Review && !Input")),
+        KeyBinding::new("right", Skip, Some("Review && !Input")),
+        KeyBinding::new("r", Ask, Some("Review && !Input")),
         KeyBinding::new(main_key!("n"), Add, Some("Desk")),
         KeyBinding::new(main_key!("o"), Files, Some("Desk")),
         KeyBinding::new(main_key!("d"), Dictate, Some("Desk")),
@@ -59,11 +62,6 @@ pub fn bind_keys(cx: &mut App) {
     ]);
 }
 
-/// An entry of the bar on the left.
-const ENTRY: f32 = 32.;
-/// More trips than these are only on their own page.
-const TRIPS: usize = 6;
-
 /// A short message at the bottom, perhaps with a way back.
 pub struct Toast {
     pub text: String,
@@ -87,6 +85,10 @@ const SLIDE_OUT: Duration = Duration::from_millis(170);
 pub enum Page {
     #[default]
     Receipts,
+    /// What there is to do and what was spent.
+    Home,
+    /// One receipt after the other, for admins.
+    Review,
     Trips,
     People,
     Lists,
@@ -94,13 +96,27 @@ pub enum Page {
 }
 
 impl Page {
-    fn name(self) -> &'static str {
+    pub fn name(self) -> &'static str {
         match self {
+            Page::Home => "Übersicht",
+            Page::Review => "Prüfen",
             Page::Receipts => "Belege",
             Page::Trips => "Reisen",
             Page::People => "Personen",
             Page::Lists => "Listen",
             Page::Settings => "Einstellungen",
+        }
+    }
+
+    pub fn icon(self) -> &'static str {
+        match self {
+            Page::Home => "house",
+            Page::Review => "checks",
+            Page::Receipts => "receipt",
+            Page::Trips => "suitcase-rolling",
+            Page::People => "users",
+            Page::Lists => "tag",
+            Page::Settings => "gear",
         }
     }
 }
@@ -120,7 +136,7 @@ pub struct Desk {
     /// Counts the sheets, so that each one slides in once.
     sheets: usize,
     /// The receipt whose sheet is just sliding out.
-    leaving: Option<String>,
+    pub leaving: Option<String>,
     pub form: Form,
     pub page: Page,
     pub trips: crate::trips::TripForm,
@@ -139,6 +155,13 @@ pub struct Desk {
     pub preparing: usize,
     /// How wide the bar with the pages is in this frame.
     pub side_w: f32,
+    /// The folded bar on the left stands open over the page.
+    pub side_over: bool,
+    pub home: crate::home::Home,
+    pub review: Option<crate::review::Review>,
+    pub palette: Option<crate::palette::Palette>,
+    /// Receipts that have just moved on, whose coins turn over: where they were before, and when.
+    pub moved: HashMap<String, Instant>,
     pub compose: Option<crate::compose::Compose>,
     pub dialog: Option<crate::dialog::Dialog>,
     pub export: Option<crate::export::Export>,
@@ -171,7 +194,7 @@ impl Desk {
         })];
         let me = cx.weak_entity();
         subs.push(cx.intercept_keystrokes(move |e, window, cx| {
-            let used = me.update(cx, |this, cx| this.popup_key(&e.keystroke, window, cx)).unwrap_or(false);
+            let used = me.update(cx, |this, cx| this.popup_key(&e.keystroke, window, cx) || this.palette_key(&e.keystroke, window, cx)).unwrap_or(false);
             if used {
                 cx.stop_propagation();
             }
@@ -220,6 +243,11 @@ impl Desk {
             asking: false,
             preparing: 0,
             side_w: 0.,
+            side_over: false,
+            home: Default::default(),
+            review: None,
+            palette: None,
+            moved: HashMap::new(),
             connect: crate::connect::Connect::new(window, cx),
             client,
             prefs,
@@ -250,16 +278,28 @@ impl Desk {
         .detach();
     }
 
+    /// The client's state now, and which receipts stand elsewhere than before.
+    fn take_state(&mut self) {
+        let old = std::mem::replace(&mut self.state, self.client.state());
+        let now = Instant::now();
+        self.moved.retain(|_, at| now.duration_since(*at) < crate::coin::TURN);
+        for r in &self.state.receipts {
+            if old.receipt(&r.id).is_some_and(|o| o.status != r.status) {
+                self.moved.insert(r.id.clone(), now);
+            }
+        }
+    }
+
     pub fn refresh(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.posed {
             return;
         }
         let before = self.state.standing;
-        self.state = self.client.state();
+        self.take_state();
         // what had the keyboard is gone with the page it was on
         if before != self.state.standing {
-            window.focus(if self.state.standing == Standing::Ready { &self.list_focus } else { &self.focus }, cx);
-            self.page = Page::Receipts;
+            window.focus(&self.focus, cx);
+            self.page = Page::Home;
         }
         self.arrange(cx);
         if self.open.is_some() && self.open_receipt().is_none() {
@@ -273,8 +313,9 @@ impl Desk {
         if !self.people.is_loaded() {
             self.look_for_people(window, cx);
         }
+        self.go_on_reviewing(window, cx);
         // somebody is an admin no longer
-        if !self.pages().contains(&self.page) && self.page != Page::Settings {
+        if !self.pages().contains(&self.page) && self.page != Page::Settings && !(self.page == Page::Review && self.state.me.admin) {
             self.go(Page::Receipts, window, cx);
         }
         cx.notify();
@@ -282,7 +323,7 @@ impl Desk {
 
     /// How wide the bar with the pages is: there is none in a narrow window and before anything is connected.
     pub fn side(&self, window: &Window) -> f32 {
-        if self.state.standing == Standing::Ready && f32::from(window.viewport_size().width) >= SIDE_FROM { SIDE } else { 0. }
+        if self.state.standing == Standing::Ready && f32::from(window.viewport_size().width) >= SIDE_FROM { if self.prefs.folded { RAIL } else { SIDE } } else { 0. }
     }
 
     /// The width beside the bar.
@@ -297,7 +338,7 @@ impl Desk {
 
     /// Of the sheet with the open receipt.
     pub fn sheet_width(&self, window: &Window) -> f32 {
-        let w = self.width(window) - if self.side(window) > 0. { GAP } else { 0. };
+        let w = self.width(window);
         if self.open_receipt().is_some_and(|r| r.files.is_empty()) {
             return if w < SHEET { w } else { 560. };
         }
@@ -305,8 +346,8 @@ impl Desk {
         if w < SHEET + 40. { w } else { (w * 0.7).clamp(SHEET, 1120.) }
     }
 
-    fn pages(&self) -> Vec<Page> {
-        let mut p = vec![Page::Receipts, Page::Trips];
+    pub fn pages(&self) -> Vec<Page> {
+        let mut p = vec![Page::Home, Page::Receipts, Page::Trips];
         if self.state.me.admin {
             p.extend([Page::People, Page::Lists]);
         }
@@ -314,7 +355,7 @@ impl Desk {
     }
 
     /// What is typed somewhere but not taken yet.
-    fn take_everything(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn take_everything(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.take_all(window, cx);
         self.take_trip(window, cx);
         match self.page {
@@ -374,6 +415,9 @@ impl Desk {
 
     pub fn go(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
         self.take_everything(window, cx);
+        if self.page == Page::Review && page != Page::Review {
+            self.leave_review(window, cx);
+        }
         self.page = page;
         match page {
             Page::People => self.load_people(window, cx),
@@ -405,6 +449,12 @@ impl Desk {
             self.clock = now;
             self.arrange(cx);
         }
+    }
+
+    pub fn set_theme(&mut self, choice: theme::Choice, window: &mut Window, cx: &mut Context<Self>) {
+        self.prefs.theme = choice;
+        self.prefs.save();
+        self.apply_theme(window, cx);
     }
 
     pub fn apply_theme(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -475,7 +525,7 @@ impl Desk {
     /// Changes something, and says so when that is not possible.
     pub fn act(&mut self, a: Action, cx: &mut Context<Self>) -> bool {
         let done = self.client.act(a);
-        self.state = self.client.state();
+        self.take_state();
         self.arrange(cx);
         match done {
             Ok(()) => true,
@@ -516,6 +566,9 @@ impl Desk {
         let mut done = 0;
         for receipt in ids {
             done += self.act(Action::SetStatus { receipt, status: Status::Checked, text: String::new() }, cx) as usize;
+        }
+        if self.page == Page::Review {
+            return self.go_on_reviewing(window, cx);
         }
         if done > 1 {
             self.toast(format!("{done} Belege geprüft"), None, cx);
@@ -581,6 +634,12 @@ impl Desk {
 
     /// Esc: step by step back to the list.
     fn cancel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.page == Page::Home {
+            return;
+        }
+        if self.page == Page::Review {
+            return if self.form.typing(window, cx) { window.focus(&self.focus, cx) } else { self.go(Page::Home, window, cx) };
+        }
         if self.page != Page::Receipts {
             let one = self.is_narrow(window);
             if self.page == Page::Lists && self.undo_list(window, cx) || self.page == Page::People && self.undo_name(window, cx) {
@@ -669,212 +728,6 @@ impl Desk {
         .size_full()
     }
 
-    /// What is going on besides what one is doing. `short`: without words where the icon says it.
-    fn notices(&self, short: bool, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let t = cx.look().clone();
-        let mut all = vec![];
-        if let crate::update::Update::Ready(o, _) = &self.update {
-            all.push(button("update", Kind::Quiet, cx).occlude().text_color(t.accent).child(icon("arrow-circle-up")).when(!short, |b| b.child("Aktualisieren")).tip(format!("Version {} ist da. Groschen startet dafür kurz neu.", o.version)).on_click(cx.listener(|this, _, w, cx| this.install_update(w, cx))).into_any_element());
-        }
-        if self.state.standing == Standing::Ready && !self.state.online {
-            all.push(div().id("offline").occlude().flex().h(px(CONTROL)).items_center().gap(px(6.)).px(px(if short { 0. } else { 10. })).text_color(t.muted).child(icon("cloud-slash")).when(!short, |d| d.child("Offline")).tip("Änderungen werden übertragen, sobald der Server erreichbar ist").into_any_element());
-        }
-        if self.preparing > 0 {
-            let text = if self.preparing == 1 { "Datei wird vorbereitet".to_string() } else { format!("{} Dateien werden vorbereitet", self.preparing) };
-            all.push(div().flex().min_w_0().h(px(CONTROL)).items_center().gap(px(6.)).px(px(if short { 0. } else { 10. })).text_color(t.muted).child(spinner(16., t.muted)).child(div().min_w_0().truncate().child(text)).into_any_element());
-        }
-        all
-    }
-
-    /// The bar of a window that is too narrow for the one on the left, or not connected yet.
-    fn title_bar(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = cx.look().clone();
-        let mac = cfg!(target_os = "macos");
-        let ready = self.state.standing == Standing::Ready;
-        // nothing on the system's side of the bar swallows the first click: see `caption`
-        div()
-            .flex()
-            .h(px(TITLE_BAR))
-            .flex_shrink_0()
-            .items_center()
-            .gap(px(8.))
-            .drag()
-            .pl(px(if mac && !window.is_fullscreen() { 84. } else { 16. }))
-            .when(!mac, |d| d.child(img("app/icon-small.svg").size(px(20.)).flex_shrink_0()).when(!ready, |d| d.child(div().strong().child("Groschen"))))
-            .when(ready, |d| d.child(button("pages", Kind::Quiet, cx).occlude().relative().px(px(8.)).text_color(t.ink).child(self.anchor("pages")).child(self.page.name()).child(icon("caret-down").size(px(12.)).text_color(t.muted)).on_click(cx.listener(|this, _, w, cx| this.open_pages(w, cx)))))
-            .child(div().flex_1().h_full())
-            .children(self.notices(true, cx))
-            .when(ready, |d| d.child(button("add", Kind::Primary, cx).occlude().w(px(CONTROL)).px_0().child(icon("plus").size(px(14.))).tip(if mac { "Neuer Beleg (⌘N)" } else { "Neuer Beleg (Strg+N)" }).on_click(cx.listener(|this, _, w, cx| this.open_add(w, cx)))))
-            .child(div().w(px(if mac { 8. } else { 4. })).flex_shrink_0())
-            .when(!mac, |d| d.child(caption(window.is_maximized(), cx)))
-    }
-
-    /// The strip above the panel, by which the window is moved.
-    fn strip(&self, window: &Window, cx: &mut Context<Self>) -> Div {
-        let focused = self.search.read(cx).focus_handle(cx).is_focused(window);
-        div()
-            .flex()
-            .h(px(TITLE_BAR))
-            .flex_shrink_0()
-            .items_center()
-            .drag()
-            .child(self.search_box(focused, cx).w(px(340.)).flex_shrink_1())
-            .child(div().flex_1().min_w(px(24.)).h_full())
-            .when(cfg!(not(target_os = "macos")), |d| d.child(caption(window.is_maximized(), cx)))
-    }
-
-    /// Where the receipts are: by what has to be done, by trip, by person.
-    fn sidebar(&self, window: &Window, cx: &mut Context<Self>) -> Div {
-        let t = cx.look().clone();
-        let mac = cfg!(target_os = "macos");
-        let admin = self.state.me.admin;
-        let company = if self.state.company.is_empty() { "Groschen".to_string() } else { self.state.company.clone() };
-        let listed = self.page == Page::Receipts;
-        // rows are added from top to bottom, so that the plate below the chosen one knows where to go
-        let mut rows: Vec<AnyElement> = vec![];
-        let (mut y, mut chosen) = (0f32, None);
-        let line = |id: SharedString, on: bool, cx: &mut Context<Self>| {
-            let t = cx.look().clone();
-            div()
-                .id(id)
-                .relative()
-                .flex()
-                .h(px(ENTRY))
-                .flex_shrink_0()
-                .items_center()
-                .gap(px(10.))
-                .px(px(10.))
-                .rounded(px(RADIUS))
-                .border_1()
-                .border_color(transparent_black())
-                .cursor_pointer()
-                .tab_index(0)
-                .role(Role::Tab)
-                .focus_visible(|s| s.border_color(t.accent))
-                .map(|d| if on { d.text_color(t.ink).strong() } else { d.text_color(t.mid).hover(|s| s.bg(t.hover).text_color(t.ink)) })
-        };
-        let sign = |e: AnyElement| div().flex().size(px(20.)).flex_shrink_0().items_center().justify_center().child(e);
-        let label = |s: String| div().flex_1().min_w_0().truncate().child(s);
-        let number = |n: usize, color: Hsla| div().small().digits().font_weight(FontWeight::NORMAL).text_color(color).child(n.to_string());
-
-        let counts = self.place_counts();
-        for (i, place) in Place::STATES.into_iter().enumerate() {
-            let on = listed && self.list.place == place;
-            if on {
-                chosen = Some(y);
-            }
-            let hot = place == Place::Turn && counts[i] > 0;
-            let color = if hot { t.warn } else if on { t.accent } else { t.muted };
-            let (name, sign) = (self.place_name(&place), sign(icon(place.icon()).size(px(18.)).text_color(color).into_any_element()));
-            rows.push(line(format!("place-{i}").into(), on, cx).child(sign).child(label(name)).when(counts[i] > 0 || i == 0, |d| d.child(number(counts[i], if hot { t.warn } else { t.muted }))).on_click(cx.listener(move |this, _, w, cx| this.go_place(place.clone(), w, cx))).into_any_element());
-            y += ENTRY;
-        }
-        // the heading leads to the page with all of them
-        let heading = |page: Page, y: &mut f32, chosen: &mut Option<f32>, cx: &mut Context<Self>| {
-            let on = self.page == page;
-            *y += 14.;
-            if on {
-                *chosen = Some(*y);
-            }
-            *y += ENTRY;
-            let group = SharedString::from(page.name());
-            line(group.clone(), on, cx)
-                .group(group.clone())
-                .mt(px(14.))
-                .when(!on, |d| d.small().text_color(t.muted))
-                .child(label(page.name().into()))
-                .child(div().text_color(t.muted).when(!on, |d| d.opacity(0.6).group_hover(group, |s| s.opacity(1.))).child(icon("caret-right").size(px(12.))))
-                .on_click(cx.listener(move |this, _, w, cx| this.go(page, w, cx)))
-                .into_any_element()
-        };
-        let mut trips: Vec<_> = self.state.trips.iter().filter(|t| t.deleted.is_none()).collect();
-        trips.sort_by_key(|t| (std::cmp::Reverse(t.start), &t.id));
-        rows.push(heading(Page::Trips, &mut y, &mut chosen, cx));
-        for trip in trips.into_iter().take(TRIPS) {
-            let place = Place::Trip(trip.id.clone());
-            let on = listed && self.list.place == place;
-            if on {
-                chosen = Some(y);
-            }
-            let of: Vec<_> = self.state.receipts.iter().filter(|r| r.deleted.is_none() && r.fields.trip == trip.id).collect();
-            let done = of.iter().filter(|r| r.status.is_closed()).count();
-            let share = if trip.status.is_closed() { 1. } else { done as f32 / of.len().max(1) as f32 };
-            let name = self.place_name(&place);
-            rows.push(line(format!("trip-{}", trip.id).into(), on, cx).child(sign(ring(share, cx).into_any_element())).child(label(name)).when(!of.is_empty(), |d| d.child(number(of.len(), t.muted))).on_click(cx.listener(move |this, _, w, cx| this.go_place(place.clone(), w, cx))).into_any_element());
-            y += ENTRY;
-        }
-        if admin {
-            rows.push(heading(Page::People, &mut y, &mut chosen, cx));
-            let waiting = self.waiting();
-            if waiting > 0 {
-                let text = if waiting == 1 { "1 Anfrage".to_string() } else { format!("{waiting} Anfragen") };
-                rows.push(line("waiting".into(), false, cx).text_color(t.warn).child(sign(icon("user").size(px(18.)).into_any_element())).child(label(text)).on_click(cx.listener(|this, _, w, cx| this.go(Page::People, w, cx))).into_any_element());
-                y += ENTRY;
-            }
-            if self.state.all {
-                for p in &self.state.people {
-                    let n = self.state.receipts.iter().filter(|r| r.deleted.is_none() && r.person == p.id).count();
-                    let place = Place::Person(p.id.clone());
-                    let on = listed && self.list.place == place;
-                    if p.access != Access::Active && n == 0 {
-                        continue;
-                    }
-                    if on {
-                        chosen = Some(y);
-                    }
-                    rows.push(line(format!("person-{}", p.id).into(), on, cx).child(sign(who(&p.id, &p.name, 20., cx).into_any_element())).child(label(p.name.clone())).child(number(n, t.muted)).on_click(cx.listener(move |this, _, w, cx| this.go_place(place.clone(), w, cx))).into_any_element());
-                    y += ENTRY;
-                }
-            } else {
-                rows.push(line("everybody".into(), false, cx).child(sign(icon("users").size(px(18.)).text_color(t.muted).into_any_element())).child(label("Belege aller zeigen".into())).on_click(cx.listener(|this, _, w, cx| this.switch_all(true, w, cx))).into_any_element());
-            }
-        }
-        let plate = chosen.map(|y| {
-            let (color, line, lift) = (t.plate, t.line, !t.dark);
-            div().absolute().left_0().right_0().h(px(ENTRY)).py(px(1.)).child(div().size_full().rounded(px(RADIUS)).bg(color).border_1().border_color(line).when(lift, |d| d.shadow(vec![BoxShadow { color: hsla(0., 0., 0., 0.06), offset: point(px(0.), px(1.)), blur_radius: px(2.), spread_radius: px(0.), inset: false }]))).with_spring("plate", SpringAnimation::new(SpringConfig::new(520., 42., 1.)).to(px(y)), |d, y| d.top(y))
-        });
-        let settings = self.page == Page::Settings;
-        div()
-            .flex()
-            .flex_col()
-            .w(px(SIDE))
-            .h_full()
-            .flex_shrink_0()
-            .child(
-                div().flex().h(px(TITLE_BAR)).flex_shrink_0().items_center().drag().pl(px(if mac && !window.is_fullscreen() { 80. } else { 12. })).pr(px(12.)).map(|d| {
-                    let b = div().id("pages").occlude().relative().flex().flex_1().min_w_0().h(px(34.)).items_center().gap(px(10.)).px(px(8.)).rounded(px(RADIUS)).strong().when(!mac, |d| d.child(img("app/icon-small.svg").size(px(22.)).flex_shrink_0())).child(div().flex_1().min_w_0().truncate().child(company));
-                    d.child(if admin { b.cursor_pointer().tab_index(0).role(Role::Button).hover(|s| s.bg(t.hover)).focus_visible(|s| s.bg(t.hover)).child(self.anchor("pages")).child(icon("caret-down").size(px(14.)).text_color(t.muted)).on_click(cx.listener(|this, _, w, cx| this.open_company(w, cx))) } else { b })
-                }),
-            )
-            .child(div().id("places").flex_1().min_h_0().overflow_y_scroll().px(px(12.)).pt(px(10.)).child(div().relative().flex().flex_col().children(plate).children(rows)))
-            .child(div().flex().flex_col().px(px(12.)).children(self.notices(false, cx)))
-            .child(
-                div()
-                    .flex()
-                    .flex_shrink_0()
-                    .h(px(36.))
-                    .mb(px(8.))
-                    .mt(px(6.))
-                    .pl(px(20.))
-                    .pr(px(12.))
-                    .gap(px(10.))
-                    .items_center()
-                    .child(who(&self.state.me.id, &self.state.me.name, 24., cx))
-                    .child(div().flex_1().min_w_0().truncate().text_color(t.mid).child(self.state.me.name.clone()))
-                    .child(icon_button("settings", "gear", "Einstellungen", cx).when(settings, |b| b.bg(t.selected).text_color(t.ink)).on_click(cx.listener(|this, _, w, cx| this.go(Page::Settings, w, cx)))),
-            )
-    }
-
-    /// Admins: what belongs to the company and not to a receipt.
-    fn open_company(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let c = vec![Choice::new("people", "Personen").icon("users"), Choice::new("lists", "Listen").icon("tag"), if self.state.all { Choice::new("switch", "Nur meine Belege").icon("user").line() } else { Choice::new("switch", "Belege aller zeigen").icon("users").line() }];
-        self.choose("pages", c, "", false, |this, v, w, cx| match v {
-            "people" => this.go(Page::People, w, cx),
-            "lists" => this.go(Page::Lists, w, cx),
-            _ => this.switch_all(!this.state.all, w, cx),
-        }, window, cx);
-    }
-
     /// The name of a page and what can be done there. A narrow window has the name in its bar.
     pub fn page_head(&self, name: impl Into<SharedString>, below: impl Into<SharedString>, cx: &App) -> Div {
         let (name, below) = (name.into(), below.into());
@@ -882,23 +735,8 @@ impl Desk {
         div().flex().h(px(HEAD)).flex_shrink_0().items_center().gap(px(8.)).px(px(EDGE)).child(div().flex_1().min_w_0().child(div().headline().truncate().child(name)).when(!below.is_empty(), |d| d.child(div().text_size(px(13.)).text_color(t.muted).truncate().child(below))))
     }
 
-    /// All pages in one menu, where there is no room for them side by side.
-    fn open_pages(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let n = self.waiting();
-        let mut pages = self.pages();
-        pages.push(Page::Settings);
-        let mut c: Vec<Choice> = pages.iter().map(|p| Choice::new(p.name(), p.name()).detail(if *p == Page::People && n > 0 { format!("{n} neu") } else { String::new() })).collect();
-        if self.state.me.admin && matches!(self.page, Page::Receipts | Page::Trips) {
-            c.push(Choice::new("switch", if self.state.all { "Nur meine Belege" } else { "Belege aller zeigen" }).line());
-        }
-        self.choose("pages", c, self.page.name(), false, move |this, v, w, cx| match pages.iter().find(|p| p.name() == v) {
-            Some(p) => this.go(*p, w, cx),
-            None => this.switch_all(!this.state.all, w, cx),
-        }, window, cx);
-    }
-
     /// Below the picture, at the height of what is done with the receipt.
-    fn picture_bar(&self, cx: &mut Context<Self>) -> Option<Div> {
+    pub fn picture_bar(&self, cx: &mut Context<Self>) -> Option<Div> {
         let t = cx.look().clone();
         let v = self.viewer.read(cx);
         let (at, n) = (v.at, v.pages.len());
@@ -981,8 +819,7 @@ impl Desk {
 
     /// The list, and the sheet with the open receipt above it. What is on the left stays within reach.
     fn receipts(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let side = self.side(window);
-        let w = self.width(window) - if side > 0. { GAP } else { 0. };
+        let w = self.width(window);
         let d = div().relative().flex().flex_1().min_h_0().w_full().overflow_hidden();
         let (id, leaves) = match (&self.open, &self.leaving) {
             (Some(o), _) => (o.clone(), false),
@@ -997,8 +834,7 @@ impl Desk {
         let list = (!full || leaves || cx.reduce_motion()).then(|| self.render_list(w, window, cx));
         let n = self.sheets;
         let sheet = self.sheet(&r, width, window, cx);
-        let corner = if side > 0. { PANEL - 1. } else { 0. };
-        let dim = div().id("sheet-back").absolute().inset_0().occlude().rounded(px(corner)).bg(t.dim).on_click(cx.listener(|this, _, w, cx| this.open(None, w, cx)));
+        let dim = div().id("sheet-back").absolute().inset_0().occlude().bg(t.dim).on_click(cx.listener(|this, _, w, cx| this.open(None, w, cx)));
         let sheet = div()
             .id("sheet")
             .absolute()
@@ -1006,7 +842,6 @@ impl Desk {
             .bottom_0()
             .w(px(width))
             .occlude()
-            .rounded(px(corner))
             .bg(t.surface)
             .when(!full, |d| d.border_l_1().border_color(t.line_strong).shadow(vec![BoxShadow { color: alpha(t.shadow, 0.5), offset: point(px(-6.), px(0.)), blur_radius: px(20.), spread_radius: px(0.), inset: false }]))
             .child(sheet);
@@ -1020,7 +855,7 @@ impl Desk {
     }
 
     /// Bar, picture, fields, and what is done with the receipt.
-    fn sheet(&mut self, r: &Receipt, width: f32, window: &mut Window, cx: &mut Context<Self>) -> Div {
+    pub fn sheet(&mut self, r: &Receipt, width: f32, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let t = cx.look().clone();
         let beside = !r.files.is_empty() && width - FIELDS >= PICTURE;
         let above = !r.files.is_empty() && !beside;
@@ -1042,9 +877,9 @@ impl Desk {
                     .when(above, |d| d.child(div().h(px((f32::from(window.viewport_size().height) * 0.4).max(200.))).flex().flex_col().bg(t.paper).border_b_1().border_color(t.line).child(div().flex_1().min_h_0().child(self.viewer.clone())).children(self.picture_bar(cx))))
                     .child(self.render_fields(r, window, cx)),
             )
-            .children(self.fields_foot(r, cx));
-        div().flex().flex_col().size_full().child(self.fields_bar(r, cx)).child(
-            div().flex().flex_1().min_h_0().when(beside, |d| d.child(div().flex().flex_col().flex_1().min_w_0().h_full().rounded_bl(px(PANEL - 1.)).bg(t.paper).border_r_1().border_color(t.line).child(div().flex_1().min_h_0().child(self.viewer.clone())).children(self.picture_bar(cx)))).child(fields),
+            .children(if self.page == Page::Review { Some(self.review_foot(cx)) } else { self.fields_foot(r, cx) });
+        div().flex().flex_col().size_full().child(if self.page == Page::Review { self.review_bar(r, cx) } else { self.fields_bar(r, cx) }).child(
+            div().flex().flex_1().min_h_0().when(beside, |d| d.child(div().flex().flex_col().flex_1().min_w_0().h_full().bg(t.paper).border_r_1().border_color(t.line).child(div().flex_1().min_h_0().child(self.viewer.clone())).children(self.picture_bar(cx)))).child(fields),
         )
     }
 
@@ -1094,30 +929,6 @@ impl Drag for Div {
     }
 }
 
-/// Windows' own buttons, 46 px wide like everywhere. The system asks for what lies under the pointer and takes the
-/// first area it finds, which is why everything that can be clicked in the bar has to `occlude`. That way the snap
-/// layouts appear above the middle one.
-fn caption(maximized: bool, cx: &App) -> impl IntoElement + use<> {
-    let t = cx.look().clone();
-    let b = |id: &'static str, glyph: char, area: WindowControlArea, close: bool| {
-        div()
-            .id(id)
-            .occlude()
-            .flex()
-            .h_full()
-            .w(px(46.))
-            .items_center()
-            .justify_center()
-            .font_family("Segoe Fluent Icons")
-            .text_size(px(10.))
-            .text_color(t.ink)
-            .window_control_area(area)
-            .map(|d| if close { d.hover(|s| s.bg(rgb(0xc42b1c)).text_color(white())) } else { d.hover(|s| s.bg(alpha(t.ink, 0.08))) })
-            .child(glyph.to_string())
-    };
-    div().flex().h_full().flex_shrink_0().child(b("minimize", '\u{E921}', WindowControlArea::Min, false)).child(b("maximize", if maximized { '\u{E923}' } else { '\u{E922}' }, WindowControlArea::Max, false)).child(b("close-window", '\u{E8BB}', WindowControlArea::Close, true))
-}
-
 impl Render for Desk {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = cx.look().clone();
@@ -1125,17 +936,25 @@ impl Render for Desk {
         let side = self.side(window);
         self.side_w = side;
         div()
-            .key_context("Desk")
+            .key_context(if self.page == Page::Review && self.focus.is_focused(window) { "Desk Review" } else { "Desk" })
             .track_focus(&self.focus)
             .relative()
             .flex()
             .flex_col()
             .size_full()
-            .bg(t.canvas)
+            .bg(t.surface)
             .text_color(t.ink)
             .font_family(theme::FONT)
             .body()
+            .on_action(cx.listener(|this, _: &Palette, w, cx| this.open_palette(w, cx)))
+            .on_action(cx.listener(|this, _: &Skip, w, cx| this.skip_receipt(w, cx)))
+            .on_action(cx.listener(|this, _: &Ask, w, cx| this.ask_back(w, cx)))
             .on_action(cx.listener(|this, _: &Find, w, cx| {
+                // the field stands above the receipts
+                if this.page != Page::Receipts {
+                    this.go(Page::Receipts, w, cx);
+                }
+                this.open(None, w, cx);
                 this.search.update(cx, |i, cx| {
                     i.focus(w, cx);
                     i.select_all(w, cx);
@@ -1188,29 +1007,26 @@ impl Render for Desk {
                 let files = p.paths().iter().cloned().map(groschen_intake::Incoming::Path).collect();
                 this.drop_files(w.mouse_position().x.into(), files, w, cx);
             }))
-            .when(side == 0., |d| d.child(self.title_bar(window, cx)))
+            .map(|d| d.child(if side == 0. { self.title_bar(window, cx) } else { self.header(window, cx) }))
             .child({
                 let page = match self.page {
                     _ if !ready => self.render_connect(window, cx),
+                    Page::Home => self.render_home(window, cx),
+                    Page::Review => self.render_review(window, cx),
                     Page::Receipts => self.receipts(window, cx),
                     Page::Trips => self.render_trips(window, cx),
                     Page::People => self.render_people(window, cx),
                     Page::Lists => self.render_lists(window, cx),
                     Page::Settings => self.render_settings(cx),
                 };
-                let page = div().flex().flex_col().flex_1().min_w_0().min_h_0().w_full().bg(t.surface).child(page);
-                div().flex().flex_1().min_h_0().w_full().map(|d| {
-                    if side > 0. {
-                        d.child(self.sidebar(window, cx)).child(div().flex().flex_col().flex_1().min_w_0().h_full().child(self.strip(window, cx)).child(div().flex().flex_1().min_h_0().pr(px(GAP)).pb(px(GAP)).child(page.h_full().rounded(px(PANEL)).border_1().border_color(t.line).overflow_hidden())))
-                    } else {
-                        d.child(page.border_t_1().border_color(t.line))
-                    }
-                })
+                let page = div().flex().flex_col().flex_1().min_w_0().min_h_0().w_full().child(page);
+                div().flex().flex_1().min_h_0().w_full().map(|d| if side > 0. { d.child(self.sidebar(cx)).child(page.h_full()) } else { d.child(page.border_t_1().border_color(t.line)) })
             })
             .children(self.render_compose(window, cx))
             .children(self.render_export(window, cx))
             .children(self.render_dialog(window, cx))
             .children(self.render_hover(window, cx))
+            .children(self.render_palette(window, cx))
             .children(self.render_popup(window, cx))
             .children(self.render_toast(cx))
     }
