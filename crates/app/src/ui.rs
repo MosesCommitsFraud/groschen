@@ -367,9 +367,19 @@ pub fn enter<E: IntoElement + Styled + 'static>(e: E, id: impl Into<ElementId>, 
     e.with_animation(id, Animation::new(Duration::from_millis(ms)).with_easing(glide), move |e, x| e.opacity(x).top(px(dy * (1. - x))))
 }
 
-/// The name of the app in its own type. `short`: only its first letter, where there is no room for more.
+/// The coins of the icon without its ground, and beside them the name of the app in its own type. Both in the color of
+/// the text. `short`: only the coins, where there is no room for more.
 pub fn wordmark(size: f32, short: bool, cx: &App) -> Div {
-    div().flex_shrink_0().font_family(BRAND).font_weight(FontWeight::SEMIBOLD).text_size(px(size)).line_height(px(size * 1.3)).whitespace_nowrap().text_color(cx.look().ink).child(if short { "G" } else { "Groschen" })
+    let ink = cx.look().ink;
+    let high = (size * 0.87).round();
+    div()
+        .flex()
+        .flex_shrink_0()
+        .items_center()
+        .gap(px(high * 0.4))
+        .child(svg().path("app/coins.svg").flex_shrink_0().w(px(high * 66. / 42.)).h(px(high)).text_color(ink))
+        // the typeface stands low in its line: lifted until its capital is level with the middle of the coins
+        .when(!short, |d| d.child(div().relative().top(px(size * -0.065)).font_family(BRAND).font_weight(FontWeight::SEMIBOLD).text_size(px(size)).line_height(px(size * 1.3)).whitespace_nowrap().text_color(ink).child("Groschen")))
 }
 
 /// A figure that stands for itself: its name, the amount and a few words about it. What is added to it leads somewhere.

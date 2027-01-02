@@ -87,7 +87,7 @@ The server checks on **every** request who a receipt belongs to. Only the admin 
 ### Desktop
 
 - It starts on the **overview**: on top the figures that matter, each leading to what it is made of: still open, to pay out (admins), whose turn it is, to check. Below them what was spent in the month or year, as bars with a table by category, trip or person in the same card. Beside it what waits for the person, first what there is to do and then for what, and the latest receipts; in a smaller window these stand one below the other.
-- On the left a bar that leads to the overview and to the receipts: by what has to be done (“Du bist dran”, your turn; “Zu prüfen”, to check; “Auszahlen”, pay out; “Erledigt”, done), by trip and, for admins, by person. The headings “Reisen” (trips) and “Personen” (people) open their pages. It takes the whole height: at the top the name of the app as a wordmark, then the company name, under which admins choose between everybody's receipts and their own, and the search, at the bottom the settings. It folds down to its icons, with the button above the page or Ctrl+B, and glides while it does. In a narrow window it turns into a menu in the title bar.
+- On the left a bar that leads to the overview and to the receipts: by what has to be done (“Du bist dran”, your turn; “Zu prüfen”, to check; “Auszahlen”, pay out; “Erledigt”, done), by trip and, for admins, by person. The headings “Reisen” (trips) and “Personen” (people) open their pages. It takes the whole height: at the top the coins of the icon without their green ground and the name of the app, both in the color of the text (folded, only the coins), then the company name, under which admins choose between everybody's receipts and their own, and the search, at the bottom the settings. It folds down to its icons, with the button above the page or Ctrl+B, and glides while it does. In a narrow window it turns into a menu in the title bar.
 - The strip above the page does not name the page again: it folds the bar, says what is going on and has “Neuer Beleg” (new receipt).
 - **Settings:** their parts stand in the bar in place of the pages, Esc leads back. General (colors, animations, start, checking, compiling), access (recovery key, disconnecting, deleting everything), devices, usage, AI, storage, for admins the company (people, lists, per diem), keyboard, about.
 - **Usage** (“Nutzung”) shows for 30 days or 12 months how many receipts were entered, as a photo, PDF or e-invoice, who filled in the fields and what space they take, broken down by person or model.
@@ -141,6 +141,7 @@ The **row of coins**: three coins one behind the other, flat, without gradient o
 | `assets/icon.svg` | Windows, Mac, GitHub |
 | `assets/icon-ios.svg` | iPhone, without rounded corners, iOS cuts those itself |
 | `assets/icon-klein.svg` | up to 32 pixels, such as the taskbar: only two coins, so the gaps stay open |
+| `assets/coins.svg` | the three coins alone, without the ground, in one color: beside the name in the desktop app |
 
 Ground mint `#35D98F`, coins `#101213`. The mint is also the color of the apps. Do not change shape or colors without asking.
 
