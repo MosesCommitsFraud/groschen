@@ -337,7 +337,12 @@ mod tests {
             }
             read(d);
         }
-        // none of them hangs
+        // None of them hangs: one that did would be counted for good. What another test is reading at this moment is
+        // counted too, but not for longer than a file may take.
+        let end = std::time::Instant::now() + TIME * 2;
+        while STUCK.load(Ordering::Relaxed) > 0 && std::time::Instant::now() < end {
+            std::thread::sleep(Duration::from_millis(20));
+        }
         assert_eq!(STUCK.load(Ordering::Relaxed), 0);
     }
 }

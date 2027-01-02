@@ -59,6 +59,15 @@ The app is in German. Its labels are quoted here as they appear on screen.
 - [ ] “Spesensätze”: change a rate and save. A note confirms it, and a trip in that place counts with the new rate. Put the old one back.
 - [ ] Admin page of the plugin: open a person, choose “Admin” under “Rolle”, save. It says so beside the button, and the admin pages appear in that person's desktop app within a few seconds.
 
+- [ ] “Neuer Beleg” for somebody else, once with a file and once dictated: both belong to that person.
+
+## Month end (admin)
+- [ ] “Monatsabschluss”, “PDF und Excel speichern”: choose a folder, both files are in it and open. Once more: the first ones are still there.
+
+## Asking
+- [ ] “Fragen” with the company's real AI: a question about a sum, one about a single receipt, one after that which refers to it. The amounts are right and the receipts open.
+- [ ] Cancel while it is answering, then ask again.
+
 ## All receipts (admin)
 - [ ] “Alle” asks for Windows Hello. Cancelling leaves “Meine” in place.
 - [ ] Without Windows Hello set up, it carries on without asking.

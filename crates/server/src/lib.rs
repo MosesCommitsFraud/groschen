@@ -2,6 +2,7 @@
 //!
 //! It needs no open port. Devices reach it by its key (iroh), and only those an admin has let in get anything at all.
 
+pub mod ask;
 pub mod backup;
 pub mod config;
 pub mod mcp;

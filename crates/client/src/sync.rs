@@ -248,10 +248,12 @@ fn forget(c: &Client, me: &Me) -> Result<(), Box<dyn std::error::Error + Send + 
     let mut i = lock(&c.inner);
     let old = files(&i);
     lock(&c.disk).write(|tx| {
-        tx.execute_batch("DELETE FROM receipts; DELETE FROM trips; DELETE FROM ops WHERE sent>0; DELETE FROM meta WHERE k IN ('upto','epoch','seen','people','lists','rates');")?;
+        tx.execute_batch("DELETE FROM receipts; DELETE FROM trips; DELETE FROM ops WHERE sent>0; DELETE FROM meta WHERE k IN ('upto','epoch','seen','people','lists','rates','chats');")?;
         put_json(tx, "me", me)
     })?;
     (i.receipts, i.trips, i.people, i.lists, i.rates) = Default::default();
+    // they speak of the receipts
+    i.chats.clear();
     // what was sent belongs to the server now; otherwise the receipt would be drawn from it again
     i.ops.retain(|(_, sent)| !sent);
     (i.upto, i.epoch, i.seen, i.me) = (0, String::new(), Default::default(), me.clone());

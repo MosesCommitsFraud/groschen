@@ -38,6 +38,8 @@ pub struct TestServer {
     reader: Arc<dyn Reader>,
     /// Whether the settings name an AI.
     ai: bool,
+    /// Where it is, if somebody asks it.
+    pub ai_url: String,
 }
 
 impl TestServer {
@@ -53,7 +55,7 @@ impl TestServer {
     async fn start_with(reader: Arc<dyn Reader>, ai: bool) -> Self {
         let dir = TempDir::new();
         let store = Arc::new(Store::open(&dir.0).unwrap());
-        let mut s = Self { dir, store, running: None, reader, ai };
+        let mut s = Self { dir, store, running: None, reader, ai, ai_url: "http://127.0.0.1:9".into() };
         s.start().await;
         s
     }
@@ -61,8 +63,8 @@ impl TestServer {
     pub fn config(&self) -> Config {
         let mut c = Config { data: self.dir.0.clone(), reach: net::Reach::Direct, admin_tools: true, reading_at_once: 1, ..Default::default() };
         if self.ai {
-            // only that there is one matters here; nobody asks it
-            c.ai.base_url = "http://127.0.0.1:9".into();
+            c.ai.base_url = self.ai_url.clone();
+            c.ai.model = "m".into();
         }
         c
     }

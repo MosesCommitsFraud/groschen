@@ -34,6 +34,8 @@ pub enum Place {
     Done,
     Trip(String),
     Person(String),
+    /// Chosen by another page, under this name.
+    These(&'static str, Vec<String>),
 }
 
 impl Place {
@@ -48,6 +50,7 @@ impl Place {
             Place::Done => "check-circle",
             Place::Trip(_) => "suitcase-rolling",
             Place::Person(_) => "user",
+            Place::These(..) => "receipt",
         }
     }
 }
@@ -70,6 +73,7 @@ fn belongs(r: &Receipt, place: &Place, me: &str) -> bool {
         Place::Done => r.status.is_closed() && !payout::is_due(r),
         Place::Trip(t) => r.fields.trip == *t,
         Place::Person(p) => r.person == *p,
+        Place::These(_, ids) => ids.contains(&r.id),
     }
 }
 
@@ -277,6 +281,7 @@ impl Desk {
             Place::Done => "Erledigt".into(),
             Place::Trip(t) => self.state.trip(t).map(|t| if t.title.is_empty() { "Reise".into() } else { t.title.clone() }).unwrap_or_default(),
             Place::Person(p) => self.state.person_name(p).into(),
+            Place::These(name, _) => (*name).into(),
         }
     }
 

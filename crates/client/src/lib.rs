@@ -9,11 +9,12 @@ mod disk;
 mod sync;
 
 use disk::Disk;
-use groschen_link::proto::{Account, Admin, AiState, Device, LogEntry, Me, NewDevice, PersonDevices, Stored, files_of};
+use groschen_link::proto::{Account, Admin, AiState, Device, LogEntry, Me, NewDevice, PersonDevices, Stored, Told, Turn, files_of};
 use groschen_link::{Address, Link, LinkError, Ticket, net};
 use groschen_model::payout;
 use groschen_model::rules::{self, Refusal};
 use groschen_model::{Access, Action, Actor, Change, FileRef, Item, Lists, NewReceipt, Op, Page, Person, Rate, Receipt, Trip, file_id, new_id};
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;
 use std::path::{Path, PathBuf};
@@ -162,6 +163,29 @@ pub struct NewFile {
     pub codes: Vec<String>,
 }
 
+/// Questions to the AI that belong together.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Chat {
+    pub id: String,
+    /// When something was asked last.
+    pub at: i64,
+    /// About the receipts of everybody: only to be shown while those are.
+    pub all: bool,
+    pub turns: Vec<Said>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Said {
+    pub question: String,
+    /// None: it is still on its way, or it never came.
+    pub told: Option<Told>,
+    pub problem: String,
+}
+
+const MAX_CHATS: usize = 50;
+
 pub struct Config {
     /// A folder of its own.
     pub dir: PathBuf,
@@ -197,6 +221,7 @@ struct Inner {
     synced: Option<i64>,
     /// Categories made here that the server does not have yet.
     own_categories: Vec<Item>,
+    chats: Vec<Chat>,
 }
 
 pub struct Client {
@@ -517,6 +542,39 @@ impl Client {
         self.ask(|l| async move { l.transcribe(wav, Some("de")).await }).await
     }
 
+    /// Asks the AI something about the receipts. `all`: about those of everybody.
+    pub async fn ask_ai(self: &Arc<Self>, question: String, before: Vec<Turn>, all: bool) -> Result<Told, ClientError> {
+        if self.demo {
+            return Ok(demo::told(&self.state(), all));
+        }
+        self.ask(move |l| async move { l.ask(question, before, all).await }).await
+    }
+
+    /// What was asked on this device, the latest first. It is kept nowhere else.
+    pub fn chats(&self) -> Vec<Chat> {
+        lock(&self.inner).chats.clone()
+    }
+
+    /// Keeps a chat as it is now. The oldest make room.
+    pub fn keep_chat(&self, chat: Chat) {
+        self.change_chats(|l| {
+            l.retain(|c| c.id != chat.id);
+            l.insert(0, chat);
+            l.truncate(MAX_CHATS);
+        });
+    }
+
+    pub fn forget_chat(&self, id: &str) {
+        self.change_chats(|l| l.retain(|c| c.id != id));
+    }
+
+    fn change_chats(&self, f: impl FnOnce(&mut Vec<Chat>)) {
+        let mut i = lock(&self.inner);
+        f(&mut i.chats);
+        // losing one is no harm
+        lock(&self.disk).set_json("chats", &i.chats).ok();
+    }
+
     /// The history of a receipt or trip, newest last.
     pub async fn log(self: &Arc<Self>, id: &str) -> Result<Vec<LogEntry>, ClientError> {
         if self.demo {
@@ -746,7 +804,8 @@ fn apply(i: &Inner, s: &mut Shown, op: &Op) -> Result<Vec<String>, Refusal> {
         let (t, _) = rules::apply_trip(&op.action, s.trips.get(id), actor, op.at, &me.cost_center)?;
         s.trips.insert(t.id.clone(), t);
     } else {
-        let (r, _) = rules::apply(&op.action, s.receipts.get(id), actor, op.at, &i.lists, &me.cost_center)?;
+        let theirs = rules::entered_for(&op.action).and_then(|p| i.people.get(p)).map_or(&me.cost_center, |p| &p.cost_center);
+        let (r, _) = rules::apply(&op.action, s.receipts.get(id), actor, op.at, &i.lists, theirs)?;
         s.receipts.insert(r.id.clone(), r);
     }
     Ok(vec![id.into()])

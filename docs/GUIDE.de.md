@@ -119,6 +119,16 @@ Groschen bewegt kein Geld. Sobald „Alle“ eingeschaltet ist, zeigt die Deskto
 
 Was nicht erstattet wird, bekommt „Ablehnen“ und einen Grund, den die Person sieht.
 
+Wer seine Belege nicht selbst einträgt: Unter „Neuer Beleg“ wählt ein Admin, wessen Beleg es ist.
+
+## Monat abschließen
+
+„Monatsabschluss“ in der Desktop-App zeigt einem Admin, was in einem Monat noch fehlt. Ein Klick führt dorthin. „PDF und Excel speichern“ schreibt danach beide Dateien in einen Ordner.
+
+## Die KI fragen
+
+Hat der Server eine KI, beantwortet „Fragen“ in der Desktop-App Fragen zu den Belegen, etwa wer noch auf Geld wartet. Sie liest nur. Beträge können falsch sein: Was in keinem Beleg steht, wird gemeldet, und genannte Belege öffnen sich mit einem Klick.
+
 ## Gerät verloren
 
 Ein Admin entfernt es unter „Personen“, oder man selbst in den Einstellungen eines anderen eigenen Geräts. Für das neue Gerät öffnet der Admin die Person und wählt „Neuer Code“: Damit gehört es sofort derselben Person. Meldet sie sich stattdessen über den Firmencode an, ordnet der Admin es der vorhandenen Person zu („Ist schon dabei“). Wer einen Wiederherstellungsschlüssel erstellt hat (Einstellungen, auf dem iPhone „Geräte“, auf dem Computer „Zugang“), fügt ihn statt eines Codes ein und braucht keinen Admin.

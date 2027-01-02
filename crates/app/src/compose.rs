@@ -79,6 +79,7 @@ impl Desk {
 
     pub fn leave_compose(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(c) = self.compose.take() {
+            self.adding_for = None;
             match c.back {
                 Some(b) => window.focus(&b, cx),
                 None => window.focus(&self.list_focus, cx),
@@ -228,7 +229,7 @@ impl Desk {
             return;
         }
         match c.purpose.clone() {
-            Purpose::New => match self.client.add(vec![], &text, vec![]) {
+            Purpose::New => match self.client.add(vec![], &text, self.adding_for.clone().filter(|p| *p != self.state.me.id).map(groschen_model::Change::Person).into_iter().collect()) {
                 Ok(id) => {
                     self.leave_compose(window, cx);
                     self.show_new(id, window, cx);

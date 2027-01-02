@@ -16,8 +16,15 @@ pub struct Hover {
 }
 
 impl Desk {
+    /// What makes the receipt that is being added somebody else's. Holds for this one only.
+    pub fn for_whom(&mut self) -> Vec<Change> {
+        self.adding_for.take().filter(|p| *p != self.state.me.id && self.state.me.admin).map(Change::Person).into_iter().collect()
+    }
+
     pub fn add_by_hand(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        match self.client.add(vec![], "", vec![Change::Date(Some(self.today()))]) {
+        let mut changes = self.for_whom();
+        changes.push(Change::Date(Some(self.today())));
+        match self.client.add(vec![], "", changes) {
             Ok(id) => {
                 self.show_new(id, window, cx);
                 let i = self.form.inputs[&groschen_model::Field::Gross].clone();
@@ -35,9 +42,12 @@ impl Desk {
     pub fn choose_files_for(&mut self, receipt: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
         let asked = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: true, prompt: Some("Hinzufügen".into()) });
         cx.spawn_in(window, async move |this, cx| {
-            if let Ok(Ok(Some(paths))) = asked.await {
-                this.update_in(cx, |this, w, cx| this.take_in(paths.into_iter().map(Incoming::Path).collect(), receipt, w, cx)).ok();
-            }
+            let paths = asked.await;
+            this.update_in(cx, |this, w, cx| match paths {
+                Ok(Ok(Some(paths))) => this.take_in(paths.into_iter().map(Incoming::Path).collect(), receipt, w, cx),
+                _ => this.adding_for = None,
+            })
+            .ok();
         })
         .detach();
     }
@@ -47,6 +57,7 @@ impl Desk {
         if files.is_empty() {
             return;
         }
+        let whose = if receipt.is_none() { self.for_whom() } else { vec![] };
         self.close_add(window, cx);
         self.preparing += files.len();
         cx.notify();
@@ -59,7 +70,7 @@ impl Desk {
                     this.preparing -= 1;
                     match ready {
                         Ok(f) if receipt.is_some() => more.push(f),
-                        Ok(f) => match this.client.add(vec![f], "", vec![]) {
+                        Ok(f) => match this.client.add(vec![f], "", whose.clone()) {
                             Ok(id) => new.push(id),
                             Err(e) => wrong.push(e.to_string()),
                         },

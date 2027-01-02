@@ -7,7 +7,7 @@ use crate::list::{Period, Place};
 use crate::theme::{EDGE, Look as _, Type as _};
 use crate::trips::labelled;
 use crate::ui::*;
-use chrono::NaiveDate;
+use chrono::{Months, NaiveDate};
 use futures::StreamExt as _;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -37,7 +37,15 @@ pub struct Export {
 enum Stage {
     Asking,
     Writing(Progress),
-    Done(PathBuf, Report),
+    /// What is to be opened then, what it says, and how it went.
+    Done(PathBuf, String, Report),
+}
+
+/// A name nothing has yet in this folder: nobody was asked whether something may be replaced.
+fn free(dir: &std::path::Path, name: &str) -> PathBuf {
+    let (stem, end) = name.rsplit_once('.').unwrap_or((name, ""));
+    let names = std::iter::once(name.to_string()).chain((2..).map(|n| format!("{stem} ({n}).{end}")));
+    names.map(|n| dir.join(n)).find(|p| !p.exists()).unwrap_or_else(|| dir.join(name))
 }
 
 /// "Januar 2027", or the first and the last day.
@@ -89,6 +97,56 @@ impl Desk {
         self.ask_export(ids, vec![t.id.clone()], t.title.clone(), period, window, cx);
     }
 
+    /// Everything of a month, as it goes to the books.
+    pub fn month_selection(&self, month: NaiveDate) -> Selection {
+        let (ids, trips) = self.of_month(month);
+        let s = &self.state;
+        Selection {
+            receipts: ids.iter().filter_map(|i| s.receipt(i)).cloned().collect(),
+            trips: trips.iter().filter_map(|i| s.trip(i)).cloned().collect(),
+            lists: s.lists.clone(),
+            people: s.people.clone(),
+            rates: s.rates.clone(),
+            title: String::new(),
+            period: format::month(month),
+            company: s.company.clone(),
+        }
+    }
+
+    fn of_month(&self, month: NaiveDate) -> (Vec<String>, Vec<String>) {
+        let filter = Filter { from: Some(month), until: (month + Months::new(1)).pred_opt(), ..Default::default() };
+        let receipts: Vec<&Receipt> = self.state.receipts.iter().filter(|r| filter.fits(r, &self.state.lists, "")).collect();
+        (receipts.iter().map(|r| r.id.clone()).collect(), trips_for(&self.state.trips, &receipts, Some(&filter)))
+    }
+
+    /// PDF and Excel of a month, into a folder that is asked for.
+    pub fn export_month(&mut self, month: NaiveDate, window: &mut Window, cx: &mut Context<Self>) {
+        let asked = cx.prompt_for_paths(PathPromptOptions { files: false, directories: true, multiple: false, prompt: Some("Hier speichern".into()) });
+        cx.spawn_in(window, async move |this, cx| {
+            let Ok(Ok(Some(dirs))) = asked.await else { return };
+            let Some(dir) = dirs.into_iter().next() else { return };
+            this.update_in(cx, |this, w, cx| this.write_month(month, dir, w, cx)).ok();
+        })
+        .detach();
+    }
+
+    pub fn write_month(&mut self, month: NaiveDate, dir: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        let selection = self.month_selection(month);
+        let files = [Form::Pdf, Form::Excel].map(|f| (f, free(&dir, &groschen_export::file_name(f, &selection)))).to_vec();
+        let (ids, trips) = self.of_month(month);
+        self.ask_export(ids, trips, String::new(), format::month(month), window, cx);
+        if let Some(e) = self.export.as_mut() {
+            e.stage = Stage::Writing(Progress { done: 0, total: selection.receipts.len() });
+            window.focus(&e.focus, cx);
+        }
+        self.write_files(files, dir, "PDF und Excel sind gespeichert.".into(), selection, window, cx);
+    }
+
+    #[cfg(test)]
+    pub fn is_written(&self) -> bool {
+        matches!(self.export.as_ref().map(|e| &e.stage), Some(Stage::Done(..)))
+    }
+
     fn ask_export(&mut self, receipts: Vec<String>, trips: Vec<String>, title: String, period: String, window: &mut Window, cx: &mut Context<Self>) {
         let back = window.focused(cx);
         let title = cx.new(|cx| InputState::new(window, cx).placeholder("Spesenabrechnung").default_value(title));
@@ -131,7 +189,6 @@ impl Desk {
         let Some(e) = self.export.as_ref().filter(|e| matches!(e.stage, Stage::Asking)) else { return };
         let form = Form::ALL[e.form];
         let selection = self.selection(e, cx);
-        let (client, stop) = (self.client.clone(), e.stop.clone());
         let dir = self.prefs.export_dir.clone().filter(|d| d.is_dir()).or_else(dirs::document_dir).or_else(dirs::home_dir).unwrap_or_default();
         let asked = cx.prompt_for_new_path(&dir, Some(&groschen_export::file_name(form, &selection)));
         cx.spawn_in(window, async move |this, cx| {
@@ -141,17 +198,35 @@ impl Desk {
                 name.push(format!(".{}", form.extension()));
                 path.set_file_name(name);
             }
+            let text = format!("„{}“ ist gespeichert.", path.file_name().unwrap_or_default().to_string_lossy());
+            this.update_in(cx, |this, w, cx| this.write_files(vec![(form, path.clone())], path, text, selection, w, cx)).ok();
+        })
+        .detach();
+    }
+
+    /// Writes one file after the other. The dialog shows how far it is.
+    fn write_files(&mut self, files: Vec<(Form, PathBuf)>, open: PathBuf, text: String, selection: Selection, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(stop) = self.export.as_ref().map(|e| e.stop.clone()) else { return };
+        let client = self.client.clone();
+        let dir = files.first().and_then(|(_, p)| p.parent()).map(PathBuf::from);
+        cx.spawn_in(window, async move |this, cx| {
             let (tx, mut steps) = futures::channel::mpsc::unbounded();
-            let (to, mine) = (path.clone(), stop.clone());
+            let mine = stop.clone();
             let work = cx.background_spawn(async move {
                 let load = |id: &str| {
                     let file = futures::executor::block_on(client.file(id)).map_err(|e| e.to_string())?;
                     std::fs::read(file).map_err(|e| e.to_string())
                 };
-                groschen_export::export_to(form, &selection, &load, &to, &mut |p| {
-                    tx.unbounded_send(p).ok();
-                    !mine.load(Ordering::Relaxed)
-                })
+                let mut all = Report::default();
+                for (form, to) in files {
+                    let r = groschen_export::export_to(form, &selection, &load, &to, &mut |p| {
+                        tx.unbounded_send(p).ok();
+                        !mine.load(Ordering::Relaxed)
+                    })?;
+                    all.receipts = r.receipts;
+                    all.missing.extend(r.missing.into_iter().filter(|m| !all.missing.contains(m)).collect::<Vec<_>>());
+                }
+                Ok::<_, groschen_export::ExportError>(all)
             });
             this.update_in(cx, |this, w, cx| {
                 if let Some(e) = this.export.as_ref() {
@@ -173,9 +248,9 @@ impl Desk {
                 let Some(e) = this.export.as_mut().filter(|e| Arc::ptr_eq(&e.stop, &stop)) else { return };
                 match done {
                     Ok(report) => {
-                        this.prefs.export_dir = path.parent().map(Into::into);
+                        this.prefs.export_dir = dir;
                         this.prefs.save();
-                        e.stage = Stage::Done(path, report);
+                        e.stage = Stage::Done(open, text, report);
                     }
                     Err(why) => {
                         e.stage = Stage::Asking;
@@ -244,14 +319,14 @@ impl Desk {
                 .child(div().text_color(t.muted).digits().child(format!("{} von {}", p.done, p.total)))
                 .child(div().h(px(3.)).w_full().rounded(px(2.)).bg(t.line_strong).child(div().h_full().rounded(px(2.)).bg(t.accent).w(relative(p.done as f32 / p.total.max(1) as f32))))
                 .child(foot().child(quit("Abbrechen", cx))),
-            Stage::Done(path, report) => {
+            Stage::Done(path, text, report) => {
                 let to = path.clone();
                 let missing = report.missing.len();
                 div()
                     .flex()
                     .flex_col()
                     .gap(px(8.))
-                    .child(div().child(format!("„{}“ ist gespeichert.", path.file_name().unwrap_or_default().to_string_lossy())))
+                    .child(div().child(text.clone()))
                     .when(missing > 0, |d| {
                         d.child(div().flex().gap(px(7.)).items_center().text_color(t.warn).child(dot(t.warn)).child(if missing == 1 { "Eine Datei fehlt darin:".to_string() } else { format!("{missing} Dateien fehlen darin:") }))
                             .child(div().text_color(t.muted).children(report.missing.iter().take(6).cloned().map(|m| div().truncate().child(m))).when(missing > 6, |d| d.child(format!("und {} weitere", missing - 6))))

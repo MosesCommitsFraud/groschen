@@ -350,7 +350,7 @@ impl Desk {
         let this_year: i64 = paid.iter().filter(|p| day_of(p.at).year() == year).map(Payout::total).sum();
         let receipts = self.state.receipts.iter().filter(|r| r.deleted.is_none() && r.person == person).count();
         let figure = |label: String, value: String| div().flex().flex_col().flex_1().min_w(px(120.)).gap(px(2.)).child(div().small().text_color(t.muted).child(label)).child(div().title().digits().child(value));
-        let (see, pay) = (person.to_string(), person.to_string());
+        let (see, pay, add) = (person.to_string(), person.to_string(), person.to_string());
         let rows: Vec<_> = paid.iter().take(6).enumerate().map(|(i, p)| {
             let id = p.id.clone();
             div().id(("person-paid", i)).flex().items_center().gap(px(12.)).h(px(34.)).mx(px(-8.)).px(px(8.)).rounded(px(6.)).cursor_pointer().hover(|s| s.bg(t.hover)).child(div().digits().w(px(84.)).flex_shrink_0().text_color(t.muted).child(format::date(day_of(p.at)))).child(div().flex_1().min_w_0().truncate().child(count(p))).child(div().digits().child(format::money(p.total(), "EUR"))).on_click(cx.listener(move |this, _, w, cx| this.go_to_payout(Chosen::Paid(id.clone()), w, cx)))
@@ -377,7 +377,8 @@ impl Desk {
                         .flex()
                         .gap(px(8.))
                         .when(d.payout.count() > 0, |x| x.child(button("person-pay", Kind::Primary, cx).child("Auszahlen").on_click(cx.listener(move |this, _, w, cx| this.go_to_payout(Chosen::Due(pay.clone()), w, cx)))))
-                        .when(receipts > 0, |x| x.child(button("person-receipts", Kind::Plain, cx).child(if receipts == 1 { "1 Beleg".to_string() } else { format!("{receipts} Belege") }).on_click(cx.listener(move |this, _, w, cx| this.go_place(Place::Person(see.clone()), w, cx))))),
+                        .when(receipts > 0, |x| x.child(button("person-receipts", Kind::Plain, cx).child(if receipts == 1 { "1 Beleg".to_string() } else { format!("{receipts} Belege") }).on_click(cx.listener(move |this, _, w, cx| this.go_place(Place::Person(see.clone()), w, cx)))))
+                        .child(button("person-add", Kind::Plain, cx).child(icon("plus").size(px(14.))).child("Beleg eintragen").on_click(cx.listener(move |this, _, w, cx| this.open_add_for(Some(add.clone()), w, cx)))),
                 )
                 .when(!rows.is_empty(), |x| x.child(div().child(div().strong().pb(px(4.)).child("Auszahlungen")).children(rows))),
         )

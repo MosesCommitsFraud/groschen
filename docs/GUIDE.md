@@ -121,6 +121,16 @@ Groschen moves no money. As soon as “Alle” is on, “Auszahlen” in the des
 
 What is not reimbursed gets “Ablehnen” and a reason, which the person sees.
 
+Whoever does not enter their receipts themselves: in “Neuer Beleg” an admin chooses whose it is.
+
+## Closing a month
+
+“Monatsabschluss” in the desktop app shows an admin what is still missing in a month. A click leads there. “PDF und Excel speichern” then writes both files into a folder.
+
+## Asking the AI
+
+If the server has an AI, “Fragen” in the desktop app answers questions about the receipts, such as who is still waiting for money. It only reads. Amounts can be wrong: what is in no receipt is pointed out, and the receipts it names open with a click.
+
 ## Lost device
 
 An admin removes it under “Personen”, or you do it yourself in the settings of another device of yours. For the new device the admin opens the person and picks “Neuer Code”: with it, it belongs to the same person at once. If they sign in with the company code instead, the admin assigns it to the existing person (“Ist schon dabei”). Whoever has made a recovery key (settings, on the iPhone “Geräte”, on the computer “Zugang”) pastes it instead of a code and needs no admin.

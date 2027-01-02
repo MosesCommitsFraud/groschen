@@ -2,6 +2,7 @@
 //! Groschen for Windows and macOS.
 
 mod add;
+mod ask;
 mod assets;
 mod coin;
 mod compose;
@@ -12,6 +13,8 @@ mod export;
 mod fields;
 mod home;
 mod list;
+mod markdown;
+mod month_end;
 mod lists;
 mod original;
 mod palette;
