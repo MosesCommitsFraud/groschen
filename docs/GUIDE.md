@@ -127,6 +127,10 @@ Whoever does not enter their receipts themselves: in “Neuer Beleg” an admin 
 
 “Monatsabschluss” in the desktop app shows an admin what is still missing in a month. A click leads there. “PDF und Excel speichern” then writes both files into a folder.
 
+## What others may delete
+
+In the desktop app, in the settings under “Verwaltung”, admins set under “Löschen und Speicher” which of their own receipts people may delete, whether they may clear everything of theirs at once, and after how long devices let go of pictures that are on the server. At first people may delete what is open, and devices let go of nothing. Changes reach all devices by themselves.
+
 ## Asking the AI
 
 If the server has an AI, “Fragen” in the desktop app answers questions about the receipts, such as who is still waiting for money. It only reads. Amounts can be wrong: what is in no receipt is pointed out, and the receipts it names open with a click.

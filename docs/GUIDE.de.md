@@ -125,6 +125,10 @@ Wer seine Belege nicht selbst einträgt: Unter „Neuer Beleg“ wählt ein Admi
 
 „Monatsabschluss“ in der Desktop-App zeigt einem Admin, was in einem Monat noch fehlt. Ein Klick führt dorthin. „PDF und Excel speichern“ schreibt danach beide Dateien in einen Ordner.
 
+## Was andere löschen dürfen
+
+In der Desktop-App legen Admins in den Einstellungen unter „Verwaltung“ bei „Löschen und Speicher“ fest, welche eigenen Belege jemand löschen darf, ob alles Eigene auf einmal gelöscht werden darf und nach welcher Zeit Geräte Bilder freigeben, die auf dem Server liegen. Anfangs darf gelöscht werden, was offen ist, und die Geräte geben nichts frei. Änderungen kommen von selbst auf alle Geräte.
+
 ## Die KI fragen
 
 Hat der Server eine KI, beantwortet „Fragen“ in der Desktop-App Fragen zu den Belegen, etwa wer noch auf Geld wartet. Sie liest nur. Beträge können falsch sein: Was in keinem Beleg steht, wird gemeldet, und genannte Belege öffnen sich mit einem Klick.

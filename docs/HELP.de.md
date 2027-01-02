@@ -21,6 +21,10 @@ In den Einstellungen unter „Geräte“ erstellst du einen Wiederherstellungssc
 
 Welche es gibt, steht in den Einstellungen unter „Kategorien“. Fehlt eine, frag deinen Admin: Er pflegt die Liste für die ganze Firma.
 
+## Löschen
+
+„Löschen“ steht in einem Beleg oder einer Reise unter „Mehr“ oder erscheint, wenn du die Zeile nach links wischst. Fehlt es, darfst du diesen nicht löschen: Das legt deine Firma fest, und Geprüftes bleibt immer. Frag deinen Admin.
+
 ## Aus anderen Apps teilen
 
 In Mail, Dateien, Fotos oder einer anderen App das Bild oder PDF auswählen, „Teilen“ antippen und Groschen wählen. Auf Wunsch eine Notiz dazuschreiben, dann „Hinzufügen“. Das geht auch ohne Netz und während Groschen geschlossen ist. Fehlt Groschen in der Liste, steht es unter „Mehr“ am Ende der Reihe mit den Apps.

@@ -13,7 +13,7 @@ use groschen_link::proto::{Account, Admin, AiState, Device, LogEntry, Me, NewDev
 use groschen_link::{Address, Link, LinkError, Ticket, net};
 use groschen_model::payout;
 use groschen_model::rules::{self, Refusal};
-use groschen_model::{Access, Action, Actor, Change, FileRef, Item, Lists, NewReceipt, Op, Page, Person, Rate, Receipt, Trip, file_id, new_id};
+use groschen_model::{Access, Action, Actor, Change, FileRef, Item, Lists, NewReceipt, Op, Page, Person, Policy, Rate, Receipt, Trip, file_id, new_id};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;
@@ -99,6 +99,8 @@ pub struct State {
     /// Whether the server has an AI and a speech model.
     pub ai: bool,
     pub dictation: bool,
+    /// What the admins allow everybody else.
+    pub policy: Policy,
     /// With everything this device has changed and not sent yet, without deleted ones. In no particular order.
     pub receipts: Vec<Receipt>,
     pub trips: Vec<Trip>,
@@ -106,8 +108,6 @@ pub struct State {
     pub people: Vec<Person>,
     pub lists: Lists,
     pub rates: Vec<Rate>,
-    /// Ids of the categories made here that the server does not have yet.
-    pub own_categories: BTreeSet<String>,
     /// Receipts and trips with changes the server does not have yet.
     pub unsent: BTreeSet<String>,
     /// What the server did not accept. The change is gone; the person should know.
@@ -123,6 +123,20 @@ impl State {
 
     pub fn trip(&self, id: &str) -> Option<&Trip> {
         self.trips.iter().find(|t| t.id == id)
+    }
+
+    /// Whether this person may delete a receipt as it is now.
+    pub fn may_delete(&self, r: &Receipt) -> bool {
+        self.policy.may_delete(self.me.admin, r)
+    }
+
+    pub fn may_delete_trip(&self, t: &Trip) -> bool {
+        self.policy.may_delete_trip(self.me.admin, t)
+    }
+
+    /// Whether this person may clear everything of theirs on the server.
+    pub fn may_delete_all(&self) -> bool {
+        self.me.admin || self.policy.delete_all
     }
 
     /// The name of a person; empty when it is not known.
@@ -219,7 +233,7 @@ struct Inner {
     online: bool,
     syncing: bool,
     synced: Option<i64>,
-    /// Categories made here that the server does not have yet.
+    /// Categories an older version of the app made here and the server has not seen yet.
     own_categories: Vec<Item>,
     chats: Vec<Chat>,
 }
@@ -615,6 +629,11 @@ impl Client {
 
     /// Everything else only admins may do.
     pub async fn admin(self: &Arc<Self>, a: Admin) -> Result<(), ClientError> {
+        if let (true, Admin::SetPolicy { policy }) = (self.demo, &a) {
+            lock(&self.inner).me.policy = *policy;
+            self.redraw();
+            return Ok(());
+        }
         self.ask(|l| async move { l.admin(a).await }).await?;
         self.wake.notify_one();
         Ok(())
@@ -641,7 +660,8 @@ impl Client {
         Ok(key)
     }
 
-    /// Deletes what the server may delete of this person, and everything here. All devices are removed.
+    /// Deletes what the server may delete of this person, and everything here. All devices are removed. The server
+    /// refuses unless [`State::may_delete_all`].
     pub async fn delete_all(self: &Arc<Self>) -> Result<(), ClientError> {
         if !self.demo {
             self.ask(|l| async move { l.delete_all().await }).await?;
@@ -674,49 +694,6 @@ impl Client {
         l.is_direct().await
     }
 
-    /// A new category. Offered at once, and for everybody as soon as the server has it.
-    pub fn add_category(&self, name: &str, icon: &str) -> Result<String, ClientError> {
-        let name = name.trim();
-        if name.is_empty() {
-            return Err(ClientError::Message("Die Kategorie braucht einen Namen.".into()));
-        }
-        let item = Item { id: new_id(), name: name.into(), icon: icon.into(), retired: false };
-        let id = item.id.clone();
-        self.change_own(|own| own.push(item))?;
-        self.wake.notify_one();
-        Ok(id)
-    }
-
-    /// Changes one that is there. Those the server has are changed for everybody, which only an admin may do.
-    pub async fn change_category(self: &Arc<Self>, new: Item) -> Result<(), ClientError> {
-        if new.name.trim().is_empty() {
-            return Err(ClientError::Message("Die Kategorie braucht einen Namen.".into()));
-        }
-        if lock(&self.inner).own_categories.iter().any(|c| c.id == new.id) {
-            return self.change_own(|own| own.iter_mut().filter(|c| c.id == new.id).for_each(|c| *c = new.clone()));
-        }
-        let mut lists = self.state().lists.clone();
-        lists.categories.iter_mut().filter(|c| c.id == new.id).for_each(|c| *c = new.clone());
-        if self.demo {
-            lock(&self.inner).lists = lists;
-            self.redraw();
-            return Ok(());
-        }
-        self.admin(Admin::PutLists { lists }).await
-    }
-
-    fn change_own(&self, f: impl FnOnce(&mut Vec<Item>)) -> Result<(), ClientError> {
-        {
-            let mut i = lock(&self.inner);
-            let mut own = i.own_categories.clone();
-            f(&mut own);
-            lock(&self.disk).set_json("own_categories", &own).map_err(broken)?;
-            i.own_categories = own;
-        }
-        self.redraw();
-        Ok(())
-    }
-
     /// What the files here take, and how much of that can be fetched again.
     pub fn room(&self) -> (Stored, Stored) {
         let keep = self.only_here();
@@ -725,8 +702,12 @@ impl Client {
         (all, if self.demo { Stored::default() } else { free })
     }
 
-    /// Removes the files the server has as well. They are fetched again when they are opened.
+    /// Removes the files the server has as well. They are fetched again when they are opened. For admins: everybody
+    /// else's devices do it by themselves, if and when the admins want that.
     pub fn free_room(&self) -> Result<(), ClientError> {
+        if !self.state().me.admin {
+            return Err(ClientError::Message("Das legt dein Admin fest.".into()));
+        }
         if self.demo {
             return Ok(());
         }
@@ -789,10 +770,15 @@ fn lists(i: &Inner) -> Lists {
     l
 }
 
+/// Of the server; without one everything is one's own affair.
+fn policy(i: &Inner) -> Policy {
+    if i.server.is_none() { Policy::ALONE } else { i.me.policy }
+}
+
 /// Returns what has changed.
 fn apply(i: &Inner, s: &mut Shown, op: &Op) -> Result<Vec<String>, Refusal> {
     let me = i.me.person.clone().unwrap_or_default();
-    let (actor, id) = (Actor { person: &me.id, admin: me.admin }, op.action.target());
+    let (actor, id) = (Actor { person: &me.id, admin: me.admin, policy: policy(i) }, op.action.target());
     if op.action.is_payout() {
         let changed = payout::apply(&op.action, &s.receipts.values().collect::<Vec<_>>(), &s.trips.values().collect::<Vec<_>>(), &i.rates, actor, op.at)?;
         let ids = changed.receipts.iter().map(|(r, _)| r.id.clone()).chain(changed.trips.iter().map(|(t, _)| t.id.clone())).collect();
@@ -860,6 +846,7 @@ fn shown(i: &Inner) -> State {
         company: i.me.company.clone(),
         ai: i.me.ai,
         dictation: i.me.dictation,
+        policy: policy(i),
         receipts: s
             .receipts
             .into_values()
@@ -870,7 +857,6 @@ fn shown(i: &Inner) -> State {
         trips: s.trips.into_values().filter(|t| t.deleted.is_none()).collect(),
         people: i.people.values().cloned().collect(),
         lists: lists(i),
-        own_categories: i.own_categories.iter().map(|c| c.id.clone()).collect(),
         rates: if i.rates.is_empty() { groschen_model::rates::preset() } else { i.rates.clone() },
         unsent: s.unsent,
         failures: i.failures.clone(),

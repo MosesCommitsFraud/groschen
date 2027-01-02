@@ -14,7 +14,7 @@ struct TripsScreen: View {
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
                 .swipeActions(edge: .trailing) {
-                    if trip.status != .checked && trip.status != .refunded {
+                    if trip.deletable {
                         Button("Löschen", glyph: .trash, role: .destructive) { _ = store.delete(trip: trip.id) }
                     }
                 }

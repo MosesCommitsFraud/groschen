@@ -16,6 +16,8 @@ pub struct TripRow {
     /// What the person gets altogether.
     pub refund: String,
     pub status: Status,
+    /// Whether the person may delete it: the admins decide that.
+    pub deletable: bool,
     pub status_label: String,
     pub unsent: bool,
 }
@@ -78,6 +80,8 @@ pub struct TripInfo {
     /// Checked or refunded: the person can no longer change it.
     pub closed: bool,
     pub status: Status,
+    /// Whether the person may delete it: the admins decide that.
+    pub deletable: bool,
     pub status_label: String,
     pub unsent: bool,
     pub question: String,
@@ -196,6 +200,7 @@ pub fn rows(s: &State) -> Vec<TripRow> {
         .zip(all)
         .map(|(t, a)| TripRow {
             id: t.id.clone(),
+            deletable: s.may_delete_trip(t),
             title: title(t),
             period: period(t, today),
             place: t.place.clone(),
@@ -236,6 +241,7 @@ fn info(s: &State, trip: &Trip) -> TripInfo {
     let notes = a.allowance.notes.iter().cloned().chain(a.hints.iter().map(|h| h.text.clone()));
     TripInfo {
         draft: TripDraft::of(trip),
+        deletable: s.may_delete_trip(trip),
         closed: trip.status.is_closed(),
         status: trip.status,
         status_label: trip.status.label().into(),

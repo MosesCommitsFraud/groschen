@@ -4,6 +4,7 @@ use crate::action::{Action, NewReceipt};
 use crate::format;
 use crate::id::{is_file_id, is_id};
 use crate::people::Lists;
+use crate::policy::Policy;
 use crate::receipt::{Change, Field, FileRef, Hint, HintKind, Mark, Receipt, Source, Status, Tax};
 use crate::trip::Trip;
 use serde::{Deserialize, Serialize};
@@ -14,6 +15,8 @@ use std::collections::BTreeSet;
 pub struct Actor<'a> {
     pub person: &'a str,
     pub admin: bool,
+    /// What the admins allow everybody else.
+    pub policy: Policy,
 }
 
 /// Why something does not work, for the person who tried.
@@ -294,6 +297,9 @@ pub fn apply(action: &Action, old: Option<&Receipt>, actor: Actor, at: i64, list
                 return no("Geprüfte Belege müssen aufbewahrt werden.");
             }
             if r.deleted.is_none() {
+                if !actor.policy.may_delete(actor.admin, &r) {
+                    return no("Diesen Beleg darf nur ein Admin löschen.");
+                }
                 r.deleted = Some(at);
                 log.push(LogLine::new("Beleg", "", "gelöscht"));
             }
@@ -432,6 +438,9 @@ pub fn apply_trip(action: &Action, old: Option<&Trip>, actor: Actor, at: i64, pr
                 return no("Geprüfte Reisen müssen aufbewahrt werden.");
             }
             if t.deleted.is_none() {
+                if !actor.policy.may_delete_trip(actor.admin, &t) {
+                    return no("Diese Reise darf nur ein Admin löschen.");
+                }
                 t.deleted = Some(at);
                 log.push(LogLine::new("Reise", "", "gelöscht"));
             }
@@ -515,12 +524,12 @@ mod tests {
     fn fresh() -> (Receipt, String) {
         let p = new_id();
         let n = NewReceipt { id: new_id(), files: vec![file()], ..Default::default() };
-        let (r, _) = apply(&Action::Add(n), None, Actor { person: &p, admin: false }, 1, &Lists::preset(), "k1").unwrap();
+        let (r, _) = apply(&Action::Add(n), None, Actor { person: &p, admin: false, policy: Policy::ALONE }, 1, &Lists::preset(), "k1").unwrap();
         (r, p)
     }
 
     fn act(a: Action, r: &Receipt, person: &str, admin: bool) -> Result<(Receipt, Vec<LogLine>), Refusal> {
-        apply(&a, Some(r), Actor { person, admin }, 2, &Lists::preset(), "")
+        apply(&a, Some(r), Actor { person, admin, policy: Policy::ALONE }, 2, &Lists::preset(), "")
     }
 
     #[test]
@@ -613,7 +622,7 @@ mod tests {
 
     #[test]
     fn nonsense_is_refused() {
-        let a = Actor { person: "p", admin: true };
+        let a = Actor { person: "p", admin: true, policy: Policy::ALONE };
         let add = |n| apply(&Action::Add(n), None, a, 1, &Lists::default(), "");
         assert!(add(NewReceipt { id: new_id(), ..Default::default() }).is_err());
         assert!(add(NewReceipt { id: "../x".into(), files: vec![file()], ..Default::default() }).is_err());
@@ -625,12 +634,12 @@ mod tests {
     #[test]
     fn trips_keep_their_owner_and_status() {
         let (p, q) = (new_id(), new_id());
-        let (me, other) = (Actor { person: &p, admin: false }, Actor { person: &q, admin: false });
+        let (me, other) = (Actor { person: &p, admin: false, policy: Policy::ALONE }, Actor { person: &q, admin: false, policy: Policy::ALONE });
         let t = Trip { id: new_id(), title: "Messe".into(), person: q.clone(), status: Status::Refunded, ..Default::default() };
         let (t, _) = apply_trip(&Action::PutTrip(t), None, me, 1, "k").unwrap();
         assert_eq!((&t.person, t.status, t.cost_center.as_str()), (&p, Status::Open, "k"));
         assert!(apply_trip(&Action::PutTrip(t.clone()), Some(&t), other, 1, "").is_err() && apply_trip(&Action::DeleteTrip { trip: t.id.clone() }, Some(&t), other, 1, "").is_err());
-        let checked = apply_trip(&Action::SetTripStatus { trip: t.id.clone(), status: Status::Checked, text: String::new() }, Some(&t), Actor { person: &q, admin: true }, 1, "").unwrap().0;
+        let checked = apply_trip(&Action::SetTripStatus { trip: t.id.clone(), status: Status::Checked, text: String::new() }, Some(&t), Actor { person: &q, admin: true, policy: Policy::ALONE }, 1, "").unwrap().0;
         assert!(apply_trip(&Action::PutTrip(t.clone()), Some(&checked), me, 1, "").is_err());
     }
 }

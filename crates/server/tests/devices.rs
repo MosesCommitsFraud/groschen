@@ -4,9 +4,9 @@ mod common;
 
 use common::*;
 use groschen_client::{NewFile, Standing};
-use groschen_link::proto::DeviceKind;
+use groschen_link::proto::{Admin, DeviceKind};
 use groschen_model::rules::Found;
-use groschen_model::{Access, Action, Change, FileRef, Mark, Receipt, Source, Status, file_id};
+use groschen_model::{Access, Action, Change, Deletable, FileRef, Mark, Policy, Receipt, Source, Status, file_id};
 use groschen_server::reading::{Answer, Context, Files, Problem, Reader};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -247,10 +247,12 @@ async fn a_waiting_device_shows_the_number_the_admin_sees() {
 async fn what_was_made_without_a_server_comes_along() {
     let s = TestServer::new().await;
     let mut a = App::new(DeviceKind::Phone);
-    let flowers = a.client.add_category("Blumen", "flower").unwrap();
-    a.client.add(vec![picture(3, 2_000)], "", [amount(1900), vec![Change::Category(flowers.clone())]].concat()).unwrap();
+    a.client.add(vec![picture(3, 2_000)], "", amount(1900)).unwrap();
+    // alone everything may be deleted, and nobody hears of it later
+    let mistake = a.client.add(vec![picture(4, 2_000)], "", amount(100)).unwrap();
+    a.client.act(Action::Delete { receipt: mistake.clone() }).unwrap();
     let st = a.client.state();
-    assert!(st.alone && st.receipts.len() == 1 && st.lists.category(&flowers) == Some("Blumen") && st.lists.categories.len() > 15);
+    assert!(st.alone && st.receipts.len() == 1 && st.may_delete_all() && st.lists.categories.len() > 15);
     a.restart().await;
     assert_eq!(a.client.state().receipts.len(), 1);
     assert!(!a.client.is_other_server(&s.ticket().to_text()));
@@ -258,21 +260,98 @@ async fn what_was_made_without_a_server_comes_along() {
     // still there while nobody has let her in, and nothing is sent
     let st = a.until(|s| s.standing == Standing::Waiting).await;
     assert!(!st.alone && st.receipts.len() == 1 && st.unsent.len() == 1);
-    assert_eq!(s.store.lists().unwrap().category(&flowers), None);
     s.let_in(&st.me.id, false);
     let st = a.until(|s| s.standing == Standing::Ready && s.unsent.is_empty()).await;
     assert!(st.failures.is_empty() && st.receipts[0].person == st.me.id, "{:?}", st.failures);
-    let b = s.app("Ben", false).await;
-    let l = b.until(|s| s.lists.category(&flowers).is_some()).await;
-    assert_eq!(l.lists.icon(&flowers), "flower");
-    // only admins change what everybody uses
-    let new = groschen_model::Item { id: flowers.clone(), name: "Pflanzen".into(), icon: "leaf".into(), retired: false };
-    a.until(|s| s.lists.categories.iter().any(|c| c.id == flowers)).await;
-    assert!(b.client.change_category(new.clone()).await.is_err());
-    let c = s.app("Cem", true).await;
-    c.until(|s| s.lists.category(&flowers).is_some()).await;
-    c.client.change_category(new).await.unwrap();
-    b.until(|s| s.lists.category(&flowers) == Some("Pflanzen")).await;
+    assert_eq!(s.store.receipt(&mistake).unwrap(), None);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn categories_of_an_older_app_hold_nothing_up() {
+    let s = TestServer::new().await;
+    let mut a = App::new(DeviceKind::Phone);
+    a.client.close().await;
+    // as the version before has left it: a category of one's own, and a receipt that uses it
+    let flowers = groschen_model::Item { id: groschen_model::new_id(), name: "Blumen".into(), icon: "flower".into(), retired: false };
+    let db = rusqlite::Connection::open(a.dir.0.join("groschen.db")).unwrap();
+    db.execute("INSERT INTO meta VALUES('own_categories', ?1)", [serde_json::to_string(&[&flowers]).unwrap()]).unwrap();
+    drop(db);
+    a.restart().await;
+    assert_eq!(a.client.state().lists.category(&flowers.id), Some("Blumen"));
+    a.client.add(vec![picture(7, 2_000)], "", [amount(1900), vec![Change::Category(flowers.id.clone())]].concat()).unwrap();
+    a.client.join(&s.ticket().to_text(), "Anna").await.unwrap();
+    s.let_in(&a.client.state().me.id, false);
+    let st = a.until(|s| s.standing == Standing::Ready && s.unsent.is_empty() && !s.receipts.is_empty()).await;
+    // the person is told once, and the receipt is there without it
+    assert!(st.failures.len() == 1 && st.failures[0].text.contains("„Blumen“"), "{:?}", st.failures);
+    let f = &a.until(|s| s.lists.category(&flowers.id).is_none() && s.receipts[0].fields.category.is_empty()).await.receipts[0].fields;
+    assert_eq!((f.gross, f.category.as_str()), (Some(1900), ""));
+    assert_eq!(s.store.lists().unwrap().category(&flowers.id), None);
+    a.client.sync().await.unwrap();
+    assert_eq!(a.client.state().failures.len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn admins_say_what_may_be_deleted() {
+    let s = TestServer::new().await;
+    let (a, chef) = (s.app("Anna", false).await, s.app("Chef", true).await);
+    let set = async |policy: Policy| {
+        chef.client.admin(Admin::SetPolicy { policy }).await.unwrap();
+        a.until(|s| s.policy == policy).await;
+    };
+    let delete = |receipt: &str| a.client.act(Action::Delete { receipt: receipt.into() });
+    let ids: Vec<String> = (1..=4).map(|n| a.client.add(vec![], "", amount(n * 100)).unwrap()).collect();
+    a.until(|s| s.unsent.is_empty() && s.receipts.len() == 4).await;
+    chef.client.show_all(true);
+    chef.until(|s| s.receipts.len() == 4).await;
+    chef.client.act(Action::SetStatus { receipt: ids[0].clone(), status: Status::Question, text: "Wofür?".into() }).unwrap();
+    a.until(|s| s.receipt(&ids[0]).unwrap().status == Status::Question).await;
+    // what nobody has set yet: only what is open
+    assert_eq!(a.client.state().policy, Policy::default());
+    assert!(delete(&ids[0]).is_err());
+    a.client.act(Action::Answer { receipt: ids[0].clone(), text: "Kundentermin".into() }).unwrap();
+    assert!(a.client.state().receipt(&ids[0]).unwrap().status == Status::Open && delete(&ids[0]).is_err());
+    delete(&ids[1]).unwrap();
+    set(Policy { delete: Deletable::Nothing, ..Default::default() }).await;
+    assert!(delete(&ids[2]).is_err());
+    set(Policy { delete: Deletable::Unchecked, ..Default::default() }).await;
+    delete(&ids[0]).unwrap();
+    let st = a.until(|s| s.unsent.is_empty()).await;
+    assert!(st.receipts.len() == 2 && st.failures.is_empty(), "{:?}", st.failures);
+    // admins may, whatever they allow others
+    set(Policy { delete: Deletable::Nothing, ..Default::default() }).await;
+    chef.client.act(Action::Delete { receipt: ids[3].clone() }).unwrap();
+    a.until(|s| s.receipts.len() == 1).await;
+    assert!(a.client.admin(Admin::SetPolicy { policy: Policy::ALONE }).await.is_err() && a.client.free_room().is_err());
+    chef.client.free_room().unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn devices_let_go_of_what_nobody_opens() {
+    let s = TestServer::new().await;
+    let (a, chef) = (s.app("Anna", false).await, s.app("Chef", true).await);
+    for seed in 1..=2 {
+        a.client.add(vec![picture(seed, 2_000)], "", amount(100)).unwrap();
+    }
+    let st = a.until(|s| s.unsent.is_empty() && s.receipts.len() == 2).await;
+    let files: Vec<String> = st.receipts.iter().map(|r| r.files[0].id.clone()).collect();
+    let path = |f: &str| a.dir.0.join("files").join(f);
+    let age = |f: &str, days: u64| {
+        let then = std::time::SystemTime::now() - std::time::Duration::from_secs(days * 24 * 3600);
+        std::fs::File::options().write(true).open(path(f)).unwrap().set_times(std::fs::FileTimes::new().set_accessed(then).set_modified(then)).unwrap();
+    };
+    files.iter().for_each(|f| age(f, 40));
+    // never, unless an admin says so
+    a.client.sync().await.unwrap();
+    assert!(files.iter().all(|f| path(f).exists()));
+    // opening one counts as using it
+    assert!(a.client.file_here(&files[0]).is_some());
+    chef.client.admin(Admin::SetPolicy { policy: Policy { free_after: Some(30), ..Default::default() } }).await.unwrap();
+    a.until(|s| s.policy.free_after == Some(30)).await;
+    a.client.sync().await.unwrap();
+    assert!(path(&files[0]).exists() && !path(&files[1]).exists());
+    // and it comes back when it is opened
+    assert_eq!(std::fs::read(a.client.file(&files[1]).await.unwrap()).unwrap().len(), 2_000);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -315,6 +394,11 @@ async fn deleting_everything_leaves_what_has_to_be_kept() {
     admin.until(|s| s.receipts.len() == 2).await;
     admin.client.act(Action::SetStatus { receipt: checked.clone(), status: Status::Checked, text: String::new() }).unwrap();
     admin.until(|s| s.unsent.is_empty()).await;
+    // only once an admin allows it
+    assert!(a.client.delete_all().await.is_err());
+    assert!(!a.client.state().alone && !a.client.state().may_delete_all());
+    admin.client.admin(Admin::SetPolicy { policy: Policy { delete_all: true, ..Default::default() } }).await.unwrap();
+    a.until(|s| s.may_delete_all()).await;
     a.client.delete_all().await.unwrap();
     let st = a.client.state();
     assert!(st.alone && st.receipts.is_empty() && a.client.recovery_key().is_none());

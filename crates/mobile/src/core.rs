@@ -1,9 +1,9 @@
 //! The object behind the app.
 
 use crate::edit::{self, FieldText, TaxEntry};
-use crate::view::{self, CalendarMonth, Category, Choices, Field, Home, Overview, Query, ReceiptInfo};
+use crate::view::{self, CalendarMonth, Choices, Field, Home, Overview, Query, ReceiptInfo};
 use groschen_client::link::proto::{Admin, DeviceKind, NewDevice};
-use groschen_client::model::{Action, Item, NewReceipt, format, overview};
+use groschen_client::model::{Action, NewReceipt, format, overview};
 use groschen_client::{Client, ClientError, Config, Standing};
 use std::sync::Arc;
 
@@ -225,22 +225,6 @@ impl Core {
         Some(view::calendar(&self.client.state(), day.parse().ok()?))
     }
 
-    /// All of them, those no longer offered included.
-    pub fn categories(&self) -> Vec<Category> {
-        view::categories(&self.client.state())
-    }
-
-    /// Returns its id. `icon`: the name of a Phosphor icon.
-    pub fn add_category(&self, name: &str, icon: &str) -> Result<String, CoreError> {
-        Ok(self.client.add_category(name, icon)?)
-    }
-
-    /// For everybody; only an admin may do that, or whoever has just made it.
-    pub async fn change_category(&self, category: Category) -> Result<(), CoreError> {
-        let Category { id, name, icon, retired, .. } = category;
-        Ok(self.client.change_category(Item { id, name: name.trim().into(), icon, retired }).await?)
-    }
-
     // ---- changing things: visible at once, sent as soon as there is a way
 
     /// A new id for [`Core::add`].
@@ -395,11 +379,6 @@ impl Core {
         Ok(self.client.new_recovery_key().await?)
     }
 
-    /// Deletes everything that does not have to be kept, at the server and here, and removes all devices.
-    pub async fn delete_all(&self) -> Result<(), CoreError> {
-        Ok(self.client.delete_all().await?)
-    }
-
     pub async fn ai(&self) -> Result<AiInfo, CoreError> {
         let a = self.client.ai_state().await?;
         Ok(AiInfo { there: a.there, on: a.on, model: a.model, models: a.models, problem: a.problem })
@@ -417,10 +396,6 @@ impl Core {
     pub fn room(&self) -> Room {
         let (all, free) = self.client.room();
         Room { all: all.into(), free: free.into() }
-    }
-
-    pub fn free_room(&self) -> Result<(), CoreError> {
-        Ok(self.client.free_room()?)
     }
 
     /// Whether data goes directly to the server or over a relay; None without a connection.

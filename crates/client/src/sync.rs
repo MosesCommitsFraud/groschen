@@ -1,7 +1,7 @@
 //! The exchange with the server: first everything this device has done, then everything that is new there.
 
 use crate::disk::{put_json, settle};
-use crate::{Client, ClientError, DEVICE_KEY, Failure, RECOVERY_KEY, Inner, broken, lock, now, runtime};
+use crate::{Client, ClientError, DEVICE_KEY, Failure, RECOVERY_KEY, Inner, broken, lock, now, runtime, shown_all};
 use groschen_link::proto::{Changes, ErrorCode, Event, MAX_OPS, Me, PIECE, files_of, pieces};
 use groschen_link::{Link, LinkError, Ticket, net};
 use groschen_model::{Access, Action, FileRef, Op, Outcome, Person, file_id};
@@ -116,6 +116,9 @@ pub async fn join(c: &Arc<Client>, ticket: Ticket, name: &str) -> Result<(), Cli
         if !same || other {
             lock(&c.disk).clear().map_err(broken)?;
             *i = Inner::default();
+        }
+        if i.server.is_none() {
+            forget_deleted(c, &mut i).map_err(broken)?;
         }
         let store = |tx: &rusqlite::Transaction| {
             put_json(tx, "server", &ticket.server)?;
@@ -241,6 +244,19 @@ async fn exchange(c: &Arc<Client>) -> Result<(), LinkOr> {
         }
         _ => result,
     }
+}
+
+/// What was made and deleted again before there was a server is nobody else's business. Sent, it could even come back:
+/// the company may not let it be deleted.
+fn forget_deleted(c: &Client, i: &mut Inner) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let s = shown_all(i);
+    let gone = |id: &str| s.receipts.get(id).is_some_and(|r| r.deleted.is_some()) || s.trips.get(id).is_some_and(|t| t.deleted.is_some());
+    let before = files(i);
+    let ops: Vec<String> = i.ops.iter().filter(|(o, _)| gone(o.action.target())).map(|(o, _)| o.id.clone()).collect();
+    lock(&c.disk).drop_ops(&ops)?;
+    i.ops.retain(|(o, _)| !ops.contains(&o.id));
+    lock(&c.disk).remove(before.difference(&files(i)));
+    Ok(())
 }
 
 /// Keeps only what this device has made itself and not sent yet.
@@ -465,7 +481,7 @@ async fn fetch_changes(c: &Arc<Client>, l: &Link) -> Result<bool, LinkOr> {
     }
     // held until it is done: a receipt that is just being added must not lose its files
     let i = lock(&c.inner);
-    lock(&c.disk).tidy(&only_here(&i)).ok();
+    lock(&c.disk).tidy(&only_here(&i), i.me.policy.free_after).ok();
     Ok(again)
 }
 

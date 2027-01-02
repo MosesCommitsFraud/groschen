@@ -76,10 +76,10 @@ You can refuse any of them. The rest of the app keeps working.
 
 ## Deleting
 
-- **One receipt:** in the receipt under “Mehr”, then “Löschen”. This works as long as it has not been checked.
+- **One receipt:** in the receipt under “Mehr”, then “Löschen”. Your company decides which ones you may delete: at first those that are open, without a question from an admin. Checked ones never.
 - **Everything on the iPhone:** settings, “Geräte”, “Dieses iPhone trennen”. The receipts on the iPhone and the key are deleted, and the device is signed off at the server. The receipts stay on the server.
 - **Everything on the computer:** settings, “Gerät trennen”. When you uninstall it on Windows, Groschen asks whether to delete the receipts on the computer as well.
-- **Everything else on the server:** Ask your company, also if all of your receipts are to go. Checked receipts stay as long as your company has to keep them. The provider of the apps has no access to its server.
+- **Everything else on the server:** Ask your company, also if all of your receipts are to go. If it allows that, the desktop app has “Alles löschen” in the settings under “Zugang”. Checked receipts stay as long as your company has to keep them. The provider of the apps has no access to its server.
 
 ## Crash reports and App Store
 
