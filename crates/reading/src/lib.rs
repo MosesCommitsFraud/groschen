@@ -9,6 +9,7 @@ mod pdf;
 mod picture;
 mod read;
 mod spoken;
+pub mod talk;
 mod text;
 mod till;
 mod xml;

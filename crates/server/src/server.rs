@@ -31,6 +31,24 @@ const IDLE: Duration = Duration::from_secs(60);
 const STRANGER_REQUEST: Duration = Duration::from_secs(10);
 const REQUESTS_AT_ONCE: usize = 16;
 
+/// When each device did something that costs the AI time.
+#[derive(Default)]
+pub(crate) struct Often(Mutex<HashMap<String, Vec<Instant>>>);
+
+impl Often {
+    /// Notes it, or says that it was too often within the last hour.
+    pub fn once_more(&self, device: &str, most: usize, what: &str) -> Result<(), Refused> {
+        let mut all = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let l = all.entry(device.into()).or_default();
+        l.retain(|t| t.elapsed() < Duration::from_secs(3600));
+        if l.len() >= most {
+            return Err(Refused(ErrorCode::Limit, format!("{most} {what} pro Stunde")));
+        }
+        l.push(Instant::now());
+        Ok(())
+    }
+}
+
 pub struct Server {
     pub config: Config,
     pub store: Arc<Store>,
@@ -39,7 +57,10 @@ pub struct Server {
     waiting: Arc<Semaphore>,
     dictations: Semaphore,
     /// When each device dictated.
-    dictated: Mutex<HashMap<String, Vec<Instant>>>,
+    dictated: Often,
+    pub(crate) questions: Semaphore,
+    /// When each device asked something.
+    pub(crate) asked: Often,
 }
 
 impl std::fmt::Debug for Server {
@@ -116,7 +137,9 @@ pub async fn start(config: Config, store: Arc<Store>, reader: Arc<dyn Reader>) -
         strangers: Arc::new(Semaphore::new(STRANGERS)),
         waiting: Arc::new(Semaphore::new(WAITING)),
         dictations: Semaphore::new(DICTATIONS_AT_ONCE),
-        dictated: Mutex::default(),
+        dictated: Often::default(),
+        questions: Semaphore::new(crate::ask::AT_ONCE),
+        asked: Often::default(),
         config,
     });
     let router = Router::builder(endpoint.clone()).accept(ALPN, Handler(server.clone())).spawn();
@@ -233,7 +256,7 @@ impl Server {
                 }
                 Admin::Withdraw { person } => s.withdraw(device, &person).map(done)?,
             },
-            Request::Watch | Request::Transcribe { .. } | Request::Ai => return Err(Refused(ErrorCode::Internal, "answered elsewhere".into())),
+            Request::Watch | Request::Transcribe { .. } | Request::Ask { .. } | Request::Ai => return Err(Refused(ErrorCode::Internal, "answered elsewhere".into())),
         })
     }
 
@@ -268,15 +291,7 @@ impl Server {
         if !audio.starts_with(b"RIFF") || language.is_some_and(|l| l.len() > 8 || !l.chars().all(|c| c.is_ascii_alphabetic() || c == '-')) {
             return Err(Refused(ErrorCode::Invalid, "Die Aufnahme ist beschädigt.".into()));
         }
-        {
-            let mut all = self.dictated.lock().unwrap_or_else(|e| e.into_inner());
-            let l = all.entry(device.into()).or_default();
-            l.retain(|t| t.elapsed() < Duration::from_secs(3600));
-            if l.len() >= DICTATIONS_PER_HOUR {
-                return Err(Refused(ErrorCode::Limit, format!("{DICTATIONS_PER_HOUR} Diktate pro Stunde")));
-            }
-            l.push(Instant::now());
-        }
+        self.dictated.once_more(device, DICTATIONS_PER_HOUR, "Diktate")?;
         let _slot = self.dictations.acquire().await.map_err(|e| Refused(ErrorCode::Internal, e.to_string()))?;
         let (text, _) = self.config.dictation.transcribe(audio, language, DICTATION_TIMEOUT).await.map_err(|e| Refused(ErrorCode::Ai, e))?;
         Ok(Reply::Text { text })
@@ -299,6 +314,10 @@ impl Server {
             // a device that gives up on a dictation ends it at the model as well
             Request::Transcribe { audio, language } => tokio::select! {
                 r = self.transcribe(&device, &audio, language.as_deref()) => r,
+                _ = tx.stopped() => { log(format_args!("{} {name} cancelled", short(&device))); return Ok(()) }
+            },
+            Request::Ask { question, before, all } => tokio::select! {
+                r = self.ask(&device, &question, &before, all) => r,
                 _ = tx.stopped() => { log(format_args!("{} {name} cancelled", short(&device))); return Ok(()) }
             },
             Request::Ai => self.ai(&device).await,

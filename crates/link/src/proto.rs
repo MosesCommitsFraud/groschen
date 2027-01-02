@@ -14,6 +14,9 @@ pub const MAX_AUDIO: usize = 20 * 1024 * 1024;
 pub const PIECE: usize = 1024 * 1024;
 /// Actions in one request.
 pub const MAX_OPS: usize = 50;
+/// Bytes of one question, and how many earlier ones go along.
+pub const MAX_QUESTION: usize = 4_000;
+pub const MAX_BEFORE: usize = 4;
 /// Receipts in one answer; the device asks again while there are more.
 pub const MAX_CHANGES: usize = 200;
 const MAX_REQUEST: usize = MAX_AUDIO + 64 * 1024;
@@ -61,6 +64,9 @@ pub enum Request {
     Log { id: String },
     /// Turns a recording (WAV) into text.
     Transcribe { #[serde(with = "serde_bytes")] audio: Vec<u8>, language: Option<String> },
+    /// A question to the AI about the receipts this person may see. `before`: what was asked earlier in the same talk.
+    /// `all`: about those of everybody; for admins on a computer only.
+    Ask { question: String, before: Vec<Turn>, all: bool },
     /// What the server keeps for this person.
     Account,
     /// A new key with which the person gets back in when all devices are lost. The one before no longer works.
@@ -74,6 +80,29 @@ pub enum Request {
     /// New categories for everybody. Those whose id is there already stay as they are.
     AddCategories { categories: Vec<Item> },
     Admin(Admin),
+}
+
+/// A question with its answer.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Turn {
+    pub question: String,
+    pub answer: String,
+}
+
+/// What the AI says about the receipts.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Told {
+    /// Markdown; a receipt is named as `[[id]]`.
+    pub text: String,
+    /// Further receipts it is based on.
+    pub cites: Vec<String>,
+    /// Amounts in it that are in no receipt and no sum.
+    pub doubtful: Vec<String>,
+    /// Receipts it knows nothing of, because their people do not use the AI.
+    pub left_out: u64,
+    pub model: String,
 }
 
 /// Refused with [`ErrorCode::NotAllowed`] for everybody else.
@@ -130,6 +159,7 @@ pub enum Reply {
     Piece { size: u64, #[serde(with = "serde_bytes")] data: Vec<u8> },
     Log(Vec<LogEntry>),
     Text { text: String },
+    Told(Told),
     People(Vec<PersonDevices>),
     Account(Account),
     Ai(AiState),
@@ -280,6 +310,7 @@ impl Request {
             Self::GetPiece { .. } => "get-piece",
             Self::Log { .. } => "log",
             Self::Transcribe { .. } => "transcribe",
+            Self::Ask { .. } => "ask",
             Self::Account => "account",
             Self::NewRecoveryKey => "new-recovery-key",
             Self::DeleteAll => "delete-all",
