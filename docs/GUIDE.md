@@ -45,7 +45,7 @@ docker compose exec server /usr/local/bin/groschen-server check
 
 1. Show the company code: on the admin page under “Personen”, or with `groschen-server company-code`.
 2. Enter the code in the desktop app, or scan it or paste it from the clipboard on the iPhone, together with your own name.
-3. Confirm the person and make them an admin: on the admin page, or with `groschen-server accept <name>` and `groschen-server admin <name>`.
+3. Confirm the person and make them an admin: on the admin page, or with `groschen-server accept <name>` and `groschen-server admin <name>`. On the page: “Bestätigen”, then open the person, choose “Admin” under “Rolle” and save.
 
 Only the server hands out admin rights.
 
@@ -120,6 +120,16 @@ In the settings of the first device, add another one and scan the QR code there 
 Groschen moves no money. As soon as “Alle” is on, “Auszahlen” in the desktop app shows an admin who gets how much for everything that has been checked. Transfer the money the way you always do, then press “Ausgezahlt”. Whatever should wait can be left out first. The person sees it in the app, and their iPhone notifies them. A mistake can be taken back in the payout.
 
 What is not reimbursed gets “Ablehnen” and a reason, which the person sees.
+
+Whoever does not enter their receipts themselves: in “Neuer Beleg” an admin chooses whose it is.
+
+## Closing a month
+
+“Monatsabschluss” in the desktop app shows an admin what is still missing in a month. A click leads there. “PDF und Excel speichern” then writes both files into a folder.
+
+## Asking the AI
+
+If the server has an AI, “Fragen” in the desktop app answers questions about the receipts, such as who is still waiting for money. It only reads. Amounts can be wrong: what is in no receipt is pointed out, and the receipts it names open with a click.
 
 ## Lost device
 

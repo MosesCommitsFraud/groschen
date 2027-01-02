@@ -101,6 +101,8 @@ async fn nobody_gets_what_belongs_to_somebody_else() {
         Admin::SetPerson { person: b.id.clone(), name: Some("Chef".into()), cost_center: None, access: None },
         Admin::RemoveDevice { device: bob_device.clone() },
         Admin::PutLists { lists: Default::default() },
+        Admin::SetRate { rate: groschen_model::Rate { name: "Mond".into(), full: 100_000, ..Default::default() } },
+        Admin::RemoveRate { place: String::new(), from: "2020-01-01".parse().unwrap() },
         Admin::CompanyCode,
         Admin::Invite { person: None, name: "Eve".into() },
         Admin::Invite { person: Some(a.id.clone()), name: String::new() },
@@ -441,6 +443,28 @@ async fn admins_look_after_people() {
     assert_eq!(groschen_link::Ticket::parse(&ticket).unwrap().code, s.ticket().code);
     assert!(s.store.log(&b.id).unwrap().iter().any(|l| l.who == "Chef" && l.line.what == "Zugang" && l.line.new == "aktiv"));
     assert!(matches!(chef.call(Request::Hello).await.unwrap(), Reply::Me(m) if m.person.as_ref().unwrap().admin));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn rates_follow_each_other() {
+    let s = TestServer::new().await;
+    let (chef, _, _) = s.person("Chef", true).await;
+    let rate = |from: &str, full| groschen_model::Rate { place: "xx-test".into(), name: "Testland".into(), from: from.parse().unwrap(), until: None, full, part: 2000, night: 9000 };
+    let set = async |r| chef.admin(Admin::SetRate { rate: r }).await;
+    for (from, full) in [("2027-01-01", 3000), ("2028-01-01", 3200), ("2026-01-01", 2800)] {
+        set(rate(from, full)).await.unwrap();
+    }
+    // what the devices get, each ending before the next one begins
+    let mut l: Vec<_> = chef.pull(0, "", false).await.unwrap().rates.unwrap().into_iter().filter(|r| r.place == "XX-TEST").map(|r| (r.from.to_string(), r.until.map(|u| u.to_string()), r.full)).collect();
+    l.sort();
+    let until = |u: &str| Some(u.to_string());
+    assert_eq!(l, [("2026-01-01".into(), until("2026-12-31"), 2800), ("2027-01-01".into(), until("2027-12-31"), 3000), ("2028-01-01".into(), None, 3200)]);
+    for bad in [rate("2029-01-01", -1), rate("2029-01-01", 99_999_999), groschen_model::Rate { name: " ".into(), ..rate("2029-01-01", 1) }, groschen_model::Rate { place: "X Y".into(), ..rate("2029-01-01", 1) }, groschen_model::Rate { until: "2028-12-31".parse().ok(), ..rate("2029-01-01", 1) }] {
+        assert_eq!(code(set(bad).await), Some(ErrorCode::Invalid));
+    }
+    chef.admin(Admin::RemoveRate { place: "XX-TEST".into(), from: "2028-01-01".parse().unwrap() }).await.unwrap();
+    assert_eq!(s.store.rates().unwrap().iter().filter(|r| r.place == "XX-TEST").count(), 2);
+    assert!(s.store.log("rates").unwrap().iter().all(|l| l.who == "Chef"));
 }
 
 #[tokio::test(flavor = "multi_thread")]

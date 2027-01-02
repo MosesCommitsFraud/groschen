@@ -1,7 +1,7 @@
 //! The device's side of the connection.
 
 use crate::net::{self, Address};
-use crate::proto::{self, ALPN, Account, Admin, AiState, Changes, Device, Envelope, ErrorCode, Event, LogEntry, Me, NewDevice, PersonDevices, Reply, Request, VERSION};
+use crate::proto::{self, ALPN, Account, Admin, AiState, Changes, Device, Envelope, ErrorCode, Event, LogEntry, Me, NewDevice, PersonDevices, Reply, Request, Told, Turn, VERSION};
 use groschen_model::{Item, Op, Outcome};
 use iroh::Endpoint;
 use iroh::endpoint::Connection;
@@ -47,6 +47,8 @@ fn refused(code: ErrorCode, text: String) -> LinkError {
 const CONNECT: Duration = Duration::from_secs(20);
 const ANSWER: Duration = Duration::from_secs(60);
 const DICTATION_ANSWER: Duration = Duration::from_secs(150);
+/// Longer than the server waits for the AI.
+const TOLD: Duration = Duration::from_secs(260);
 /// A megabyte over a bad mobile network.
 const PIECE_ANSWER: Duration = Duration::from_secs(240);
 
@@ -101,6 +103,7 @@ impl Link {
     pub async fn call(&self, req: Request) -> Result<Reply, LinkError> {
         let wait = match req {
             Request::Transcribe { .. } => DICTATION_ANSWER,
+            Request::Ask { .. } => TOLD,
             Request::PutPiece { .. } | Request::GetPiece { .. } => PIECE_ANSWER,
             _ => ANSWER,
         };
@@ -261,6 +264,14 @@ impl Link {
     pub async fn transcribe(&self, audio: Vec<u8>, language: Option<&str>) -> Result<String, LinkError> {
         match self.call(Request::Transcribe { audio, language: language.map(String::from) }).await? {
             Reply::Text { text } => Ok(text),
+            _ => Self::odd(),
+        }
+    }
+
+    /// Dropping the future cancels the question at the server as well.
+    pub async fn ask(&self, question: String, before: Vec<Turn>, all: bool) -> Result<Told, LinkError> {
+        match self.call(Request::Ask { question, before, all }).await? {
+            Reply::Told(t) => Ok(t),
             _ => Self::odd(),
         }
     }

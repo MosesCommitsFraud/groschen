@@ -357,6 +357,30 @@ async fn pages_for_admins_are_only_for_them(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+async fn a_rate_stays_open_until_the_server_has_it(cx: &mut TestAppContext) {
+    let a = open(cx, true).await;
+    let day = chrono::NaiveDate::from_ymd_opt(2027, 1, 1).unwrap();
+    cx.update_window(a.window, |_, w, cx| a.desk.update(cx, |d, cx| {
+        d.go(desk::Page::Rates, w, cx);
+        d.open_rate(crate::rates::Open::Known("FR".into(), day), w, cx);
+    })).unwrap();
+    let sum = |a: &App1, text: &str, cx: &mut TestAppContext| {
+        cx.update_window(a.window, |_, w, cx| {
+            let i = a.desk.read(cx).rates.inputs().1[0].clone();
+            i.update(cx, |i, cx| i.set_value(text.to_string(), w, cx));
+        }).unwrap();
+        a.keys(cx, &["enter"]);
+        a.read(cx, |d| d.rates.inputs().2.clone().unwrap_or_default())
+    };
+    assert_eq!(sum(&a, "viel", cx), "24 Stunden: Das ist kein Betrag.");
+    // the preview has no server: it says so, and what was typed is still there
+    assert_eq!(sum(&a, "61,50", cx), "In der Vorschau gibt es keinen Server.");
+    assert!(a.read(cx, |d| d.rates.is_open()));
+    a.keys(cx, &["escape"]);
+    assert!(a.read(cx, |d| !d.rates.is_open() && d.page == desk::Page::Rates));
+}
+
+#[gpui_kit::test]
 async fn the_settings_lead_back_to_where_one_was(cx: &mut TestAppContext) {
     use crate::settings::Part;
     let a = open(cx, true).await;
@@ -592,4 +616,126 @@ async fn the_command_menu_leads_anywhere(cx: &mut TestAppContext) {
     // Esc closes the menu and nothing else
     a.keys(cx, &[&main("k"), "escape"]);
     assert!(a.read(cx, |d| d.palette.is_none() && d.open.is_some()));
+}
+
+impl App1 {
+    fn on<T>(&self, cx: &mut TestAppContext, f: impl FnOnce(&mut Desk, &mut gpui_kit::Window, &mut gpui_kit::Context<Desk>) -> T) -> T {
+        let out = cx.update_window(self.window, |_, w, cx| self.desk.update(cx, |d, cx| f(d, w, cx))).unwrap();
+        self.keys(cx, &[]);
+        out
+    }
+
+    /// Until the answer is there. It comes from another thread.
+    async fn answered(&self, cx: &mut TestAppContext) {
+        for _ in 0..500 {
+            self.keys(cx, &[]);
+            if !self.read(cx, |d| d.ask.is_waiting()) {
+                return;
+            }
+            cx.background_executor.timer(std::time::Duration::from_millis(10)).await;
+        }
+        panic!("no answer");
+    }
+}
+
+#[gpui_kit::test]
+async fn a_question_is_typed_and_answered(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let a = open(cx, true).await;
+    a.on(cx, |d, w, cx| d.go(Page::Ask, w, cx));
+    // the field has the keyboard; Shift+Enter is a new line
+    a.keys(cx, &["=Was ist", "shift-enter", "=offen?"]);
+    assert_eq!(a.read(cx, |d| d.chats().len()), 0);
+    a.keys(cx, &["enter"]);
+    a.answered(cx).await;
+    let chats = a.read(cx, |d| d.chats());
+    assert_eq!((chats.len(), chats[0].turns.len(), chats[0].all), (1, 1, true));
+    assert_eq!(chats[0].turns[0].question, "Was ist\noffen?");
+    assert!(chats[0].turns[0].told.is_some(), "{}", chats[0].turns[0].problem);
+    // the next one belongs to the same chat, nothing typed asks nothing
+    a.keys(cx, &["enter", "=Und sonst?", "enter"]);
+    a.answered(cx).await;
+    let chats = a.read(cx, |d| d.chats());
+    assert_eq!((chats.len(), chats[0].turns.len()), (1, 2));
+    // it is there again after another page, and a new one starts empty
+    a.on(cx, |d, w, cx| d.go(Page::Home, w, cx));
+    a.on(cx, |d, w, cx| d.go(Page::Ask, w, cx));
+    assert_eq!(a.read(cx, |d| d.ask.open.clone()), Some(chats[0].id.clone()));
+    a.on(cx, |d, w, cx| d.show_chat(None, w, cx));
+    a.keys(cx, &["=Neu", "enter"]);
+    a.answered(cx).await;
+    assert_eq!(a.read(cx, |d| d.chats().len()), 2);
+}
+
+#[gpui_kit::test]
+async fn without_ai_nobody_is_asked(cx: &mut TestAppContext) {
+    let a = open_with(cx, true, false).await;
+    assert!(!a.read(cx, |d| d.pages()).contains(&Page::Ask));
+}
+
+#[gpui_kit::test]
+async fn the_month_shows_what_is_missing(cx: &mut TestAppContext) {
+    let a = open(cx, true).await;
+    a.on(cx, |d, w, cx| d.go(Page::MonthEnd, w, cx));
+    let month = a.read(cx, |d| d.month_to_close());
+    let gaps = a.read(cx, |d| d.gaps(month));
+    assert!(!gaps.is_empty());
+    // a click on the first one shows exactly these receipts
+    a.on(cx, |d, w, cx| d.fill_gap(gaps[0].to.clone(), w, cx));
+    let (page, listed) = a.read(cx, |d| (d.page, d.listed()));
+    assert_eq!(page, Page::Receipts);
+    let crate::month_end::To::Receipts(_, mut ids) = gaps[0].to.clone() else { panic!("{:?}", gaps[0]) };
+    let mut listed = listed;
+    ids.sort();
+    listed.sort();
+    assert_eq!(listed, ids);
+    // a month without anything has nothing missing and can still be looked at
+    a.on(cx, |d, w, cx| {
+        d.go(Page::MonthEnd, w, cx);
+        d.show_month(chrono::NaiveDate::from_ymd_opt(2001, 1, 1).unwrap(), cx);
+    });
+    assert_eq!(a.read(cx, |d| d.gaps(d.month_to_close()).len()), 0);
+}
+
+#[gpui_kit::test]
+async fn an_admin_enters_a_receipt_for_somebody_else(cx: &mut TestAppContext) {
+    let a = open(cx, true).await;
+    let other = a.read(cx, |d| d.state.people.iter().find(|p| p.id != d.state.me.id && p.access == groschen_model::Access::Active).unwrap().id.clone());
+    a.on(cx, |d, w, cx| d.open_add_for(Some(other.clone()), w, cx));
+    a.on(cx, |d, w, cx| {
+        d.go_on_adding(w, cx);
+        d.add_by_hand(w, cx);
+    });
+    let id = a.open_id(cx);
+    assert_eq!(a.read(cx, |d| d.state.receipt(&id).unwrap().person.clone()), other);
+    // the next one is one's own again, also after the dialog was only closed
+    a.on(cx, |d, w, cx| d.open_add_for(Some(other.clone()), w, cx));
+    a.keys(cx, &["escape"]);
+    assert_eq!(a.read(cx, |d| (d.dialog.is_some(), d.adding_for.clone())), (false, None));
+    a.on(cx, |d, w, cx| d.add_by_hand(w, cx));
+    let id = a.open_id(cx);
+    assert!(a.read(cx, |d| d.state.receipt(&id).unwrap().person == d.state.me.id));
+}
+
+#[gpui_kit::test]
+async fn a_month_is_written_twice_without_replacing_anything(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let a = open(cx, true).await;
+    let dir = a.dir.join("monat");
+    std::fs::create_dir_all(&dir).unwrap();
+    for files in [2, 4] {
+        a.on(cx, |d, w, cx| d.write_month(d.month_to_close(), dir.clone(), w, cx));
+        for _ in 0..1000 {
+            a.keys(cx, &[]);
+            if a.read(cx, |d| d.is_written()) {
+                break;
+            }
+            cx.background_executor.timer(std::time::Duration::from_millis(10)).await;
+        }
+        assert!(a.read(cx, |d| d.is_written()));
+        a.keys(cx, &["escape"]);
+        let names: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|f| f.unwrap()).map(|f| (f.file_name().into_string().unwrap(), f.metadata().unwrap().len())).collect();
+        assert_eq!(names.len(), files, "{names:?}");
+        assert!(names.iter().all(|(n, len)| *len > 1000 && (n.ends_with(".pdf") || n.ends_with(".xlsx"))), "{names:?}");
+    }
 }

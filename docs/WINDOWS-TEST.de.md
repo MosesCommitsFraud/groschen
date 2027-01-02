@@ -54,6 +54,17 @@ mit nachgebauten Outlook-Daten. Der Rest braucht einen Menschen, Windows 10 und 
 - [ ] Auf einem anderen Gerät mit dem Firmencode anmelden: Die sechs Ziffern unter „Personen“ sind dieselben wie auf seinem Bildschirm.
 - [ ] „Auszahlen“: eine Person auszahlen, dann „Rückgängig“. Noch einmal auszahlen: Das iPhone der Person meldet es, nachdem die App eine Weile im Hintergrund war.
 - [ ] Einen Beleg mit Grund ablehnen: Das iPhone meldet es und zeigt den Grund.
+- [ ] „Spesensätze“: einen Satz ändern und speichern. Ein Hinweis bestätigt es, und eine Reise an diesen Ort rechnet mit dem neuen Satz. Den alten wieder eintragen.
+- [ ] Verwaltungsseite des Plugins: eine Person öffnen, unter „Rolle“ „Admin“ wählen, speichern. Das steht dann neben dem Knopf, und in der Desktop-App dieser Person erscheinen nach wenigen Sekunden die Seiten für Admins.
+
+- [ ] „Neuer Beleg“ für jemand anderen, einmal mit Datei und einmal diktiert: Beide gehören dieser Person.
+
+## Monatsabschluss (Admin)
+- [ ] „Monatsabschluss“, „PDF und Excel speichern“: einen Ordner wählen, beide Dateien liegen darin und lassen sich öffnen. Noch einmal: Die ersten sind noch da.
+
+## Fragen
+- [ ] „Fragen“ mit der echten KI der Firma: eine Frage nach einer Summe, eine nach einem einzelnen Beleg, danach eine, die sich darauf bezieht. Die Beträge stimmen, und die Belege öffnen sich.
+- [ ] Abbrechen, während sie antwortet, dann erneut fragen.
 
 ## Alle Belege (Admin)
 - [ ] „Alle“ fragt nach Windows Hello. Abbrechen lässt „Meine“ stehen.

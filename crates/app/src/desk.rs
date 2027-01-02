@@ -88,12 +88,17 @@ pub enum Page {
     Receipts,
     /// What there is to do and what was spent.
     Home,
+    /// Questions to the AI.
+    Ask,
     /// One receipt after the other, for admins.
     Review,
     Trips,
     Payouts,
+    /// For admins.
+    MonthEnd,
     People,
     Lists,
+    Rates,
     Settings,
 }
 
@@ -101,12 +106,15 @@ impl Page {
     pub fn name(self) -> &'static str {
         match self {
             Page::Home => "Übersicht",
+            Page::Ask => "Fragen",
             Page::Review => "Prüfen",
             Page::Receipts => "Belege",
             Page::Trips => "Reisen",
             Page::Payouts => "Auszahlen",
+            Page::MonthEnd => "Monatsabschluss",
             Page::People => "Personen",
             Page::Lists => "Listen",
+            Page::Rates => "Spesensätze",
             Page::Settings => "Einstellungen",
         }
     }
@@ -114,12 +122,15 @@ impl Page {
     pub fn icon(self) -> &'static str {
         match self {
             Page::Home => "house",
+            Page::Ask => "chat-circle",
             Page::Review => "checks",
             Page::Receipts => "receipt",
             Page::Trips => "suitcase-rolling",
             Page::Payouts => "hand-coins",
+            Page::MonthEnd => "calendar-check",
             Page::People => "users",
             Page::Lists => "tag",
+            Page::Rates => "globe",
             Page::Settings => "gear",
         }
     }
@@ -145,8 +156,13 @@ pub struct Desk {
     pub page: Page,
     pub trips: crate::trips::TripForm,
     pub payouts: crate::payouts::Payouts,
+    pub ask: crate::ask::Ask,
+    pub month_end: crate::month_end::MonthEnd,
+    /// Admins: whose the next new receipt is, if not their own. Only while one is being added.
+    pub adding_for: Option<String>,
     pub people: crate::people::People,
     pub lists: crate::lists::ListsPage,
+    pub rates: crate::rates::RatesPage,
     pub settings: crate::settings::Settings,
     pub viewer: Entity<Viewer>,
     pub popup: Option<Popup>,
@@ -231,8 +247,12 @@ impl Desk {
             page: Page::default(),
             trips: crate::trips::TripForm::new(window, cx),
             payouts: Default::default(),
+            ask: crate::ask::Ask::new(window, cx),
+            month_end: Default::default(),
+            adding_for: None,
             people: crate::people::People::new(window, cx),
             lists: Default::default(),
+            rates: crate::rates::RatesPage::new(window, cx),
             settings: Default::default(),
             viewer: cx.new(|_| Viewer::new(client.clone())),
             popup: None,
@@ -363,11 +383,15 @@ impl Desk {
     }
 
     pub fn pages(&self) -> Vec<Page> {
-        let mut p = vec![Page::Home, Page::Receipts, Page::Trips];
+        let mut p = vec![Page::Home];
+        p.extend(self.state.ai.then_some(Page::Ask));
+        p.extend([Page::Receipts, Page::Trips]);
         if self.state.me.admin {
             // who sees only their own receipts would pay only themselves
-            p.extend(self.state.all.then_some(Page::Payouts));
-            p.extend([Page::People, Page::Lists]);
+            if self.state.all {
+                p.extend([Page::Payouts, Page::MonthEnd]);
+            }
+            p.extend([Page::People, Page::Lists, Page::Rates]);
         }
         p
     }
@@ -452,6 +476,9 @@ impl Desk {
             self.show_trip(first, window, cx);
         }
         window.focus(if page == Page::Receipts { &self.list_focus } else { &self.focus }, cx);
+        if page == Page::Ask {
+            self.show_chat(self.ask.open.clone(), window, cx);
+        }
         cx.notify();
     }
 
@@ -666,6 +693,8 @@ impl Desk {
             let one = self.is_narrow(window);
             if self.page == Page::Lists && self.undo_list(window, cx) || self.page == Page::People && self.undo_name(window, cx) {
                 window.focus(&self.focus, cx);
+            } else if self.page == Page::Rates && self.close_rate(window, cx) {
+                cx.notify();
             } else if one && self.page == Page::Trips && self.trips.open.is_some() {
                 self.show_trip(None, window, cx);
             } else if one && self.page == Page::Payouts && self.payouts.open.is_some() {
@@ -1055,8 +1084,11 @@ impl Render for Desk {
                     Page::Receipts => self.receipts(window, cx),
                     Page::Trips => self.render_trips(window, cx),
                     Page::Payouts => self.render_payouts(window, cx),
+                    Page::Ask => self.render_ask(window, cx),
+                    Page::MonthEnd => self.render_month_end(cx),
                     Page::People => self.render_people(window, cx),
                     Page::Lists => self.render_lists(window, cx),
+                    Page::Rates => self.render_rates(window, cx),
                     Page::Settings => self.render_settings(window, cx),
                 };
                 let page = div().flex().flex_col().flex_1().min_w_0().min_h_0().w_full().child(page);

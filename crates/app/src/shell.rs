@@ -204,6 +204,9 @@ impl Desk {
 
         rows.push(entry("palette", false, tip("Suchen"), cx).child(glyph("magnifying-glass", t.muted)).child(label("Suchen")).child(kbd(keys("K"), cx)).on_click(cx.listener(|this, _, w, cx| this.open_palette(w, cx))).into_any_element());
         rows.push(page(Page::Home, None, cx));
+        if self.state.ai {
+            rows.push(page(Page::Ask, None, cx));
+        }
         group(&mut rows);
         let mut counts = self.place_counts();
         for (i, place) in Place::STATES.into_iter().enumerate() {
@@ -217,6 +220,9 @@ impl Desk {
             let color = if hot { t.warn } else if on { t.accent } else { t.muted };
             let name = if pays { Page::Payouts.name().into() } else { self.place_name(&place) };
             rows.push(entry(SharedString::from(format!("place-{i}")), on, tip(&name), cx).child(glyph(place.icon(), color)).child(label(name)).when(counts[i] > 0 || i == 0, |d| d.child(number(counts[i], if hot { t.warn } else { t.muted }))).on_click(cx.listener(move |this, _, w, cx| if pays { this.go(Page::Payouts, w, cx) } else { this.go_place(place.clone(), w, cx) })).into_any_element());
+        }
+        if admin && self.state.all {
+            rows.push(page(Page::MonthEnd, None, cx));
         }
         group(&mut rows);
         rows.push(page(Page::Trips, None, cx));
@@ -250,6 +256,7 @@ impl Desk {
             }
             group(&mut rows);
             rows.push(page(Page::Lists, None, cx));
+            rows.push(page(Page::Rates, None, cx));
         }
         rows
     }

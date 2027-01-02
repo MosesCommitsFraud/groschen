@@ -118,6 +118,7 @@ impl Disk {
             taken,
             failures: self.json("failures")?,
             own_categories: self.json("own_categories")?,
+            chats: self.json("chats")?,
             ..Default::default()
         })
     }

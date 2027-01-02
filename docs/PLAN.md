@@ -104,7 +104,12 @@ The server checks on **every** request who a receipt belongs to. Only the admin 
 
 - The same layout with all people, not a separate program.
 - View a receipt, check it, ask a question, reject it, download the original.
+- **“Fragen” (ask):** a conversation with the company's AI about the receipts somebody may see. It has no tools and changes nothing. The server works out all sums beforehand; an amount in the answer that is in no receipt and no sum is pointed out. Receipts in the answer open with a click. Conversations are only kept on the computer. Receipts of people who do not use the AI are left out, and the answer says how many.
+- **“Monatsabschluss” (month end, admins):** what is still missing in a month, each with the way there, the sums per person, and one button that writes PDF and Excel into a folder. Nothing is replaced there.
+- Admins choose in “Neuer Beleg” whose receipt it is.
 - **“Auszahlen” (pay out):** on the left everybody who gets something, with the sum, below them the payouts so far. On the right what is in it, each item can be left out, and one button: “Ausgezahlt”. A note offers to undo it. What is still unchecked is named below.
+- **“Spesensätze” (per diem rates):** the table by place and year. A rate can be corrected, followed by a new one from a later day on, or deleted, and a place can be added.
+- Whatever an admin saves is confirmed with a short note. The iPhone app has none of this: it is for one's own receipts.
 - **A person's page:** what is open, what was paid this year and what waits to be checked, the last payouts, devices and access.
 - Compilation at a glance: who, what, what for, how much. As a PDF with sums and receipts, as a ZIP of the originals and as Excel.
 
@@ -140,7 +145,9 @@ Ground mint `#35D98F`, coins `#101213`. The mint is also the color of the apps. 
 
 ## Server and admin page
 
-The server can be installed as an Agent Plugin and brings a page following the MCP Apps standard: status and AI, people, devices, codes, admin rights, lists, per diem rates, storage. It does not show receipts themselves.
+The server can be installed as an Agent Plugin and brings a page following the MCP Apps standard: people with their devices, admin rights, company code, status and AI, storage, backup. It is for whoever runs the server and only has what nobody can do anywhere else. What admins do day to day (receipts, cost centers, lists, per diem rates) is in the desktop app and not here as well. It does not show receipts themselves.
+
+Every button answers beside itself: what it is doing, that it worked, or why not. The page does without HTML forms, because the platform blocks them in its frame without a word.
 
 - Gets by with 512 MB of memory, one CPU core and a read-only container.
 - Data lives in a named volume, because plugin platforms often do not allow host folders.
@@ -238,13 +245,17 @@ In order. Each one ends runnable, with tests, a new version and an updated plan.
 - [x] Tell the iPhone what was paid and what was rejected
 - [x] Personal invitation, six digits to compare with the company code
 - [x] A page for each person with money, payouts and devices
+- [x] Admin page of the plugin cut down to people and server, per diem rates moved to the desktop app
 
 *Done when a month from the receipt to the payout runs through in `crates/whole` and nobody but an admin can pay or invite.*
 
 ### 9. Month end
 
 - [x] Checking in one go: large receipt, Enter for “Geprüft”, then the next one, conspicuous ones first
-- [ ] Closing a month: what is still missing, then PDF and Excel with one click
+- [x] Closing a month: what is still missing, then PDF and Excel with one click
+- [x] Asking the AI about the receipts, in the desktop app
+- [x] Admins enter receipts for somebody else
+- [ ] Asking the AI on the iPhone
 
 *Done when an admin gets through a month with the keyboard alone.*
 

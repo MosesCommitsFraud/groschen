@@ -2,7 +2,7 @@
 
 use crate::{Client, Inner, State, apply, lock, shown_all};
 use chrono::NaiveDate;
-use groschen_link::proto::{Account, AiState, Device, DeviceKind, LogEntry, Me, PersonDevices, Stored};
+use groschen_link::proto::{Account, AiState, Device, DeviceKind, LogEntry, Me, PersonDevices, Stored, Told};
 use groschen_link::{Address, Reach, Ticket, net};
 use groschen_model::format::money;
 use groschen_model::receipt::{Hint, HintKind, Reading};
@@ -241,4 +241,13 @@ mod tests {
         assert!(Client::look_at_code(&super::ticket(true)).unwrap().company);
         std::fs::remove_dir_all(dir).ok();
     }
+}
+
+/// What an AI might say: about receipts that are really there.
+pub fn told(s: &State, all: bool) -> Told {
+    let mut open: Vec<&Receipt> = s.receipts.iter().filter(|r| r.deleted.is_none() && (all || r.person == s.me.id) && matches!(r.status, Status::Open | Status::Question) && r.euro().is_some()).collect();
+    open.sort_by_key(|r| std::cmp::Reverse(r.euro()));
+    let sum = open.iter().filter_map(|r| r.euro()).sum();
+    let lines: String = open.iter().take(3).map(|r| format!("- {}, **{}** [[{}]]\n", r.title(), money(r.euro().unwrap_or(0), "EUR"), r.id)).collect();
+    Told { text: format!("Noch nicht geprüft sind **{} Belege** über zusammen **{}**. Die größten davon:\n\n{lines}", open.len(), money(sum, "EUR")), model: "beispiel-modell".into(), ..Default::default() }
 }

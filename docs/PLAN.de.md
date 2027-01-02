@@ -104,7 +104,12 @@ Der Server prüft bei **jeder** Anfrage, wem ein Beleg gehört. Admin-Rechte ver
 
 - Derselbe Aufbau mit allen Personen, kein eigenes Programm.
 - Beleg ansehen, prüfen, rückfragen, ablehnen, Original herunterladen.
+- **„Fragen“:** ein Gespräch mit der KI der Firma über die Belege, die man sehen darf. Sie hat keine Werkzeuge und ändert nichts. Alle Summen rechnet der Server vorher aus; ein Betrag in der Antwort, der in keinem Beleg und keiner Summe steht, wird gemeldet. Belege in der Antwort öffnen sich mit einem Klick. Gespräche bleiben nur auf dem Computer. Belege von Personen, die die KI nicht nutzen, fehlen, und die Antwort sagt, wie viele.
+- **„Monatsabschluss“ (Admins):** was in einem Monat noch fehlt, jeweils mit dem Weg dorthin, die Summen je Person und ein Knopf, der PDF und Excel in einen Ordner schreibt. Ersetzt wird dort nichts.
+- Admins wählen bei „Neuer Beleg“, wessen Beleg es ist.
 - **„Auszahlen“:** links alle, die etwas bekommen, mit ihrer Summe, darunter die bisherigen Auszahlungen. Rechts, was darin steckt, jeder Posten lässt sich weglassen, und ein Knopf: „Ausgezahlt“. Ein Hinweis bietet an, es rückgängig zu machen. Was noch ungeprüft ist, steht darunter.
+- **„Spesensätze“:** die Tabelle nach Ort und Jahr. Ein Satz lässt sich berichtigen, ab einem späteren Tag durch einen neuen ablösen oder löschen, und ein Ort lässt sich hinzufügen.
+- Was ein Admin speichert, wird kurz bestätigt. Die iPhone-App hat davon nichts: Sie ist für die eigenen Belege da.
 - **Seite einer Person:** was offen ist, was dieses Jahr ausgezahlt wurde und was auf die Prüfung wartet, die letzten Auszahlungen, Geräte und Zugang.
 - Zusammenstellung auf einen Blick: wer, was, wofür, wie viel. Als PDF mit Summen und Belegen, als ZIP der Originale und als Excel.
 
@@ -140,7 +145,9 @@ Grund Minze `#35D98F`, Münzen `#101213`. Die Minze ist auch die Farbe der Apps.
 
 ## Server und Verwaltungsseite
 
-Der Server lässt sich als Agent Plugin installieren und bringt eine Seite nach dem Standard MCP Apps mit: Status und KI, Personen, Geräte, Codes, Admin-Rechte, Listen, Spesensätze, Speicher. Belege selbst zeigt sie nicht.
+Der Server lässt sich als Agent Plugin installieren und bringt eine Seite nach dem Standard MCP Apps mit: Personen mit ihren Geräten, Admin-Rechte, Firmencode, Status und KI, Speicher, Sicherung. Sie ist für den da, der den Server betreibt, und hat nur, was nirgends sonst geht. Was Admins im Alltag tun (Belege, Kostenstellen, Listen, Spesensätze), steht in der Desktop-App und nicht noch einmal hier. Belege selbst zeigt sie nicht.
+
+Jeder Knopf antwortet neben sich: was er gerade tut, dass es geklappt hat oder warum nicht. Die Seite kommt ohne HTML-Formulare aus, weil die Plattform sie in ihrem Rahmen stillschweigend blockiert.
 
 - Kommt mit 512 MB Arbeitsspeicher, einem Prozessorkern und schreibgeschütztem Container aus.
 - Daten liegen in einem benannten Volume, weil Plugin-Plattformen oft keine Ordner des Hosts zulassen.
@@ -238,13 +245,17 @@ Der Reihe nach. Jeder endet lauffähig, mit Tests, neuer Version und aktualisier
 - [x] Dem iPhone sagen, was ausgezahlt und was abgelehnt wurde
 - [x] Persönliche Einladung, sechs Ziffern zum Vergleichen beim Firmencode
 - [x] Eine Seite je Person mit Geld, Auszahlungen und Geräten
+- [x] Verwaltungsseite des Plugins auf Personen und Server gekürzt, Spesensätze in die Desktop-App verlegt
 
 *Fertig, wenn ein Monat vom Beleg bis zur Auszahlung in `crates/whole` durchläuft und nur Admins auszahlen und einladen können.*
 
 ### 9. Monatsabschluss
 
 - [x] Prüfen am Stück: großer Beleg, Eingabetaste für „Geprüft“, dann der nächste, Auffälliges zuerst
-- [ ] Einen Monat abschließen: was noch fehlt, dann PDF und Excel mit einem Klick
+- [x] Einen Monat abschließen: was noch fehlt, dann PDF und Excel mit einem Klick
+- [x] Der KI Fragen zu den Belegen stellen, in der Desktop-App
+- [x] Admins tragen Belege für andere ein
+- [ ] Der KI auf dem iPhone Fragen stellen
 
 *Fertig, wenn ein Admin einen Monat allein mit der Tastatur schafft.*
 

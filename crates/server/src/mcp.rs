@@ -6,9 +6,8 @@ use crate::server::{company_ticket, log};
 use crate::store::Store;
 use anyhow::{Context, Result, bail};
 use base64::Engine;
-use chrono::NaiveDate;
 use groschen_link::ai::AiServer;
-use groschen_model::{Access, CostCenter, Item, Rate, new_id};
+use groschen_model::Access;
 use serde_json::{Value, json};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -113,15 +112,6 @@ fn flag(args: &Value, name: &str) -> Result<Option<bool>> {
     })
 }
 
-fn cents(args: &Value, name: &str) -> Result<i64> {
-    let v = args.get(name).with_context(|| format!("{name} fehlt"))?;
-    v.as_i64().or_else(|| v.as_str()?.trim().parse().ok()).with_context(|| format!("{name} muss ein Betrag in Cent sein, nicht {v}"))
-}
-
-fn day(args: &Value, name: &str) -> Result<Option<NaiveDate>> {
-    text(args, name).filter(|s| !s.is_empty()).map(|s| s.parse().with_context(|| format!("{name} muss ein Datum wie 2027-01-31 sein, nicht {s}"))).transpose()
-}
-
 /// What a tool answers: text for people, and the same as data for the page.
 #[derive(Default)]
 struct Answer {
@@ -163,34 +153,27 @@ impl Tools {
             return json!({ "tools": all });
         }
         // the page belongs to this tool; platforms that know MCP Apps open it from here
-        all.push(json!({ "name": "groschen_admin", "title": "Groschen verwalten", "description": "Öffnet die Verwaltung von Groschen: Personen, Geräte, Firmencode, Listen, Spesensätze und Sicherung. Belege zeigt sie nicht.",
+        all.push(json!({ "name": "groschen_admin", "title": "Groschen verwalten", "description": "Öffnet die Verwaltung von Groschen: Personen, Geräte, Admin-Rechte, Firmencode und Sicherung. Belege zeigt sie nicht.",
             "inputSchema": input(json!({}), &[]), "annotations": { "readOnlyHint": true }, "_meta": { "ui": { "resourceUri": PAGE_URI } } }));
         let (s, person) = (|d: &str| json!({ "type": "string", "description": d }), json!({ "type": "string", "description": "Kennung der Person" }));
         // rights are given by whoever sits in front of the page, not by a model that has read something somewhere
-        let mut tool = |name: &str, about: &str, props: Value, needed: &[&str], reads: bool, destroys: bool| {
-            all.push(json!({ "name": name, "description": about, "inputSchema": input(props, needed), "annotations": { "readOnlyHint": reads, "destructiveHint": destroys },
+        let mut tool = |name: &str, title: &str, about: &str, props: Value, needed: &[&str], reads: bool, destroys: bool| {
+            all.push(json!({ "name": name, "title": title, "description": about, "inputSchema": input(props, needed), "annotations": { "readOnlyHint": reads, "destructiveHint": destroys },
                 "_meta": { "ui": { "resourceUri": PAGE_URI, "visibility": ["app"] } } }));
         };
-        tool("accept_person", "Bestätigt eine wartende Person.", json!({ "person": person }), &["person"], false, false);
-        tool("reject_person", "Lehnt eine wartende Person ab.", json!({ "person": person }), &["person"], false, true);
-        tool("assign_person", "Ordnet die Geräte einer wartenden Person jemandem zu, den es schon gibt.", json!({ "waiting": person, "person": person }), &["waiting", "person"], false, false);
-        tool("set_person", "Ändert Name, Kostenstelle, Sperre oder Admin-Rechte einer Person.",
-            json!({ "person": person, "name": s("Name"), "cost_center": s("Kennung der Kostenstelle, leer = keine"), "blocked": { "type": "boolean" }, "admin": { "type": "boolean" } }), &["person"], false, true);
-        tool("remove_device", "Entfernt ein Gerät. Es verliert sofort den Zugang.", json!({ "device": s("Kennung des Geräts") }), &["device"], false, true);
-        tool("show_company_code", "Zeigt den Firmencode.", json!({}), &[], true, false);
-        tool("renew_company_code", "Ersetzt den Firmencode. Der alte gilt nicht mehr.", json!({}), &[], false, true);
-        tool("set_company", "Ändert den Namen der Firma.", json!({ "name": s("Name") }), &["name"], false, false);
-        tool("change_list", "Legt einen Eintrag einer Liste an oder ändert ihn.",
-            json!({ "list": { "type": "string", "enum": ["categories", "cost_centers", "projects"] }, "id": s("Kennung; leer = neuer Eintrag"), "name": s("Name"), "number": s("Nummer, nur für Kostenstellen"), "retired": { "type": "boolean", "description": "Wird nicht mehr angeboten" } }), &["list"], false, false);
-        tool("list_rates", "Zeigt die Spesensätze.", json!({}), &[], true, false);
-        let (place, from) = (s("Kürzel des Orts, etwa FR-PARIS; leer = Deutschland"), s("Erster Tag, etwa 2027-01-01"));
-        tool("set_rate", "Legt einen Spesensatz an oder ändert ihn. Beträge in Cent.",
-            json!({ "place": place, "from": from, "name": s("Name des Orts"), "until": s("Letzter Tag, leer = bis auf Weiteres"), "full": { "type": "integer" }, "part": { "type": "integer" }, "night": { "type": "integer" } }), &["place", "from", "name", "full", "part", "night"], false, false);
-        tool("remove_rate", "Löscht einen Spesensatz.", json!({ "place": place, "from": from }), &["place", "from"], false, true);
-        tool("set_backup", "Stellt das Ziel der nächtlichen Sicherung ein und sichert sofort.",
+        tool("accept_person", "Person bestätigen", "Bestätigt eine wartende Person.", json!({ "person": person }), &["person"], false, false);
+        tool("reject_person", "Person ablehnen", "Lehnt eine wartende Person ab.", json!({ "person": person }), &["person"], false, true);
+        tool("assign_person", "Gerät zuordnen", "Ordnet die Geräte einer wartenden Person jemandem zu, den es schon gibt.", json!({ "waiting": person, "person": person }), &["waiting", "person"], false, false);
+        tool("set_person", "Person ändern", "Ändert Name, Sperre oder Admin-Rechte einer Person.",
+            json!({ "person": person, "name": s("Name"), "blocked": { "type": "boolean" }, "admin": { "type": "boolean" } }), &["person"], false, true);
+        tool("remove_device", "Gerät entfernen", "Entfernt ein Gerät. Es verliert sofort den Zugang.", json!({ "device": s("Kennung des Geräts") }), &["device"], false, true);
+        tool("show_company_code", "Firmencode anzeigen", "Zeigt den Firmencode.", json!({}), &[], true, false);
+        tool("renew_company_code", "Firmencode erneuern", "Ersetzt den Firmencode. Der alte gilt nicht mehr.", json!({}), &[], false, true);
+        tool("set_company", "Firma benennen", "Ändert den Namen der Firma.", json!({ "name": s("Name") }), &["name"], false, false);
+        tool("set_backup", "Sicherung einrichten", "Stellt das Ziel der nächtlichen Sicherung ein und sichert sofort.",
             json!({ "kind": { "type": "string", "enum": ["webdav", "s3"] }, "url": s("Adresse"), "bucket": s("Nur S3"), "region": s("Nur S3"), "folder": s("Nur S3"), "user": s("Name oder Access Key"), "secret": s("Passwort oder Secret Key; leer = unverändert") }), &["kind", "url"], false, false);
-        tool("remove_backup", "Beendet die nächtliche Sicherung. Was schon gesichert ist, bleibt.", json!({}), &[], false, true);
-        tool("backup_now", "Sichert sofort.", json!({}), &[], false, false);
+        tool("remove_backup", "Sicherung beenden", "Beendet die nächtliche Sicherung. Was schon gesichert ist, bleibt.", json!({}), &[], false, true);
+        tool("backup_now", "Jetzt sichern", "Sichert sofort.", json!({}), &[], false, false);
         json!({ "tools": all })
     }
 
@@ -229,12 +212,12 @@ impl Tools {
             .iter()
             .map(|p| {
                 let devices: Vec<_> = p.devices.iter().map(|d| json!({ "id": d.id, "name": d.name, "kind": d.kind, "added": d.added, "seen": d.seen })).collect();
-                json!({ "id": p.person.id, "name": p.person.name, "access": p.person.access, "admin": p.person.admin, "cost_center": p.person.cost_center, "created": p.person.created, "devices": devices })
+                json!({ "id": p.person.id, "name": p.person.name, "access": p.person.access, "admin": p.person.admin, "created": p.person.created, "devices": devices })
             })
             .collect();
         let active = people.iter().filter(|p| p.person.access == Access::Active).count();
         Ok(Answer::text(format!("{active} Personen, {} warten auf Bestätigung. Die Verwaltung öffnet sich als Seite.", s.waiting()?)).data(json!({
-            "version": env!("CARGO_PKG_VERSION"), "now": s.now(), "company": s.company()?, "people": list, "lists": s.lists()?,
+            "version": env!("CARGO_PKG_VERSION"), "now": s.now(), "company": s.company()?, "people": list,
             "storage": { "files": files, "count": count, "database": database }, "queued": s.queued()?,
             // the secret stays here; the page only learns that there is one
             "backup": t.map(|t| json!({ "kind": t.kind, "url": t.url, "bucket": t.bucket, "region": t.region, "folder": t.folder, "user": t.user, "has_secret": !t.secret.is_empty(), "fixed": own.is_none(),
@@ -250,64 +233,6 @@ impl Tools {
         Ok(a.data(json!({ "code": code })))
     }
 
-    fn change_list(&self, args: &Value) -> Result<()> {
-        let (list, id, retired) = (needed(args, "list")?.to_string(), text(args, "id").unwrap_or(""), flag(args, "retired")?);
-        let (name, number) = (text(args, "name"), text(args, "number"));
-        let gone = || crate::store::Refused(groschen_link::proto::ErrorCode::Invalid, "Diesen Eintrag gibt es nicht mehr.".into());
-        let item = |l: &mut Vec<Item>| {
-            if id.is_empty() {
-                l.push(Item { id: new_id(), name: name.unwrap_or("").into(), ..Default::default() });
-                return Ok(());
-            }
-            let i = l.iter_mut().find(|i| i.id == id).ok_or_else(gone)?;
-            (i.name, i.retired) = (name.map_or(i.name.clone(), Into::into), retired.unwrap_or(i.retired));
-            Ok(())
-        };
-        match list.as_str() {
-            "categories" => self.store.operator_lists(|l| item(&mut l.categories))?,
-            "projects" => self.store.operator_lists(|l| item(&mut l.projects))?,
-            "cost_centers" => self.store.operator_lists(|l| {
-                if id.is_empty() {
-                    l.cost_centers.push(CostCenter { id: new_id(), number: number.unwrap_or("").into(), name: name.unwrap_or("").into(), retired: false });
-                    return Ok(());
-                }
-                let c = l.cost_centers.iter_mut().find(|c| c.id == id).ok_or_else(gone)?;
-                (c.name, c.number, c.retired) = (name.map_or(c.name.clone(), Into::into), number.map_or(c.number.clone(), Into::into), retired.unwrap_or(c.retired));
-                Ok(())
-            })?,
-            _ => bail!("diese Liste gibt es nicht: {list}"),
-        }
-        Ok(())
-    }
-
-    fn set_rate(&self, args: &Value) -> Result<()> {
-        let place = text(args, "place").unwrap_or("").to_uppercase();
-        if !place.chars().all(|c| c.is_alphanumeric() || c == '-') {
-            bail!("Das Kürzel darf nur Buchstaben, Ziffern und Striche enthalten.");
-        }
-        let from = day(args, "from")?.context("Das Datum des Beginns fehlt.")?;
-        let mut new = Rate { place, name: needed(args, "name")?.into(), from, until: day(args, "until")?, full: cents(args, "full")?, part: cents(args, "part")?, night: cents(args, "night")? };
-        Ok(self.store.change_rates(|all| {
-            match all.iter_mut().find(|r| (&r.place, r.from) == (&new.place, from)) {
-                Some(r) => *r = new,
-                None => {
-                    // the one before ends the day before
-                    for r in all.iter_mut().filter(|r| r.place == new.place && r.from < from && r.until.is_none_or(|u| u >= from)) {
-                        r.until = from.pred_opt();
-                    }
-                    // and it ends itself before the next one begins
-                    if let Some(next) = all.iter().filter(|r| r.place == new.place && r.from > from).map(|r| r.from).min()
-                        && new.until.is_none_or(|u| u >= next)
-                    {
-                        new.until = next.pred_opt();
-                    }
-                    all.push(new);
-                }
-            }
-            Ok(())
-        })?)
-    }
-
     async fn call(&self, name: &str, args: &Value) -> Result<Answer> {
         if name == "groschen_status" {
             let (text, data) = self.status().await?;
@@ -320,13 +245,12 @@ impl Tools {
         match name {
             "groschen_admin" => return self.overview(),
             "show_company_code" => return self.code(),
-            "list_rates" => return Ok(Answer::text("Spesensätze").data(json!({ "rates": s.rates()? }))),
             "accept_person" => s.operator_set(needed(args, "person")?, None, None, Some(Access::Active))?,
             "reject_person" => s.operator_reject(needed(args, "person")?)?,
             "assign_person" => s.operator_assign(needed(args, "waiting")?, needed(args, "person")?)?,
             "set_person" => {
                 let (id, access) = (needed(args, "person")?, flag(args, "blocked")?.map(|b| if b { Access::Blocked } else { Access::Active }));
-                s.operator_set(id, text(args, "name"), text(args, "cost_center"), access)?;
+                s.operator_set(id, text(args, "name"), None, access)?;
                 if let Some(on) = flag(args, "admin")? {
                     s.set_admin(id, on)?;
                 }
@@ -337,15 +261,6 @@ impl Tools {
                 return self.code();
             }
             "set_company" => s.set_company(text(args, "name").unwrap_or(""))?,
-            "change_list" => self.change_list(args)?,
-            "set_rate" => self.set_rate(args)?,
-            "remove_rate" => {
-                let (place, from) = (text(args, "place").unwrap_or("").to_string(), day(args, "from")?);
-                s.change_rates(|all| {
-                    all.retain(|r| r.place != place || Some(r.from) != from);
-                    Ok(())
-                })?;
-            }
             "set_backup" => {
                 let of = |n: &str| text(args, n).unwrap_or("").to_string();
                 let kind = if of("kind") == "s3" { Kind::S3 } else { Kind::Webdav };

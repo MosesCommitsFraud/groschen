@@ -125,6 +125,12 @@ fn put(r: &mut Receipt, c: Change, mark: Mark, lists: &Lists, log: &mut Vec<LogL
     }
 }
 
+/// For whom an admin enters a new receipt, when it is not for themselves.
+pub fn entered_for(action: &Action) -> Option<&str> {
+    let Action::Add(new) = action else { return None };
+    new.changes.iter().rev().find_map(|c| if let Change::Person(p) = c { Some(p.as_str()) } else { None })
+}
+
 fn add(new: &NewReceipt, actor: Actor, preset_cost_center: &str, lists: &Lists, log: &mut Vec<LogLine>) -> Result<Receipt, Refusal> {
     if !is_id(&new.id) {
         return no("Der Beleg ist beschädigt.");

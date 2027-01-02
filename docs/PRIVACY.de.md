@@ -28,7 +28,7 @@ Der Server speichert Personen, Geräte, Belege mit ihren Originalen und Reisen. 
 
 **Wer Belege sieht:** du selbst und die Admins deiner Firma. Andere Mitarbeiter sehen deine Belege nicht.
 
-**KI:** Hat deine Firma eine KI eingetragen, gibt der Server den Beleg an sie weiter: Bild und Text, dazu deinen Namen, deine Reisen aus der Zeit und Angaben aus früheren Belegen, damit sie den neuen einordnen kann. Das kann ein eigener Rechner der Firma sein oder ein fremder Dienst. Welcher es ist, weiß deine Firma. Die Apps selbst sprechen nie mit einer KI.
+**KI:** Hat deine Firma eine KI eingetragen, gibt der Server den Beleg an sie weiter: Bild und Text, dazu deinen Namen, deine Reisen aus der Zeit und Angaben aus früheren Belegen, damit sie den neuen einordnen kann. Das kann ein eigener Rechner der Firma sein oder ein fremder Dienst. Welcher es ist, weiß deine Firma. Fragst du etwas unter „Fragen“, gibt der Server deine Frage, das bisherige Gespräch und die Angaben zu den Belegen und Reisen weiter, die du sehen darfst, ohne deren Bilder. Admins können nach den Belegen aller fragen; die von Personen, die die KI ausgeschaltet haben, fehlen dabei. Gespräche bleiben nur auf deinem Computer. Die Apps selbst sprechen nie mit einer KI.
 
 **Diktat:** Die Aufnahme geht an den Server und von dort an das Sprachmodell, das deine Firma eingetragen hat. Der Server speichert sie nicht. Im Beleg bleibt nur der Text.
 

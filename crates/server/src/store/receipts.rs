@@ -6,6 +6,7 @@ use super::{By, Result, Refused, Store, Who, digest, lists, mark, meta, next, no
 use groschen_link::proto::{Changes, ErrorCode, LogEntry, MAX_CHANGES, MAX_OPS, Me};
 use groschen_model::{payout, rules};
 use groschen_model::{Access, Action, Actor, FileRef, LogLine, Op, Outcome, Rate, Receipt, Refusal, Status, Trip};
+use groschen_reading::talk::Material;
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use std::collections::BTreeSet;
 
@@ -172,7 +173,12 @@ pub(super) fn apply(tx: &Transaction, w: &Who, action: &Action, now: i64) -> Res
     {
         return Ok(refused(&format!("Der Beleg war schon geprüft und muss bis Ende {year} aufbewahrt werden.")));
     }
-    let (mut r, lines) = match rules::apply(action, old.as_ref(), actor, now, &lists(tx)?, center) {
+    // entered for somebody else: with what is preset for them
+    let theirs = match rules::entered_for(action) {
+        Some(p) if w.person.admin => person(tx, p)?.map(|p| p.cost_center),
+        _ => None,
+    };
+    let (mut r, lines) = match rules::apply(action, old.as_ref(), actor, now, &lists(tx)?, theirs.as_ref().unwrap_or(center)) {
         Ok(x) => x,
         Err(r) => return Ok(Err(r)),
     };
@@ -295,6 +301,43 @@ impl Store {
                 vec![w.person]
             };
             Ok(out)
+        })
+    }
+
+    /// What the AI gets to see for a question of this device: what its person may see, without the receipts of those who
+    /// do not want the AI.
+    pub fn material(&self, device: &str, all: bool) -> Result<Material> {
+        let today = super::local_date(self.now());
+        self.read(|c| {
+            let w = who(c, device)?;
+            if all && !w.sees_all() {
+                return not_allowed();
+            }
+            if !super::account::uses_ai(c, &w.person.id)? {
+                return Err(Refused(ErrorCode::Ai, "Du hast die KI für dich ausgeschaltet.".into()));
+            }
+            fn of<T: serde::de::DeserializeOwned>(c: &Connection, table: &str, person: &str, all: bool) -> Result<Vec<T>> {
+                let mut q = c.prepare(&format!("SELECT v FROM {table} WHERE deleted IS NULL AND (?2 OR person=?1) AND person NOT IN (SELECT person FROM without_ai)"))?;
+                let rows = q.query_map(params![person, all], |r| r.get::<_, String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
+                Ok(rows.iter().map(|v| serde_json::from_str(v)).collect::<serde_json::Result<_>>()?)
+            }
+            let left_out: i64 = c.query_row("SELECT count(*) FROM receipts WHERE ?1 AND deleted IS NULL AND person IN (SELECT person FROM without_ai)", [all], |r| r.get(0))?;
+            let people = if all {
+                c.prepare(&format!("SELECT {} FROM persons p", super::PERSON))?.query_map([], super::person_row)?.collect::<rusqlite::Result<_>>()?
+            } else {
+                vec![w.person.clone()]
+            };
+            Ok(Material {
+                receipts: of(c, "receipts", &w.person.id, all)?,
+                trips: of(c, "trips", &w.person.id, all)?,
+                people,
+                lists: lists(c)?,
+                rates: meta(c, "rates")?.unwrap_or_default(),
+                me: w.person,
+                all,
+                today,
+                left_out: left_out as usize,
+            })
         })
     }
 

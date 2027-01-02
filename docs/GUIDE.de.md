@@ -43,7 +43,7 @@ docker compose exec server /usr/local/bin/groschen-server check
 
 1. Firmencode anzeigen: auf der Verwaltungsseite unter „Personen“, oder mit `groschen-server company-code`.
 2. Den Code in der Desktop-App eingeben, am iPhone scannen oder aus der Zwischenablage einfügen, dazu den eigenen Namen.
-3. Die Person bestätigen und ihr Admin-Rechte geben: auf der Verwaltungsseite, oder mit `groschen-server accept <Name>` und `groschen-server admin <Name>`.
+3. Die Person bestätigen und ihr Admin-Rechte geben: auf der Verwaltungsseite, oder mit `groschen-server accept <Name>` und `groschen-server admin <Name>`. Auf der Seite: „Bestätigen“, dann die Person öffnen, unter „Rolle“ „Admin“ wählen und speichern.
 
 Admin-Rechte vergibt nur der Server.
 
@@ -118,6 +118,16 @@ In den Einstellungen des ersten Geräts ein weiteres hinzufügen und den QR-Code
 Groschen bewegt kein Geld. Sobald „Alle“ eingeschaltet ist, zeigt die Desktop-App einem Admin unter „Auszahlen“, wer für alles Geprüfte wie viel bekommt. Überweis das Geld wie immer und drück dann „Ausgezahlt“. Was warten soll, lässt sich vorher weglassen. Die Person sieht es in der App, und ihr iPhone meldet es. Ein Versehen lässt sich in der Auszahlung zurücknehmen.
 
 Was nicht erstattet wird, bekommt „Ablehnen“ und einen Grund, den die Person sieht.
+
+Wer seine Belege nicht selbst einträgt: Unter „Neuer Beleg“ wählt ein Admin, wessen Beleg es ist.
+
+## Monat abschließen
+
+„Monatsabschluss“ in der Desktop-App zeigt einem Admin, was in einem Monat noch fehlt. Ein Klick führt dorthin. „PDF und Excel speichern“ schreibt danach beide Dateien in einen Ordner.
+
+## Die KI fragen
+
+Hat der Server eine KI, beantwortet „Fragen“ in der Desktop-App Fragen zu den Belegen, etwa wer noch auf Geld wartet. Sie liest nur. Beträge können falsch sein: Was in keinem Beleg steht, wird gemeldet, und genannte Belege öffnen sich mit einem Klick.
 
 ## Gerät verloren
 
